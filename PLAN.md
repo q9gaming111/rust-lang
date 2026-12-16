@@ -116,7 +116,7 @@
 
 ---
 
-### [ ] Task `QA-1`: Review Code/Git Diff, Kiểm thử E2E Playwright & Đánh giá UX Tiếng Việt
+### [x] Task `QA-1`: Review Code/Git Diff, Kiểm thử E2E Playwright & Đánh giá UX Tiếng Việt
 - **Phụ trách**: `QC/QA`
 - **Phạm vi file**: Được phép thêm/cập nhật file kiểm thử trong `tests/e2e/` (không tự sửa code tính năng trừ khi được `Orchestrator` yêu cầu; nếu phát hiện lỗi tính năng/UI, ghi rõ file, dòng và bước tái hiện để `Orchestrator` điều phối `FullStack dev` sửa).
 - **Yêu cầu kiểm thử nghiệm thu**:

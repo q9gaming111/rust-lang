@@ -156,6 +156,12 @@ test.describe('Home Page, Responsive Layout & Preferences', () => {
     await page.goto('/book/ch04-01-what-is-ownership');
     await page.waitForLoadState('networkidle');
 
+    // Verify Escape closes the theme popover
+    await page.getByTestId('theme-menu-button').click();
+    await expect(page.getByTestId('theme-menu-popover')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('theme-menu-popover')).toBeHidden();
+
     // Test all 4 themes
     for (const themeId of THEMES) {
       await page.getByTestId('theme-menu-button').click();
@@ -180,9 +186,12 @@ test.describe('Home Page, Responsive Layout & Preferences', () => {
         await page.getByTestId('theme-menu-button').click();
         const popover = page.getByTestId('theme-menu-popover');
         await expect(popover).toBeVisible();
-        await popover.getByRole('button', { name: size.mobileLabel }).click();
-        // Close popover
-        await popover.getByRole('button', { name: 'Đóng menu màu' }).click();
+        const mobileSizeBtn = popover.getByTestId(`mobile-fontsize-${size.id}`);
+        await mobileSizeBtn.click();
+        await expect(mobileSizeBtn).toHaveAttribute('aria-pressed', 'true');
+        // Close popover via Escape
+        await page.keyboard.press('Escape');
+        await expect(popover).toBeHidden();
       }
 
       await expect(page.locator('html')).toHaveAttribute('data-font-size', size.id);

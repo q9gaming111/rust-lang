@@ -158,6 +158,14 @@ test.describe('Interactive Lesson Features (Ch.0 – Ch.4)', () => {
     await expect(termPopover).toContainText('Quyền sở hữu');
     await expect(termPopover).toContainText('Tập quy tắc quản lý bộ nhớ');
 
+    // Popover must stay clamped inside the viewport horizontally (Desktop & Mobile)
+    const popoverBox = await termPopover.boundingBox();
+    const viewport = page.viewportSize();
+    expect(popoverBox).not.toBeNull();
+    expect(viewport).not.toBeNull();
+    expect(popoverBox!.x).toBeGreaterThanOrEqual(0);
+    expect(popoverBox!.x + popoverBox!.width).toBeLessThanOrEqual(viewport!.width + 1);
+
     // Close via Escape
     await page.keyboard.press('Escape');
     await expect(termPopover).toBeHidden();
@@ -172,6 +180,11 @@ test.describe('Interactive Lesson Features (Ch.0 – Ch.4)', () => {
     const quiz = page.getByTestId('lesson-quiz');
     await expect(quiz).toBeVisible();
     await expect(quiz.getByTestId('quiz-submit')).toBeDisabled();
+
+    // Verify inline backticks in LessonQuiz render as <code> elements without raw backticks
+    const q1 = quiz.getByTestId('quiz-question-1');
+    await expect(q1.locator('code').first()).toBeVisible();
+    await expect(q1).not.toContainText('`');
 
     // Q0: correctIndex is 1 -> pick wrong option 0; Q1: correctIndex is 0 -> pick right option 0
     await quiz.getByTestId('quiz-q0-opt0').click();
