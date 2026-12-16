@@ -29,7 +29,7 @@
 
 > **Lưu ý phối hợp**: Vì `/Users/eric/Learn/rust-lang` là một workspace dùng chung, `FullStack dev` thực hiện tuần tự `FS-1` → `FS-2` → `FS-3` → `FS-4`, tạo Git commit riêng cho từng Task và đánh dấu `[x]` vào `PLAN.md`. Sau khi `FullStack dev` hoàn tất và báo cáo về `Orchestrator`, `QC/QA` mới chạy `QA-1` để tránh xung đột file.
 
-### [ ] Task `FS-1`: Khởi tạo Khung Dự án, Git Baseline & Hệ thống Eye-Comfort Design System
+### [x] Task `FS-1`: Khởi tạo Khung Dự án, Git Baseline & Hệ thống Eye-Comfort Design System
 - **Phụ trách**: `FullStack dev`
 - **Phạm vi file**: `package.json`, `tsconfig.json`, `astro.config.mjs`, `vitest.config.ts`, `playwright.config.ts`, `.gitignore`, `src/styles/global.css`, `src/layouts/BaseLayout.astro`.
 - **Yêu cầu chi tiết**:
@@ -48,7 +48,7 @@
 
 ---
 
-### [ ] Task `FS-2`: Bố cục Đọc 3 Cột, Cây Mục lục 5 Chặng, Tìm kiếm Tiếng Việt Không dấu & Phím tắt
+### [x] Task `FS-2`: Bố cục Đọc 3 Cột, Cây Mục lục 5 Chặng, Tìm kiếm Tiếng Việt Không dấu & Phím tắt
 - **Phụ trách**: `FullStack dev`
 - **Phạm vi file**: `src/content.config.ts`, `src/data/book-structure.ts`, `src/utils/vn-search.ts`, `src/layouts/BookReaderLayout.astro`, `src/components/navigation/*`, `src/pages/print.astro`.
 - **Yêu cầu chi tiết**:
@@ -67,7 +67,7 @@
 
 ---
 
-### [ ] Task `FS-3`: Bộ Component Học tập Tương tác & Trang chủ Lộ trình (Learning Dashboard)
+### [x] Task `FS-3`: Bộ Component Học tập Tương tác & Trang chủ Lộ trình (Learning Dashboard)
 - **Phụ trách**: `FullStack dev`
 - **Phạm vi file**: `src/data/glossary.json`, `src/utils/rust-code.ts`, `src/utils/progress-store.ts`, `src/components/learning/*`, `src/pages/index.astro`, `src/pages/book/[...slug].astro`.
 - **Yêu cầu chi tiết**:
@@ -94,7 +94,7 @@
 
 ---
 
-### [ ] Task `FS-4`: Biên soạn Nội dung Tiếng Việt (Đủ khung 21 Chương + Hoàn chỉnh Ch.0–Ch.4 & Phụ lục A–B) + Unit Tests
+### [x] Task `FS-4`: Biên soạn Nội dung Tiếng Việt (Đủ khung 21 Chương + Hoàn chỉnh Ch.0–Ch.4 & Phụ lục A–B) + Unit Tests
 - **Phụ trách**: `FullStack dev`
 - **Phạm vi file**: `src/content/book/*.mdx`, `src/components/learning/ReferenceTable.tsx` (cho Phụ lục A & B), `tests/unit/*.test.ts`.
 - **Yêu cầu chi tiết**:
