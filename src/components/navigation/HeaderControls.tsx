@@ -72,6 +72,19 @@ export default function HeaderControls({ showMobileMenuButton = true }: HeaderCo
     };
   }, []);
 
+  useEffect(() => {
+    if (!themeMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setThemeMenuOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [themeMenuOpen]);
+
   const handleSelectTheme = (next: ThemeId) => {
     setTheme(next);
     applyTheme(next);
@@ -212,13 +225,19 @@ export default function HeaderControls({ showMobileMenuButton = true }: HeaderCo
               <div className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 Cỡ chữ đọc bài
               </div>
-              <div className="grid grid-cols-3 gap-1">
+              <div
+                role="group"
+                aria-label="Cỡ chữ đọc bài"
+                className="grid grid-cols-3 gap-1"
+              >
                 {FONT_SIZES.map((item) => {
                   const active = fontSize === item.id;
                   return (
                     <button
                       key={item.id}
                       type="button"
+                      data-testid={`mobile-fontsize-${item.id}`}
+                      aria-pressed={active}
                       onClick={() => handleSelectFontSize(item.id)}
                       className={`rounded-md py-1.5 text-xs font-semibold transition cursor-pointer ${
                         active

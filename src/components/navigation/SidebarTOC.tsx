@@ -22,13 +22,21 @@ interface SidebarTOCProps {
 
 export default function SidebarTOC({ currentSlug }: SidebarTOCProps) {
   const activeChapter = getChapterForPage(currentSlug);
+  const activeChapterSlug = activeChapter?.slug;
   const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
-    if (activeChapter) {
-      initial[activeChapter.slug] = true;
+    if (activeChapterSlug) {
+      initial[activeChapterSlug] = true;
     }
     return initial;
   });
+
+  useEffect(() => {
+    if (!activeChapterSlug) return;
+    setExpandedChapters((prev) =>
+      prev[activeChapterSlug] ? prev : { ...prev, [activeChapterSlug]: true }
+    );
+  }, [activeChapterSlug]);
 
   const [filterText, setFilterText] = useState('');
   const [completedSlugs, setCompletedSlugs] = useState<string[]>([]);
@@ -173,14 +181,9 @@ export default function SidebarTOC({ currentSlug }: SidebarTOCProps) {
                 {track.chapters.map((chapter) => {
                   const hasSections = chapter.sections.length > 0;
                   const isChapterActive = currentSlug === chapter.slug;
-                  const isSectionInsideActive = chapter.sections.some(
-                    (s) => s.slug === currentSlug
-                  );
                   const isExpanded =
                     Boolean(filterText.trim()) ||
-                    Boolean(expandedChapters[chapter.slug]) ||
-                    isChapterActive ||
-                    isSectionInsideActive;
+                    Boolean(expandedChapters[chapter.slug]);
                   const chapterCompleted = completedSet.has(chapter.slug);
 
                   return (
@@ -225,6 +228,7 @@ export default function SidebarTOC({ currentSlug }: SidebarTOCProps) {
                           {chapterCompleted && (
                             <span
                               title="Đã hoàn thành"
+                              data-testid={`toc-completed-${chapter.slug}`}
                               className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--success-soft)] text-[var(--success)]"
                             >
                               <Check className="h-2.5 w-2.5 stroke-[3]" />

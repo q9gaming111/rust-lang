@@ -1,5 +1,46 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { CheckCircle2, XCircle, RotateCcw, HelpCircle } from 'lucide-react';
+
+export interface InlineCodeSegment {
+  type: 'text' | 'code';
+  content: string;
+}
+
+export function parseInlineCodeSegments(text: string): InlineCodeSegment[] {
+  const segments: InlineCodeSegment[] = [];
+  const pattern = /`([^`]+)`/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({ type: 'text', content: text.slice(lastIndex, match.index) });
+    }
+    segments.push({ type: 'code', content: match[1] });
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    segments.push({ type: 'text', content: text.slice(lastIndex) });
+  }
+
+  return segments;
+}
+
+function renderInlineCode(text: string): ReactNode {
+  return parseInlineCodeSegments(text).map((segment, index) =>
+    segment.type === 'code' ? (
+      <code
+        key={index}
+        className="mx-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-code)] px-1.5 py-0.5 font-mono text-[0.88em] font-medium text-[var(--accent)] break-words"
+      >
+        {segment.content}
+      </code>
+    ) : (
+      <Fragment key={index}>{segment.content}</Fragment>
+    )
+  );
+}
 
 export interface QuizQuestion {
   question: string;
@@ -63,7 +104,7 @@ export default function LessonQuiz({
             <div key={qIdx} data-testid={`quiz-question-${qIdx}`} className="space-y-2.5">
               <p className="text-sm font-bold leading-relaxed text-[var(--text-primary)]">
                 <span className="mr-1.5 text-[var(--accent)]">Câu {qIdx + 1}.</span>
-                {q.question}
+                {renderInlineCode(q.question)}
               </p>
 
               <div role="radiogroup" aria-label={`Lựa chọn cho câu ${qIdx + 1}`} className="space-y-2">
@@ -106,7 +147,7 @@ export default function LessonQuiz({
                       <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-current text-[11px] font-bold">
                         {String.fromCharCode(65 + optIdx)}
                       </span>
-                      <span className="flex-1 leading-relaxed">{opt}</span>
+                      <span className="flex-1 leading-relaxed">{renderInlineCode(opt)}</span>
                       {submitted && isRightOption && (
                         <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
                       )}
@@ -130,7 +171,7 @@ export default function LessonQuiz({
                   <strong className={isCorrect ? 'text-[var(--success)]' : 'text-[var(--danger)]'}>
                     {isCorrect ? 'Chính xác! ' : 'Chưa đúng. '}
                   </strong>
-                  <span>{q.explanation}</span>
+                  <span>{renderInlineCode(q.explanation)}</span>
                 </div>
               )}
             </div>
