@@ -1,0 +1,115 @@
+---
+title: "Hàm hoạt động như thế nào"
+originalTitle: "Functions"
+chapterNumber: "3.3"
+track: "getting-started"
+estimatedMinutes: 8
+summary: "Cách khai báo hàm với fn, bắt buộc chú thích kiểu tham số, và sự khác biệt cốt lõi giữa Câu lệnh (Statements) với Biểu thức (Expressions)."
+status: "complete"
+terms: ["expression"]
+officialSlug: "ch03-03-how-functions-work"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Hàm xuất hiện ở khắp mọi nơi trong mã Rust. Quy ước đặt tên hàm và biến của Rust là **`snake_case`** (tất cả chữ thường, nối các từ bằng dấu gạch dưới).
+
+## Tham số hàm bắt buộc khai báo kiểu
+
+Trong chữ ký hàm, bạn **bắt buộc phải ghi rõ kiểu dữ liệu** cho từng tham số. Nhờ quy tắc tường minh này, trình biên dịch gần như không bao giờ cần đoán bạn muốn kiểu gì ở các nơi gọi hàm, và thông báo lỗi cũng chính xác hơn rất nhiều.
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-8"
+  caption="Hàm nhận nhiều tham số với kiểu dữ liệu tường minh"
+  code={`fn main() {
+    in_thong_so_do(5, 'm');
+}
+
+fn in_thong_so_do(gia_tri: i32, don_vi: char) {
+    println!("Kết quả đo là: {gia_tri}{don_vi}");
+}`}
+/>
+
+## Câu lệnh (Statements) và Biểu thức (Expressions)
+
+Rust là một ngôn ngữ hướng biểu thức (*expression-based language*). Phân biệt hai khái niệm này là chìa khóa để hiểu cú pháp trả về của Rust:
+
+- **Câu lệnh (Statement)**: thực hiện một hành động nhưng **không trả về giá trị** (ví dụ `let y = 6;`). Vì thế bạn không thể viết `let x = (let y = 6);` như trong C hay Ruby.
+- <Term client:load id="expression">Biểu thức (Expression)</Term>: tính toán và **trả về một giá trị** (ví dụ `5 + 6`, lời gọi hàm, hay cả một khối lệnh `{ ... }`).
+
+<Callout type="warning" title="Dấu chấm phẩy `;` làm thay đổi hoàn toàn ý nghĩa!">
+  Một biểu thức <strong>không kết thúc bằng dấu chấm phẩy</strong>. Nếu bạn thêm dấu <code>;</code> vào cuối một biểu thức, bạn lập tức biến nó thành một câu lệnh — và nó sẽ trả về kiểu rỗng <code>()</code> thay vì giá trị tính toán!
+</Callout>
+
+Hãy xem khối `{ ... }` đóng vai trò một biểu thức trả về giá trị cho biến `y`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-9"
+  caption="Một khối ngoặc nhọn `{ ... }` là biểu thức trả về dòng cuối không có dấu chấm phẩy"
+  code={`fn main() {
+    let y = {
+        let x = 3;
+        x + 1
+    };
+
+    println!("Giá trị của y là: {y}");
+}`}
+/>
+
+## Hàm có giá trị trả về
+
+Để trả về giá trị từ hàm, ta khai báo kiểu trả về sau dấu mũi tên `->`. Theo phong cách chuẩn Rust, giá trị của **biểu thức cuối cùng trong hàm** chính là giá trị trả về (bạn chỉ cần dùng từ khóa `return` khi muốn thoát sớm khỏi hàm):
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-10"
+  caption="Hàm trả về giá trị bằng biểu thức cuối cùng không có dấu chấm phẩy"
+  code={`fn cong_mot(x: i32) -> i32 {
+    x + 1
+}
+
+fn main() {
+    let ket_qua = cong_mot(5);
+    println!("5 + 1 = {ket_qua}");
+}`}
+/>
+
+Thử xem điều gì xảy ra nếu bạn vô tình thêm dấu `;` vào sau `x + 1;`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-11"
+  status="does_not_compile"
+  caption="Thêm dấu chấm phẩy ở dòng cuối khiến hàm trả về `()` thay vì `i32`"
+  code={`fn cong_mot(x: i32) -> i32 {
+    x + 1;
+}
+
+fn main() {
+    println!("{}", cong_mot(5));
+}`}
+/>
+
+Hãy bấm **Chạy thử** ở khối trên để thấy `rustc` gợi ý cực kỳ tinh tế: *"help: remove this semicolon to return this value"*!
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 3.3"
+  questions={[
+    {
+      question: "Đoạn hàm `fn double(x: i32) -> i32 { x * 2; }` vì sao không biên dịch được?",
+      options: [
+        "Vì thiếu từ khóa `return` bắt buộc",
+        "Vì dấu `;` biến `x * 2` thành câu lệnh trả về `()`, không khớp kiểu trả về `i32`",
+        "Vì tham số `x` chưa có từ khóa `mut`"
+      ],
+      correctIndex: 1,
+      explanation: "Bỏ dấu `;` ở dòng cuối (`x * 2`) sẽ biến nó thành biểu thức trả về giá trị `i32`."
+    }
+  ]}
+/>

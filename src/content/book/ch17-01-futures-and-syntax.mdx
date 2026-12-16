@@ -1,0 +1,32 @@
+---
+title: "Futures và Cú pháp Async"
+originalTitle: "Futures and the Async Syntax"
+chapterNumber: "17.1"
+track: "performance"
+estimatedMinutes: 11
+summary: "Hiểu trait Future, cách viết hàm async fn, từ khóa .await và vai trò của async runtime."
+status: "draft"
+terms: ["trait", "async-future"]
+officialSlug: "ch17-01-futures-and-syntax"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Futures and the Async Syntax ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Hiểu trait Future, cách viết hàm async fn, từ khóa .await và vai trò của async runtime.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
+- **Khái niệm & từ khóa chính**: `future`, `async fn`, `await`, `runtime`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Futures and the Async Syntax — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

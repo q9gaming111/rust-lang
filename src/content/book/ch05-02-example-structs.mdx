@@ -1,0 +1,32 @@
+---
+title: "Ví dụ chương trình dùng Struct"
+originalTitle: "An Example Program Using Structs"
+chapterNumber: "5.2"
+track: "core"
+estimatedMinutes: 8
+summary: "Tái cấu trúc chương trình tính diện tích hình chữ nhật bằng Struct, dùng #[derive(Debug)] và macro dbg!."
+status: "draft"
+terms: ["macro"]
+officialSlug: "ch05-02-example-structs"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch05-02-example-structs.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — An Example Program Using Structs ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Tái cấu trúc chương trình tính diện tích hình chữ nhật bằng Struct, dùng #[derive(Debug)] và macro dbg!.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
+- **Khái niệm & từ khóa chính**: `debug`, `dbg`, `derive`, `rectangle`, `vi du struct`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [An Example Program Using Structs — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch05-02-example-structs.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

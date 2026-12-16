@@ -1,0 +1,124 @@
+---
+title: "Hello, Cargo!"
+originalTitle: "Hello, Cargo!"
+chapterNumber: "1.3"
+track: "getting-started"
+estimatedMinutes: 8
+summary: "Làm chủ Cargo: khởi tạo dự án bằng cargo new, đọc hiểu Cargo.toml (edition = 2024), và sử dụng cargo check, cargo build, cargo run, build release."
+status: "complete"
+terms: ["cargo", "crate", "package"]
+officialSlug: "ch01-03-hello-cargo"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+<Term client:load id="cargo">Cargo</Term> là hệ thống build và trình quản lý gói chính thức của Rust. Gần như mọi lập trình viên Rust đều dùng Cargo hằng ngày vì nó tự động hóa việc biên dịch mã, tải thư viện phụ thuộc (gọi là các <Term client:load id="crate">crates</Term>), chạy test và đóng gói sản phẩm.
+
+## Tạo dự án mới với `cargo new`
+
+Từ thư mục `~/projects`, chạy lệnh sau để khởi tạo dự án `hello_cargo`:
+
+```bash
+cargo new hello_cargo
+cd hello_cargo
+```
+
+Cargo tự động tạo cấu trúc thư mục gọn gàng (kèm sẵn kho Git và tệp `.gitignore`):
+
+```text
+hello_cargo/
+├── Cargo.toml
+├── .gitignore
+└── src/
+    └── main.rs
+```
+
+### Khám phá tệp cấu hình `Cargo.toml`
+
+<RustCodeBlock
+  client:load
+  listing="Listing 1-2"
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  editable={false}
+  caption="Tệp cấu hình dự án được Cargo tạo tự động với Rust Edition 2024"
+  code={`[package]
+name = "hello_cargo"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]`}
+/>
+
+- **`[package]`**: khai báo thông tin của <Term client:load id="package">Package</Term> gồm tên, phiên bản và **`edition = "2024"`** (phiên bản ngôn ngữ Rust 2024 mới nhất).
+- **`[dependencies]`**: nơi bạn liệt kê các thư viện bên ngoài (crates) mà dự án cần dùng.
+- **`src/main.rs`**: Cargo mặc định đặt toàn bộ mã nguồn trong thư mục `src/`, để thư mục gốc sạch sẽ chỉ chứa README, giấy phép và tệp cấu hình.
+
+## 4 lệnh Cargo bạn sẽ dùng mỗi ngày
+
+### 1. `cargo build` — Biên dịch bản Debug
+
+```bash
+cargo build
+```
+
+Lệnh này tạo tệp thực thi tại `target/debug/hello_cargo` (hoặc `target\debug\hello_cargo.exe` trên Windows) và sinh ra tệp **`Cargo.lock`** để khóa chính xác phiên bản các thư viện phụ thuộc.
+
+### 2. `cargo run` — Biên dịch và chạy ngay trong một bước
+
+```bash
+cargo run
+```
+
+Nếu mã nguồn chưa thay đổi kể từ lần build trước, Cargo phát hiện ra ngay và chạy luôn tệp nhị phân mà không cần biên dịch lại.
+
+### 3. `cargo check` — Kiểm tra lỗi biên dịch siêu tốc
+
+```bash
+cargo check
+```
+
+<Callout type="tip" title="Thói quen vàng của lập trình viên Rust">
+  <code>cargo check</code> kiểm tra toàn bộ cú pháp, kiểu dữ liệu và quy tắc Ownership nhưng <strong>bỏ qua bước sinh tệp thực thi nhị phân</strong>. Vì thế nó nhanh hơn <code>cargo build</code> rất nhiều! Hãy dùng <code>cargo check</code> liên tục khi đang viết code, và chỉ chạy <code>cargo run</code> khi cần chạy thử.
+</Callout>
+
+### 4. `cargo build --release` — Biên dịch tối ưu cho Production
+
+Khi sẵn sàng phát hành hoặc đo hiệu năng (benchmark), hãy thêm cờ `--release`:
+
+```bash
+cargo build --release
+```
+
+Bản biên dịch này mất nhiều thời gian biên dịch hơn vì trình biên dịch áp dụng hàng loạt kỹ thuật tối ưu hóa mã máy, nhưng chương trình đầu ra tại `target/release/hello_cargo` sẽ chạy nhanh hơn gấp nhiều lần so với bản `debug`.
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 1.3"
+  questions={[
+    {
+      question: "Vì sao lập trình viên Rust thường chạy `cargo check` thay vì `cargo build` trong lúc đang viết mã?",
+      options: [
+        "Vì `cargo check` tự động sửa lỗi cú pháp giúp bạn",
+        "Vì `cargo check` chỉ kiểm tra tính hợp lệ của mã mà không tốn thời gian tạo tệp thực thi",
+        "Vì `cargo build` chỉ dùng được khi đã cài đặt thêm thư viện ngoài"
+      ],
+      correctIndex: 1,
+      explanation: "`cargo check` bỏ qua bước sinh mã máy nhị phân nên chạy rất nhanh, giúp nhận phản hồi tức thì từ trình biên dịch."
+    },
+    {
+      question: "Khi muốn đo hiệu năng (benchmark) chính xác của một chương trình Rust, bạn nên dùng lệnh nào?",
+      options: [
+        "cargo run",
+        "cargo check",
+        "cargo build --release (hoặc cargo run --release)"
+      ],
+      correctIndex: 2,
+      explanation: "Bản debug mặc định không bật tối ưu hóa tốc độ để biên dịch nhanh; muốn đo hiệu năng thật phải biên dịch với cờ `--release`."
+    }
+  ]}
+/>

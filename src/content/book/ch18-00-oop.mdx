@@ -1,0 +1,38 @@
+---
+title: "Tính năng Lập trình Hướng đối tượng của Rust"
+originalTitle: "Object Oriented Programming Features"
+chapterNumber: "18."
+track: "advanced"
+estimatedMinutes: 4
+summary: "Tìm hiểu cách Rust hỗ trợ đóng gói, đa hình bằng Trait Objects và cách thiết kế mẫu hướng đối tượng theo phong cách Rust."
+status: "draft"
+terms: ["trait"]
+officialSlug: "ch18-00-oop"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch18-00-oop.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Object Oriented Programming Features ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Tìm hiểu cách Rust hỗ trợ đóng gói, đa hình bằng Trait Objects và cách thiết kế mẫu hướng đối tượng theo phong cách Rust.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
+- **Khái niệm & từ khóa chính**: `oop`, `huong doi tuong`, `trait objects`, `ch18`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Các mục con trong chương này
+
+- **[18.1 Đặc trưng của Ngôn ngữ Hướng đối tượng](/book/ch18-01-what-is-oo)**: So sánh đối tượng, đóng gói (encapsulation) và kế thừa giữa OOP truyền thống và Rust.
+- **[18.2 Dùng Trait Objects để Trừu tượng hóa Hành vi Dùng chung](/book/ch18-02-trait-objects)**: Sử dụng Box&lt;dyn Trait&gt;, dynamic dispatch vs static dispatch và điều kiện tương thích dyn.
+- **[18.3 Triển khai Mẫu Thiết kế Hướng đối tượng](/book/ch18-03-oo-design-patterns)**: Cài đặt State Pattern và so sánh với cách mã hóa trạng thái vào hệ thống kiểu của Rust.
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Object Oriented Programming Features — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch18-00-oop.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

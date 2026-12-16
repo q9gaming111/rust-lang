@@ -1,0 +1,38 @@
+---
+title: "Sử dụng Struct để Tổ chức Dữ liệu"
+originalTitle: "Using Structs to Structure Related Data"
+chapterNumber: "5."
+track: "core"
+estimatedMinutes: 4
+summary: "Đóng gói dữ liệu liên quan thành các kiểu tùy chỉnh rõ ràng với Struct và gắn hành vi qua khối impl."
+status: "draft"
+terms: []
+officialSlug: "ch05-00-structs"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch05-00-structs.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Using Structs to Structure Related Data ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Đóng gói dữ liệu liên quan thành các kiểu tùy chỉnh rõ ràng với Struct và gắn hành vi qua khối impl.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
+- **Khái niệm & từ khóa chính**: `struct`, `cau truc`, `du lieu`, `ch05`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Các mục con trong chương này
+
+- **[5.1 Định nghĩa và Khởi tạo Struct](/book/ch05-01-defining-structs)**: Khai báo Struct thường, Tuple Struct, Unit-like Struct, cú pháp rút gọn field init và struct update syntax (..).
+- **[5.2 Ví dụ chương trình dùng Struct](/book/ch05-02-example-structs)**: Tái cấu trúc chương trình tính diện tích hình chữ nhật bằng Struct, dùng #[derive(Debug)] và macro dbg!.
+- **[5.3 Cú pháp Phương thức (Methods)](/book/ch05-03-method-syntax)**: Định nghĩa phương thức trong khối impl, tham số &self, hàm liên kết (associated functions) như String::from.
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Using Structs to Structure Related Data — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch05-00-structs.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

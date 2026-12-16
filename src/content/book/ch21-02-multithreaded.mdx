@@ -1,0 +1,32 @@
+---
+title: "Nâng cấp thành Web Server Đa luồng"
+originalTitle: "From Single-Threaded to Multithreaded Server"
+chapterNumber: "21.2"
+track: "advanced"
+estimatedMinutes: 15
+summary: "Thiết kế ThreadPool với Worker, Arc<Mutex<Receiver<Job>>> để xử lý nhiều yêu cầu đồng thời an toàn."
+status: "draft"
+terms: ["mutable", "smart-pointer"]
+officialSlug: "ch21-02-multithreaded"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch21-02-multithreaded.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — From Single-Threaded to Multithreaded Server ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Thiết kế ThreadPool với Worker, Arc&lt;Mutex&lt;Receiver&lt;Job&gt;&gt;&gt; để xử lý nhiều yêu cầu đồng thời an toàn.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
+- **Khái niệm & từ khóa chính**: `threadpool`, `worker`, `multithreaded`, `da luong`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [From Single-Threaded to Multithreaded Server — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch21-02-multithreaded.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

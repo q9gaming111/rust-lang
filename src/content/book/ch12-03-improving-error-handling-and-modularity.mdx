@@ -1,0 +1,32 @@
+---
+title: "Tái cấu trúc để Cải thiện Tính Mô-đun và Xử lý Lỗi"
+originalTitle: "Refactoring to Improve Modularity and Error Handling"
+chapterNumber: "12.3"
+track: "practical"
+estimatedMinutes: 12
+summary: "Tách logic sang lib.rs, nhóm cấu hình vào struct Config và trả về Result<_, Box<dyn Error>>."
+status: "draft"
+terms: ["module", "result", "smart-pointer"]
+officialSlug: "ch12-03-improving-error-handling-and-modularity"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch12-03-improving-error-handling-and-modularity.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Refactoring to Improve Modularity and Error Handling ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Tách logic sang lib.rs, nhóm cấu hình vào struct Config và trả về Result&lt;_, Box&lt;dyn Error&gt;&gt;.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
+- **Khái niệm & từ khóa chính**: `refactoring`, `lib.rs`, `box dyn error`, `modularity`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Refactoring to Improve Modularity and Error Handling — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch12-03-improving-error-handling-and-modularity.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

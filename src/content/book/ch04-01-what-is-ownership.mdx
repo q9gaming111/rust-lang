@@ -1,0 +1,180 @@
+---
+title: "Ownership là gì?"
+originalTitle: "What is Ownership?"
+chapterNumber: "4.1"
+track: "core"
+estimatedMinutes: 14
+summary: "Hiểu cách Rust quản lý bộ nhớ qua Stack, Heap, 3 quy tắc vàng của Ownership, sự khác biệt giữa Move, Clone, Copy và cách Ownership di chuyển qua hàm."
+status: "complete"
+terms: ["ownership", "stack", "heap", "move", "clone", "copy", "drop"]
+officialSlug: "ch04-01-what-is-ownership"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Mọi chương trình máy tính đều phải quản lý cách sử dụng bộ nhớ trong lúc chạy. Một số ngôn ngữ dùng **Garbage Collector** (Java, Go, JavaScript, Python) để định kỳ tìm và thu hồi vùng nhớ thừa; số khác buộc lập trình viên cấp phát và giải phóng thủ công (C, C++).
+
+Rust chọn con đường thứ ba: bộ nhớ được quản lý qua một bộ quy tắc gọi là <Term client:load id="ownership">Quyền sở hữu (Ownership)</Term> mà **trình biên dịch kiểm tra ngay lúc biên dịch**. Nếu bất kỳ quy tắc nào bị vi phạm, chương trình sẽ không biên dịch được — và khi đã biên dịch xong, **không hề có bất kỳ chi phí hiệu năng nào lúc chạy**.
+
+## Stack và Heap: Nền tảng cần nhớ
+
+Để hiểu vì sao Ownership tồn tại, trước hết hãy phân biệt hai vùng nhớ quan trọng nhất:
+
+- <Term client:load id="stack">Stack (Ngăn xếp)</Term>: lưu giá trị theo thứ tự *vào sau ra trước* (LIFO). Mọi dữ liệu trên Stack phải có **kích thước cố định biết trước lúc biên dịch** (như `i32`, `bool`, `char`). Đẩy vào và lấy ra trên Stack cực kỳ nhanh.
+- <Term client:load id="heap">Heap (Đống)</Term>: dành cho dữ liệu có **kích thước chưa biết trước hoặc có thể phình to lúc chạy** (như `String`, `Vec`). Hệ thống cấp phát phải tìm một khoảng trống đủ lớn, đánh dấu đã dùng và trả về một **con trỏ (pointer)** trỏ tới địa chỉ đó (con trỏ này có kích thước cố định nên được lưu trên Stack).
+
+<Callout type="concept" title="3 Quy tắc vàng của Ownership">
+  <ol>
+    <li>Mỗi giá trị trong Rust có đúng một <strong>chủ sở hữu (owner)</strong>.</li>
+    <li>Tại một thời điểm bất kỳ, chỉ có thể tồn tại <strong>duy nhất một chủ sở hữu</strong>.</li>
+    <li>Khi chủ sở hữu rời khỏi phạm vi (<code>scope</code>), giá trị sẽ lập tức bị hủy và giải phóng bộ nhớ (gọi hàm <code>drop</code>).</li>
+  </ol>
+</Callout>
+
+## Phạm vi biến (Variable Scope) và kiểu `String`
+
+Một phạm vi (*scope*) là khoảng mà một phần tử hợp lệ — thường giới hạn bởi cặp ngoặc nhọn `{ ... }`. Với chuỗi hằng như `"xin chào"` (`&str`), kích thước cố định nên được nhúng thẳng vào tệp thực thi. Nhưng khi cần lưu dữ liệu nhập từ người dùng, ta dùng kiểu **`String`** lưu dữ liệu trên Heap:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-1"
+  caption="Tạo chuỗi String trên Heap và mở rộng nội dung; bấm nút con mắt để hiện dòng # fn main()"
+  code={`# fn main() {
+let mut s = String::from("xin chào");
+s.push_str(", Rustacean!"); // nối thêm chuỗi vào Heap
+println!("{s}");
+# }`}
+/>
+
+Khi biến `s` đi tới dấu đóng ngoặc `}` ở cuối hàm, Rust tự động gọi hàm đặc biệt <Term client:load id="drop">`drop`</Term> để trả vùng nhớ trên Heap về cho hệ điều hành — không cần bạn gọi `free()` thủ công và cũng không cần Garbage Collector chạy ngầm!
+
+<MemoryDiagram
+  variant="string-basic"
+  caption="Biến s trên Stack chỉ gồm 3 thông số (ptr, len, capacity), còn nội dung byte thật sự nằm trên Heap."
+/>
+
+## Cơ chế Move: Vì sao `let s2 = s1` làm vô hiệu hóa `s1`?
+
+Hãy xem điều gì xảy ra khi ta gán một biến `String` sang biến khác:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-2"
+  status="does_not_compile"
+  caption="Thử dùng biến s1 sau khi quyền sở hữu đã được chuyển (move) sang s2"
+  code={`# fn main() {
+let s1 = String::from("hello");
+let s2 = s1;
+
+println!("{s1}, world!");
+# }`}
+/>
+
+Vì sao Rust chặn dòng `println!("{s1}")`? Hãy tưởng tượng nếu cả `s1` và `s2` đều cùng trỏ tới một vùng nhớ Heap rồi khi rời khỏi scope cả hai đều gọi `drop`: vùng nhớ sẽ bị giải phóng **hai lần (double free error)** — một lỗ hổng bảo mật kinh điển!
+
+Để ngăn chặn hoàn toàn lỗi *double free*, ngay khi bạn viết `let s2 = s1;`, Rust thực hiện một thao tác <Term client:load id="move">Move (Chuyển quyền sở hữu)</Term>: sao chép phần đầu (`ptr`, `len`, `capacity`) sang `s2` và **lập tức coi `s1` không còn hợp lệ nữa**.
+
+<MemoryDiagram
+  variant="move"
+  caption="Sau lệnh let s2 = s1, chỉ s2 chịu trách nhiệm giải phóng vùng nhớ Heap — s1 không còn được phép sử dụng."
+/>
+
+<Callout type="compare" title="So sánh với JavaScript / Python / C++">
+  Trong JavaScript hay Python, <code>s2 = s1</code> khiến cả hai biến cùng tham chiếu chung một đối tượng (cần GC theo dõi). Trong C++, gán <code>std::string</code> mặc định thực hiện <em>deep copy</em> tốn kém âm thầm. Rust chọn <strong>Move mặc định</strong> vừa cực nhanh (O(1)), vừa không tạo ra hành vi tốn kém ngầm.
+</Callout>
+
+## Khi bạn thật sự muốn nhân bản sâu: `.clone()`
+
+Nếu bạn thực sự muốn tạo một bản sao độc lập hoàn toàn dữ liệu trên Heap (giữ cả `s1` lẫn `s2` cùng hợp lệ), hãy gọi tường minh phương thức <Term client:load id="clone">`.clone()`</Term>:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-3"
+  caption="Dùng .clone() để sao chép cả dữ liệu trên Heap; cả s1 và s2 đều hợp lệ"
+  code={`# fn main() {
+let s1 = String::from("hello");
+let s2 = s1.clone();
+
+println!("s1 = {s1}, s2 = {s2}");
+# }`}
+/>
+
+<MemoryDiagram
+  variant="clone"
+  caption="s1.clone() cấp phát vùng nhớ Heap thứ hai độc lập — bạn thấy rõ chi phí sao chép ngay trong mã nguồn."
+/>
+
+## Dữ liệu chỉ nằm trên Stack: Trait `Copy`
+
+Với các kiểu có kích thước cố định nằm hoàn toàn trên Stack như số nguyên (`i32`), `bool`, `f64`, `char` hay Tuple chứa toàn kiểu `Copy`, việc sao chép cực nhanh nên chúng triển khai trait <Term client:load id="copy">`Copy`</Term>. Vì vậy đoạn mã sau biên dịch hoàn toàn bình thường:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-4"
+  caption="Kiểu i32 triển khai Copy trait nên x vẫn hợp lệ sau khi gán cho y"
+  code={`# fn main() {
+let x = 5;
+let y = x;
+
+println!("x = {x}, y = {y}");
+# }`}
+/>
+
+## Ownership khi truyền vào hàm
+
+Truyền một biến vào hàm tuân theo **chính xác cùng quy tắc** như phép gán: kiểu có `Copy` sẽ được sao chép, còn kiểu sở hữu Heap như `String` sẽ bị **move** vào trong hàm!
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-5"
+  caption="Minh họa Ownership chuyển vào hàm nhận String và sao chép với hàm nhận i32"
+  code={`fn main() {
+    let s = String::from("xin chào");
+    nhan_quyen_so_huu(s); // s bị move vào hàm -> không dùng lại s được nữa
+
+    let x = 5;
+    sao_chep_gia_tri(x); // i32 là Copy -> x vẫn dùng được ở dòng dưới!
+    println!("x vẫn hợp lệ trong main: {x}");
+}
+
+fn nhan_quyen_so_huu(chuoi: String) {
+    println!("Hàm đang sở hữu: {chuoi}");
+} // chuoi rời khỏi scope -> gọi drop(), giải phóng Heap
+
+fn sao_chep_gia_tri(so: i32) {
+    println!("Bản sao của số: {so}");
+}`}
+/>
+
+Nếu mỗi lần muốn cho một hàm đọc `String` mà hàm đó lại "nuốt" mất quyền sở hữu và ta phải trả ngược lại bằng Tuple thì thật rườm rà. Rất may, Rust có một giải pháp thanh lịch hơn nhiều ở bài tiếp theo: **Tham chiếu và Mượn (`References & Borrowing`)**!
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 4.1 (Ownership)"
+  questions={[
+    {
+      question: "Điều gì xảy ra với biến `s1` sau lệnh `let s2 = s1;` khi `s1` có kiểu `String`?",
+      options: [
+        "Cả `s1` và `s2` cùng sở hữu vùng nhớ Heap và đều dùng được bình thường",
+        "Quyền sở hữu được chuyển (move) sang `s2`, `s1` lập tức bị vô hiệu hóa để tránh lỗi double free",
+        "Rust tự động nhân bản sâu (deep copy) dữ liệu Heap sang `s2`"
+      ],
+      correctIndex: 1,
+      explanation: "Để tránh giải phóng cùng một vùng nhớ Heap hai lần khi cả hai biến rời scope, Rust chuyển quyền sở hữu (move) sang `s2` và cấm dùng lại `s1`."
+    },
+    {
+      question: "Vì sao lệnh `let x = 10; let y = x; println!(\"{x}\");` vẫn biên dịch hợp lệ?",
+      options: [
+        "Vì `i32` có kích thước cố định trên Stack và triển khai trait `Copy`",
+        "Vì `println!` có đặc quyền bỏ qua kiểm tra Ownership",
+        "Vì số nguyên không bao giờ bị giải phóng khỏi bộ nhớ"
+      ],
+      correctIndex: 0,
+      explanation: "Mọi kiểu dữ liệu nguyên thủy kích thước cố định trên Stack (như `i32`, `f64`, `bool`, `char`) đều triển khai trait `Copy`, nên gán biến sẽ sao chép giá trị thay vì move."
+    }
+  ]}
+/>

@@ -1,0 +1,38 @@
+---
+title: "Kiểu Tổng quát, Traits và Lifetimes"
+originalTitle: "Generic Types, Traits, and Lifetimes"
+chapterNumber: "10."
+track: "practical"
+estimatedMinutes: 4
+summary: "Khử lặp mã nguồn không tốn chi phí runtime (Zero-Cost Abstraction) bằng Generics, Traits và Lifetimes."
+status: "draft"
+terms: ["lifetime", "trait"]
+officialSlug: "ch10-00-generics"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch10-00-generics.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Generic Types, Traits, and Lifetimes ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Khử lặp mã nguồn không tốn chi phí runtime (Zero-Cost Abstraction) bằng Generics, Traits và Lifetimes.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
+- **Khái niệm & từ khóa chính**: `generics`, `traits`, `lifetimes`, `vong doi`, `ch10`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Các mục con trong chương này
+
+- **[10.1 Kiểu dữ liệu Tổng quát (Generic Data Types)](/book/ch10-01-syntax)**: Viết hàm, struct, enum và method tổng quát &lt;T&gt; và hiểu cơ chế Monomorphization giúp không giảm hiệu năng.
+- **[10.2 Định nghĩa Hành vi Dùng chung với Traits](/book/ch10-02-traits)**: Khai báo và triển khai Trait, default implementation, trait bounds, mệnh đề where và blanket implementations.
+- **[10.3 Xác thực Tham chiếu với Lifetimes](/book/ch10-03-lifetime-syntax)**: Hiểu chú thích vòng đời ('a), borrow checker, quy tắc Lifetime Elision và vòng đời 'static.
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Generic Types, Traits, and Lifetimes — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch10-00-generics.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

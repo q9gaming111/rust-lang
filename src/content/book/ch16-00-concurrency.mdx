@@ -1,0 +1,39 @@
+---
+title: "Lập trình Đồng thời An toàn (Fearless Concurrency)"
+originalTitle: "Fearless Concurrency"
+chapterNumber: "16."
+track: "performance"
+estimatedMinutes: 4
+summary: "Viết mã đa luồng hiệu năng cao mà trình biên dịch tự động ngăn chặn Data Race trước khi chương trình chạy."
+status: "draft"
+terms: ["mutable", "smart-pointer"]
+officialSlug: "ch16-00-concurrency"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch16-00-concurrency.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Fearless Concurrency ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Viết mã đa luồng hiệu năng cao mà trình biên dịch tự động ngăn chặn Data Race trước khi chương trình chạy.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
+- **Khái niệm & từ khóa chính**: `concurrency`, `da luong`, `threads`, `mutex`, `arc`, `ch16`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Các mục con trong chương này
+
+- **[16.1 Dùng Threads để chạy mã song song](/book/ch16-01-threads)**: Khởi tạo luồng bằng thread::spawn, chờ hoàn thành bằng JoinHandle và chuyển dữ liệu bằng move closures.
+- **[16.2 Truyền dữ liệu giữa các Threads với Message Passing](/book/ch16-02-message-passing)**: Giao tiếp an toàn qua kênh std::sync::mpsc (Multiple Producer, Single Consumer).
+- **[16.3 Đồng thời bằng Trạng thái Dùng chung](/book/ch16-03-shared-state)**: Bảo vệ dữ liệu chia sẻ giữa các luồng với Mutex&lt;T&gt; và con trỏ nguyên tử Arc&lt;T&gt;.
+- **[16.4 Đồng thời mở rộng với Send và Sync](/book/ch16-04-extensible-concurrency-sync-and-send)**: Hai marker trait cốt lõi của hệ thống kiểu Rust quy định kiểu nào chuyển được giữa các luồng.
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Fearless Concurrency — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch16-00-concurrency.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

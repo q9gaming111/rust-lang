@@ -1,0 +1,41 @@
+---
+title: "Nền tảng Bất đồng bộ: Async, Await, Futures và Streams"
+originalTitle: "Fundamentals of Asynchronous Programming: Async, Await, Futures, and Streams"
+chapterNumber: "17."
+track: "performance"
+estimatedMinutes: 5
+summary: "Chương mới trọng điểm của Rust 2024 Edition: lập trình bất đồng bộ với async/await, Future, Stream và tích hợp runtime."
+status: "draft"
+terms: ["async-future"]
+officialSlug: "ch17-00-async-await"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-00-async-await.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Fundamentals of Asynchronous Programming: Async, Await, Futures, and Streams ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Chương mới trọng điểm của Rust 2024 Edition: lập trình bất đồng bộ với async/await, Future, Stream và tích hợp runtime.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
+- **Khái niệm & từ khóa chính**: `async`, `await`, `future`, `stream`, `bat dong bo`, `rust 2024`, `ch17`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Các mục con trong chương này
+
+- **[17.1 Futures và Cú pháp Async](/book/ch17-01-futures-and-syntax)**: Hiểu trait Future, cách viết hàm async fn, từ khóa .await và vai trò của async runtime.
+- **[17.2 Áp dụng Đồng thời với Async](/book/ch17-02-concurrency-with-async)**: Chạy đồng thời các tác vụ bất đồng bộ với spawn_task, join và giao tiếp qua async channels.
+- **[17.3 Làm việc với nhiều Futures bất kỳ](/book/ch17-03-more-futures)**: Kết hợp động nhiều Future, cơ chế Pin/Unpin, race/select và nhường quyền điều khiển (yielding).
+- **[17.4 Streams: Futures nối tiếp theo thời gian](/book/ch17-04-streams)**: Xử lý luồng sự kiện bất đồng bộ với Stream, timeout, throttle và ghép nhiều stream.
+- **[17.5 Đi sâu vào các Traits cho Async](/book/ch17-05-traits-for-async)**: Phân tích chi tiết Future::poll, Pin&lt;P&gt;, Unpin và Stream để hiểu cơ chế bên dưới async/await.
+- **[17.6 Futures, Tasks và Threads](/book/ch17-06-futures-tasks-threads)**: So sánh mô hình Threads và Async Tasks và cách kết hợp cả hai cho hệ thống thực tế.
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Fundamentals of Asynchronous Programming: Async, Await, Futures, and Streams — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-00-async-await.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

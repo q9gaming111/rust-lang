@@ -1,0 +1,32 @@
+---
+title: "Unsafe Rust"
+originalTitle: "Unsafe Rust"
+chapterNumber: "20.1"
+track: "advanced"
+estimatedMinutes: 14
+summary: "5 siêu năng lực của khối unsafe: raw pointers, hàm unsafe, FFI extern, biến static mut và unsafe traits."
+status: "draft"
+terms: ["mutable", "trait"]
+officialSlug: "ch20-01-unsafe-rust"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch20-01-unsafe-rust.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Unsafe Rust ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+5 siêu năng lực của khối unsafe: raw pointers, hàm unsafe, FFI extern, biến static mut và unsafe traits.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
+- **Khái niệm & từ khóa chính**: `unsafe`, `raw pointer`, `ffi`, `extern`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Unsafe Rust — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch20-01-unsafe-rust.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

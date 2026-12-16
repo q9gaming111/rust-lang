@@ -18,7 +18,13 @@ const DEFAULT_TITLES: Record<MemoryVariant, string> = {
 
 const heading = title ?? DEFAULT_TITLES[variant];
 const helloBytes = ['h', 'e', 'l', 'l', 'o'];
-const helloWorldBytes = ['h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'];
+const helloWorldCells = ['h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'].map(
+  (ch, idx) => ({
+    ch,
+    idx,
+    inSlice: idx >= 6 && idx <= 10,
+  })
+);
 ---
 
 <figure
@@ -197,22 +203,19 @@ const helloWorldBytes = ['h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'];
             HEAP · Vùng đệm của <code>s = "hello world"</code> (ô màu cam là lát cắt <code>&amp;s[6..11]</code>)
           </div>
           <div class="grid grid-cols-6 gap-1.5 sm:grid-cols-11 font-mono text-xs">
-            {helloWorldBytes.map((ch, idx) => {
-              const inSlice = idx >= 6 && idx <= 10;
-              return (
-                <div
-                  class:list={[
-                    'flex flex-col items-center rounded-lg border py-1.5',
-                    inSlice
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-primary)]',
-                  ]}
-                >
-                  <span class="text-[10px] opacity-75">{idx}</span>
-                  <span class="mt-0.5 font-bold">{ch === ' ' ? '␣' : ch}</span>
-                </div>
-              );
-            })}
+            {helloWorldCells.map(({ ch, idx, inSlice }) => (
+              <div
+                class:list={[
+                  'flex flex-col items-center rounded-lg border py-1.5',
+                  inSlice
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-primary)]',
+                ]}
+              >
+                <span class="text-[10px] opacity-75">{idx}</span>
+                <span class="mt-0.5 font-bold">{ch === ' ' ? '␣' : ch}</span>
+              </div>
+            ))}
           </div>
         </div>
       </div>

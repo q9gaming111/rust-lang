@@ -1,0 +1,32 @@
+---
+title: "Lưu danh sách giá trị với Vectors"
+originalTitle: "Storing Lists of Values with Vectors"
+chapterNumber: "8.1"
+track: "practical"
+estimatedMinutes: 9
+summary: "Tạo, cập nhật, đọc phần tử an toàn với .get(), duyệt Vec<T> và dùng Enum để chứa nhiều kiểu trong một Vector."
+status: "draft"
+terms: ["enum"]
+officialSlug: "ch08-01-vectors"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch08-01-vectors.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Storing Lists of Values with Vectors ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Tạo, cập nhật, đọc phần tử an toàn với .get(), duyệt Vec&lt;T&gt; và dùng Enum để chứa nhiều kiểu trong một Vector.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
+- **Khái niệm & từ khóa chính**: `vec`, `vector`, `push`, `get`, `danh sach`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Storing Lists of Values with Vectors — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch08-01-vectors.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

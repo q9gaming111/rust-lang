@@ -1,0 +1,104 @@
+---
+title: "Phụ lục A: Từ khóa (Keywords)"
+originalTitle: "A - Keywords"
+chapterNumber: "A"
+track: "appendix"
+estimatedMinutes: 8
+summary: "Bảng tra cứu tương tác toàn bộ từ khóa đang dùng, từ khóa dự trữ cho tương lai (gồm gen trong Rust 2024) và Raw Identifiers (r#)."
+status: "complete"
+terms: ["mutable", "trait", "async-future", "module"]
+officialSlug: "appendix-01-keywords"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+
+Rust có một danh sách các **từ khóa (keywords)** được ngôn ngữ dành riêng — bạn không thể dùng chúng trực tiếp để đặt tên biến, tên hàm hay tên kiểu dữ liệu (trừ khi sử dụng *Raw Identifiers* `r#`).
+
+Hãy dùng ô tìm kiếm dưới đây để lọc nhanh theo tên từ khóa hoặc mô tả tiếng Việt (có dấu hoặc không dấu):
+
+<ReferenceTable
+  client:load
+  symbolHeader="Từ khóa"
+  placeholder="Lọc từ khóa (VD: async, gen, match, mut, trait, vong doi)..."
+  rows={[
+    { symbol: 'as', category: 'Đang dùng', meaning: 'Ép kiểu nguyên thủy, phân định trait chứa phần tử hoặc đổi tên khi import bằng use.', example: 'x as f64' },
+    { symbol: 'async', category: 'Đang dùng', meaning: 'Trả về một Future thay vì chặn luồng hiện tại (bất đồng bộ).', example: 'async fn fetch()' },
+    { symbol: 'await', category: 'Đang dùng', meaning: 'Tạm dừng thực thi cho tới khi một Future hoàn thành và lấy kết quả.', example: 'fut.await' },
+    { symbol: 'break', category: 'Đang dùng', meaning: 'Thoát ngay khỏi vòng lặp (có thể kèm giá trị trả về trong loop).', example: 'break 42;' },
+    { symbol: 'const', category: 'Đang dùng', meaning: 'Định nghĩa hằng số biên dịch hoặc con trỏ thô hằng (*const T).', example: 'const MAX: u32 = 100;' },
+    { symbol: 'continue', category: 'Đang dùng', meaning: 'Bỏ qua phần còn lại của lượt lặp hiện tại và sang lượt kế tiếp.', example: 'continue;' },
+    { symbol: 'crate', category: 'Đang dùng', meaning: 'Tham chiếu tới gốc của crate hiện tại trong đường dẫn module.', example: 'crate::utils::run()' },
+    { symbol: 'dyn', category: 'Đang dùng', meaning: 'Chỉ định điều phối động (dynamic dispatch) cho Trait Object.', example: 'Box<dyn Error>' },
+    { symbol: 'else', category: 'Đang dùng', meaning: 'Nhánh dự phòng cho cấu trúc điều khiển if, if let và let...else.', example: 'if ok { 1 } else { 0 }' },
+    { symbol: 'enum', category: 'Đang dùng', meaning: 'Định nghĩa kiểu liệt kê gồm nhiều biến thể có thể mang dữ liệu.', example: 'enum Option<T>' },
+    { symbol: 'extern', category: 'Đang dùng', meaning: 'Liên kết thư viện/hàm bên ngoài (FFI) hoặc crate ngoài.', example: 'extern "C" { ... }' },
+    { symbol: 'false', category: 'Đang dùng', meaning: 'Hằng giá trị logic sai (kiểu bool).', example: 'let ok = false;' },
+    { symbol: 'fn', category: 'Đang dùng', meaning: 'Định nghĩa hàm hoặc kiểu con trỏ hàm.', example: 'fn add(a: i32) -> i32' },
+    { symbol: 'for', category: 'Đang dùng', meaning: 'Vòng lặp duyệt iterator, hoặc triển khai trait (impl Trait for Type).', example: 'for x in 0..5' },
+    { symbol: 'if', category: 'Đang dùng', meaning: 'Rẽ nhánh theo biểu thức điều kiện kiểu bool.', example: 'if x > 0 { ... }' },
+    { symbol: 'impl', category: 'Đang dùng', meaning: 'Triển khai phương thức nội tại hoặc triển khai Trait cho kiểu dữ liệu.', example: 'impl User { ... }' },
+    { symbol: 'in', category: 'Đang dùng', meaning: 'Phần tử trong cú pháp vòng lặp for hoặc phạm vi pub(in ...).', example: 'for item in list' },
+    { symbol: 'let', category: 'Đang dùng', meaning: 'Gắn kết (khai báo) biến hoặc khớp mẫu trong if let / let...else.', example: 'let x = 5;' },
+    { symbol: 'loop', category: 'Đang dùng', meaning: 'Vòng lặp vô hạn (có thể trả về giá trị qua break).', example: 'loop { break 1; }' },
+    { symbol: 'match', category: 'Đang dùng', meaning: 'Khớp mẫu vét cạn (pattern matching) trên giá trị.', example: 'match res { Ok(v) => v, ... }' },
+    { symbol: 'mod', category: 'Đang dùng', meaning: 'Khai báo một mô-đun (module) trong cây dự án.', example: 'mod network;' },
+    { symbol: 'move', category: 'Đang dùng', meaning: 'Buộc closure chiếm quyền sở hữu các biến nó bắt giữ từ môi trường.', example: 'move || println!("{s}")' },
+    { symbol: 'mut', category: 'Đang dùng', meaning: 'Đánh dấu biến, tham chiếu hoặc con trỏ có thể thay đổi giá trị (khả biến).', example: 'let mut count = 0;' },
+    { symbol: 'pub', category: 'Đang dùng', meaning: 'Mở quyền truy cập công khai cho module, hàm, trường struct hoặc mục dùng chung.', example: 'pub fn new()' },
+    { symbol: 'ref', category: 'Đang dùng', meaning: 'Ràng buộc theo tham chiếu bên trong pattern matching.', example: 'Some(ref name)' },
+    { symbol: 'return', category: 'Đang dùng', meaning: 'Trả về sớm một giá trị từ hàm hiện tại.', example: 'return Err(e);' },
+    { symbol: 'Self', category: 'Đang dùng', meaning: 'Bí danh kiểu cho chính kiểu đang được định nghĩa hoặc triển khai trong impl/trait.', example: 'fn new() -> Self' },
+    { symbol: 'self', category: 'Đang dùng', meaning: 'Tham số đối tượng hiện tại trong phương thức hoặc module hiện tại trong đường dẫn.', example: 'fn len(&self) -> usize' },
+    { symbol: 'static', category: 'Đang dùng', meaning: 'Biến toàn cục sống suốt thời gian chạy chương trình (vòng đời \'static).', example: 'static HELLO: &str = "hi";' },
+    { symbol: 'struct', category: 'Đang dùng', meaning: 'Định nghĩa kiểu cấu trúc gom nhóm các trường dữ liệu.', example: 'struct Point { x: i32 }' },
+    { symbol: 'super', category: 'Đang dùng', meaning: 'Tham chiếu tới module cha trực tiếp của module hiện tại.', example: 'super::helper()' },
+    { symbol: 'trait', category: 'Đang dùng', meaning: 'Định nghĩa hành vi dùng chung (giao diện) cho nhiều kiểu.', example: 'trait Summary { ... }' },
+    { symbol: 'true', category: 'Đang dùng', meaning: 'Hằng giá trị logic đúng (kiểu bool).', example: 'let active = true;' },
+    { symbol: 'type', category: 'Đang dùng', meaning: 'Định nghĩa bí danh kiểu (type alias) hoặc associated type trong trait.', example: 'type Kilometers = i32;' },
+    { symbol: 'unsafe', category: 'Đang dùng', meaning: 'Đánh dấu khối mã, hàm hoặc trait cho phép thao tác ngoài kiểm tra an toàn mặc định.', example: 'unsafe { *raw_ptr }' },
+    { symbol: 'use', category: 'Đang dùng', meaning: 'Đưa đường dẫn của hàm/kiểu/module vào phạm vi hiện tại.', example: 'use std::io;' },
+    { symbol: 'where', category: 'Đang dùng', meaning: 'Mệnh đề viết gọn các ràng buộc Trait Bound phức tạp cho kiểu tổng quát.', example: 'where T: Display + Clone' },
+    { symbol: 'while', category: 'Đang dùng', meaning: 'Vòng lặp thực thi chừng nào biểu thức điều kiện còn đúng.', example: 'while n > 0 { n -= 1; }' },
+    { symbol: 'gen', category: 'Dự trữ (2024)', meaning: 'Mới dự trữ từ Rust 2024 Edition cho tính năng generator blocks tương lai.', note: 'Nếu cần dùng tên gen trong Edition 2024, viết r#gen.' },
+    { symbol: 'abstract', category: 'Dự trữ', meaning: 'Từ khóa dự trữ cho khả năng mở rộng ngôn ngữ trong tương lai.' },
+    { symbol: 'become', category: 'Dự trữ', meaning: 'Dự trữ cho tính năng tail-call optimization tường minh.' },
+    { symbol: 'box', category: 'Dự trữ', meaning: 'Dự trữ cho cú pháp cấp phát Heap chuyên biệt.' },
+    { symbol: 'do', category: 'Dự trữ', meaning: 'Từ khóa dự trữ cho tương lai.' },
+    { symbol: 'final', category: 'Dự trữ', meaning: 'Từ khóa dự trữ cho tương lai.' },
+    { symbol: 'macro', category: 'Dự trữ', meaning: 'Dự trữ cho hệ thống declarative macro thế hệ mới (macros 2.0).' },
+    { symbol: 'override', category: 'Dự trữ', meaning: 'Từ khóa dự trữ cho tương lai.' },
+    { symbol: 'priv', category: 'Dự trữ', meaning: 'Từ khóa dự trữ cho tương lai.' },
+    { symbol: 'try', category: 'Dự trữ', meaning: 'Dự trữ cho khối bắt lỗi try { ... }.' },
+    { symbol: 'typeof', category: 'Dự trữ', meaning: 'Từ khóa dự trữ cho tương lai.' },
+    { symbol: 'unsized', category: 'Dự trữ', meaning: 'Từ khóa dự trữ cho tương lai.' },
+    { symbol: 'virtual', category: 'Dự trữ', meaning: 'Từ khóa dự trữ cho tương lai.' },
+    { symbol: 'yield', category: 'Dự trữ', meaning: 'Dự trữ cho coroutines / generators tương lai.' },
+    { symbol: 'union', category: 'Ngữ cảnh (Weak)', meaning: 'Định nghĩa kiểu union tương thích C (chỉ là từ khóa ở ngữ cảnh khai báo union).', example: 'union MyUnion { f1: u32 }' },
+    { symbol: 'raw', category: 'Ngữ cảnh (Weak)', meaning: 'Tạo con trỏ thô an toàn hơn trong Rust 2024 (&raw const / &raw mut).', example: '&raw const x' }
+  ]}
+/>
+
+## Raw Identifiers (`r#`): Khi cần dùng tên trùng từ khóa
+
+Đôi khi bạn muốn gọi một hàm tên `match` hoặc `gen` từ một crate viết bằng phiên bản Edition cũ hơn. Rust cung cấp tiền tố **`r#`** (*Raw Identifier*) để báo trình biên dịch hiểu đây là **tên định danh** chứ không phải từ khóa:
+
+<RustCodeBlock
+  client:load
+  listing="Ví dụ A-1"
+  caption="Dùng r#match và r#gen làm tên hàm hợp lệ trong Rust 2024 Edition"
+  code={`fn r#match(needle: &str, haystack: &str) -> bool {
+    haystack.contains(needle)
+}
+
+fn main() {
+    let r#gen = "Rust 2024";
+    assert!(r#match("2024", r#gen));
+    println!("Raw identifiers hoạt động hoàn hảo với {r#gen}!");
+}`}
+/>
+
+<Callout type="concept" title="Điểm mới của Rust 2024 Edition">
+  Từ Rust 2024, <code>gen</code> chính thức trở thành từ khóa dự trữ để chuẩn bị cho tính năng generator. Nếu mã nguồn cũ của bạn có biến tên <code>gen</code>, lệnh <code>cargo fix --edition</code> sẽ tự động chuyển nó thành <code>r#gen</code> giúp bạn!
+</Callout>

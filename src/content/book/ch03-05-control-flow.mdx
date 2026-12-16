@@ -1,0 +1,116 @@
+---
+title: "Luồng điều khiển"
+originalTitle: "Control Flow"
+chapterNumber: "3.5"
+track: "getting-started"
+estimatedMinutes: 9
+summary: "Làm chủ biểu thức if/else trong câu lệnh let, vòng lặp vô hạn loop trả về giá trị kèm nhãn vòng lặp, vòng lặp có điều kiện while và vòng lặp for an toàn."
+status: "complete"
+terms: ["expression"]
+officialSlug: "ch03-05-control-flow"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Khả năng chạy mã theo điều kiện và lặp lại một khối lệnh là nền tảng của mọi chương trình. Rust cung cấp biểu thức `if` cùng ba loại vòng lặp: `loop`, `while` và `for`.
+
+## 1. Biểu thức `if`
+
+Điểm khác biệt quan trọng đầu tiên: điều kiện trong `if` **phải có kiểu `bool` chính xác** — Rust không tự động chuyển số `0` thành `false` hay chuỗi rỗng thành `false` như JavaScript/Python/C!
+
+Hơn nữa, vì `if` là một **biểu thức**, bạn có thể dùng nó ngay ở vế phải của câu lệnh `let` (thay thế hoàn toàn toán tử ba ngôi `? :` ở ngôn ngữ khác):
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-13"
+  caption="Dùng biểu thức if/else để gán giá trị trực tiếp cho biến"
+  code={`fn main() {
+    let dieu_kien = true;
+    let con_so = if dieu_kien { 5 } else { 6 };
+
+    println!("Giá trị của con_so là: {con_so}");
+}`}
+/>
+
+<Callout type="warning" title="Các nhánh của if phải trả về cùng một kiểu">
+  Nếu nhánh <code>if</code> trả về số nguyên <code>5</code> còn nhánh <code>else</code> trả về chuỗi <code>"sáu"</code>, trình biên dịch sẽ báo lỗi ngay lập tức vì biến <code>con_so</code> phải có đúng một kiểu duy nhất tại thời điểm biên dịch.
+</Callout>
+
+## 2. Vòng lặp `loop`: Trả về giá trị & Nhãn vòng lặp
+
+`loop` lặp vô hạn cho đến khi gặp `break`. Điểm rất thú vị là bạn có thể đặt một **giá trị ngay sau `break`** để trả về kết quả từ vòng lặp:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-14"
+  caption="Trả về giá trị từ vòng lặp loop thông qua break"
+  code={`fn main() {
+    let mut counter = 0;
+
+    let result = loop {
+        counter += 1;
+        if counter == 10 {
+            break counter * 2;
+        }
+    };
+
+    println!("Kết quả từ vòng lặp là: {result}");
+}`}
+/>
+
+Khi có nhiều vòng lặp lồng nhau, bạn có thể gắn **nhãn vòng lặp** (bắt đầu bằng dấu nháy đơn, ví dụ `'counting_up: loop`) để chỉ định `break 'counting_up;` thoát chính xác vòng lặp bên ngoài nào.
+
+## 3. Vòng lặp `while` và `for`
+
+`while` thích hợp khi lặp theo một điều kiện động. Nhưng khi duyệt qua mảng hoặc một dải số, **`for` luôn là lựa chọn an toàn và nhanh nhất trong Rust**:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-15"
+  caption="Duyệt mảng và đếm ngược bằng vòng lặp for kết hợp Range (1..4)"
+  code={`fn main() {
+    let a = [10, 20, 30, 40, 50];
+    for phan_tu in a {
+        println!("Phần tử: {phan_tu}");
+    }
+
+    println!("Đếm ngược phóng tàu:");
+    for number in (1..=3).rev() {
+        println!("{number}...");
+    }
+    println!("PHÓNG! 🚀");
+}`}
+/>
+
+<Callout type="tip" title="Vì sao `for` nhanh và an toàn hơn `while` khi duyệt mảng?">
+  Khi dùng <code>while index &lt; a.len()</code>, trình biên dịch phải chèn mã kiểm tra biên mảng ở mỗi lượt lặp và bạn dễ gõ nhầm điều kiện biên. Vòng lặp <code>for</code> loại bỏ hoàn toàn rủi ro vượt biên và giúp trình biên dịch tối ưu hóa mã máy tốt hơn.
+</Callout>
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 3.5"
+  questions={[
+    {
+      question: "Đoạn mã `if 3 { println!(\"đúng\"); }` trong Rust sẽ cho kết quả gì?",
+      options: [
+        "In ra \"đúng\" vì 3 khác 0",
+        "Lỗi biên dịch vì điều kiện của `if` bắt buộc phải có kiểu `bool`",
+        "Không in gì nhưng vẫn biên dịch thành công"
+      ],
+      correctIndex: 1,
+      explanation: "Rust không có khái niệm \"truthy/falsy\" ngầm định. Điều kiện của `if` phải luôn là biểu thức trả về `bool` (ví dụ `if number != 0`)."
+    },
+    {
+      question: "Dải giá trị `(1..=3)` chứa những số nguyên nào?",
+      options: [
+        "1, 2",
+        "1, 2, 3",
+        "0, 1, 2, 3"
+      ],
+      correctIndex: 1,
+      explanation: "Toán tử `..=` là dải đóng (inclusive range), bao gồm cả cận trên `3`. Còn `1..3` chỉ gồm `1` và `2`."
+    }
+  ]}
+/>

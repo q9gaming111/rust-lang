@@ -1,0 +1,32 @@
+---
+title: "Hàm và Closures Nâng cao"
+originalTitle: "Advanced Functions and Closures"
+chapterNumber: "20.4"
+track: "advanced"
+estimatedMinutes: 7
+summary: "Con trỏ hàm fn và kỹ thuật trả về Closures từ hàm."
+status: "draft"
+terms: ["closure"]
+officialSlug: "ch20-04-advanced-functions-and-closures"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch20-04-advanced-functions-and-closures.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Advanced Functions and Closures ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Con trỏ hàm fn và kỹ thuật trả về Closures từ hàm.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
+- **Khái niệm & từ khóa chính**: `function pointer`, `returning closures`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Advanced Functions and Closures — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch20-04-advanced-functions-and-closures.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

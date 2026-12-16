@@ -1,0 +1,40 @@
+---
+title: "Chú thích (Comments)"
+originalTitle: "Comments"
+chapterNumber: "3.4"
+track: "getting-started"
+estimatedMinutes: 4
+summary: "Cách viết chú thích dòng đơn, chú thích nhiều dòng theo phong cách idiomatic của Rust và giới thiệu nhanh Doc Comments (`///`)."
+status: "complete"
+terms: []
+officialSlug: "ch03-04-comments"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+
+Mọi lập trình viên đều muốn mã nguồn của mình dễ hiểu không chỉ cho đồng đội mà cả cho chính mình sau vài tháng quay lại. Trong Rust, phong cách chú thích phổ biến và gọn gàng nhất là dùng hai dấu gạch chéo `//`.
+
+## Chú thích thông thường
+
+Một chú thích bắt đầu bằng `//` và kéo dài đến hết dòng. Với chú thích nhiều dòng, cộng đồng Rust ưu tiên đặt `//` ở đầu mỗi dòng thay vì dùng `/* ... */`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-12"
+  caption="Đặt chú thích giải thích ý định ngay phía trên dòng mã"
+  code={`fn main() {
+    // Hôm nay cảm thấy thật may mắn!
+    // Giải thích "VÌ SAO" thay vì lặp lại "LÀM GÌ" giúp mã dễ bảo trì hơn.
+    let lucky_number = 7;
+    println!("Con số may mắn: {lucky_number}");
+}`}
+/>
+
+## Chú thích tài liệu (Doc Comments `///`)
+
+Ngoài chú thích thông thường, Rust còn tích hợp sẵn **chú thích tài liệu** bắt đầu bằng ba dấu gạch chéo `///` (hỗ trợ Markdown đầy đủ). Khi bạn chạy `cargo doc --open`, Cargo sẽ tự động biên dịch các dòng `///` này thành trang web tài liệu HTML đẹp mắt — thậm chí chạy kiểm thử luôn các đoạn mã ví dụ bên trong chú thích bằng `cargo test`! Chúng ta sẽ khám phá sâu tính năng tuyệt vời này ở Chương 14.
+
+<Callout type="tip" title="Mẹo viết chú thích hiệu quả">
+  Tên biến và tên hàm rõ ràng luôn tốt hơn chú thích dài dòng. Hãy dành chú thích để giải thích <strong>lý do thiết kế</strong>, các ràng buộc đặc biệt hoặc thuật toán không hiển nhiên.
+</Callout>

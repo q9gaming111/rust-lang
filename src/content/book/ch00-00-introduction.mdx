@@ -1,0 +1,81 @@
+---
+title: "Giới thiệu"
+originalTitle: "Introduction"
+chapterNumber: "0."
+track: "intro"
+estimatedMinutes: 6
+summary: "Ai nên đọc cuốn sách này, cách tổ chức 5 chặng học, ý nghĩa các biểu tượng cua Ferris và cách chạy thử mã Rust trực tiếp trên trang."
+status: "complete"
+terms: ["ownership", "cargo", "crate"]
+officialSlug: "ch00-00-introduction"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import FerrisBadge from '@/components/learning/FerrisBadge.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+
+Chào mừng bạn đến với phiên bản tiếng Việt hiện đại của **The Rust Programming Language** (cập nhật theo chuẩn **Rust 2024 Edition**). Đây là tài liệu chính thống và toàn diện nhất để bạn nắm vững tư duy lập trình Rust từ con số 0 cho đến khi tự tay xây dựng một máy chủ Web đa luồng.
+
+## Cuốn sách này dành cho ai?
+
+Giáo trình giả định bạn đã từng viết mã ở ít nhất một ngôn ngữ lập trình bất kỳ (như JavaScript, Python, Java, C/C++, C#, Go hoặc PHP), nhưng **không yêu cầu** bạn phải có kiến thức nền về lập trình hệ thống hay quản lý bộ nhớ thủ công.
+
+Những nhóm người đọc sẽ thu hoạch nhiều nhất:
+
+- **Lập trình viên Web / Backend / Mobile** muốn mở rộng sang công cụ dòng lệnh (CLI), dịch vụ hiệu năng cao, WebAssembly hoặc hiểu sâu cách máy tính quản lý bộ nhớ.
+- **Đội ngũ kỹ thuật** cần một ngôn ngữ chặt chẽ giúp giảm thiểu lỗi runtime và tăng độ tin cậy khi nhiều người cùng phát triển một codebase lớn.
+- **Sinh viên & người tự học** muốn rèn tư duy thiết kế phần mềm an toàn, tường minh và hiện đại.
+
+## Cách học hiệu quả với 5 Chặng học
+
+Sách gốc gồm 21 chương và 7 phụ lục. Để tránh cảm giác ngợp khi mới mở mục lục, nền tảng này giữ nguyên **100% số chương và đường dẫn chuẩn**, đồng thời gom nhóm thành **5 Chặng học rõ ràng**:
+
+1. **Chặng 1 (Chương 1–3)**: Cài đặt, viết *Game Đoán số* thực chiến và làm chủ cú pháp căn bản.
+2. **Chặng 2 (Chương 4–7)**: Tư duy cốt lõi của Rust — *Ownership, Borrowing, Slice, Struct, Enum, Module*.
+3. **Chặng 3 (Chương 8–12)**: Collections, Xử lý lỗi với `Result`, Generics/Traits/Lifetimes, Test tự động và dự án CLI `minigrep`.
+4. **Chặng 4 (Chương 13–17)**: Lập trình hàm, Cargo nâng cao, Smart Pointers, Đa luồng và **Async/Await của Rust 2024**.
+5. **Chặng 5 (Chương 18–21)**: OOP, Patterns, Unsafe/Macros và dự án cuối khóa *Web Server đa luồng*.
+
+<Callout type="tip" title="Mẹo dùng các công cụ tương tác trên trang">
+  <ul>
+    <li>Bấm <strong>Chạy thử ▶</strong> trên mọi khối mã Rust để biên dịch và chạy trực tiếp bằng <strong>Rust 2024 Edition</strong> ngay trong bài đọc.</li>
+    <li>Bấm <strong>Sửa code</strong> để tự thử nghiệm và sửa lỗi biên dịch.</li>
+    <li>Dùng phím tắt <code>/</code> hoặc <code>⌘K</code> để tìm nhanh bằng tiếng Việt <strong>không cần gõ dấu</strong> (ví dụ: <code>quyen so huu</code>), và dùng <code>←</code> / <code>→</code> để chuyển bài mượt mà.</li>
+  </ul>
+</Callout>
+
+## Làm quen với chú cua Ferris
+
+Trong suốt giáo trình, nhiều đoạn mã được cố tình viết sai để bạn thấy cách trình biên dịch Rust bảo vệ bạn. Những khối mã đó sẽ gắn huy hiệu cua **Ferris** kèm giải thích tiếng Việt:
+
+<div class="not-prose my-5 space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+  <div class="flex flex-wrap items-center gap-3">
+    <FerrisBadge client:load status="does_not_compile" compact={true} />
+    <span class="text-sm text-[var(--text-secondary)]">Đoạn mã cố tình không biên dịch được để minh họa quy tắc kiểm tra lúc biên dịch.</span>
+  </div>
+  <div class="flex flex-wrap items-center gap-3">
+    <FerrisBadge client:load status="panics" compact={true} />
+    <span class="text-sm text-[var(--text-secondary)]">Đoạn mã biên dịch thành công nhưng sẽ dừng đột ngột (<code>panic!</code>) khi chạy.</span>
+  </div>
+  <div class="flex flex-wrap items-center gap-3">
+    <FerrisBadge client:load status="not_desired_behavior" compact={true} />
+    <span class="text-sm text-[var(--text-secondary)]">Đoạn mã chạy được nhưng chưa cho hành vi tối ưu như mong muốn.</span>
+  </div>
+</div>
+
+## Chạy thử đoạn mã Rust đầu tiên của bạn
+
+Bạn thậm chí chưa cần cài Rust ngay giây phút này — hãy bấm nút **Chạy thử** ở khối mã dưới đây để xem Rust 2024 chạy ngay trên trình duyệt:
+
+<RustCodeBlock
+  client:load
+  listing="Ví dụ 0-1"
+  caption="Chạy thử một chương trình Rust 2024 nhỏ ngay tại trang"
+  code={`fn main() {
+    let ngon_ngu = "Rust";
+    let phien_ban = 2024;
+    println!("Xin chào từ {ngon_ngu} Edition {phien_ban}!");
+}`}
+/>
+
+Sẵn sàng rồi chứ? Hãy chuyển sang **Chương 1** để cài đặt bộ công cụ Rust và viết chương trình đầu tiên trên máy của bạn!

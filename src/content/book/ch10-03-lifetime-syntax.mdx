@@ -1,0 +1,32 @@
+---
+title: "Xác thực Tham chiếu với Lifetimes"
+originalTitle: "Validating References with Lifetimes"
+chapterNumber: "10.3"
+track: "practical"
+estimatedMinutes: 14
+summary: "Hiểu chú thích vòng đời ('a), borrow checker, quy tắc Lifetime Elision và vòng đời 'static."
+status: "draft"
+terms: ["borrowing", "reference", "lifetime"]
+officialSlug: "ch10-03-lifetime-syntax"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Validating References with Lifetimes ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Hiểu chú thích vòng đời ('a), borrow checker, quy tắc Lifetime Elision và vòng đời 'static.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
+- **Khái niệm & từ khóa chính**: `lifetime`, `vong doi`, `elision`, `static`, `borrow checker`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Validating References with Lifetimes — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

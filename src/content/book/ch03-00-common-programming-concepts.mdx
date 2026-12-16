@@ -1,0 +1,25 @@
+---
+title: "Các Khái niệm Lập trình Phổ biến"
+originalTitle: "Common Programming Concepts"
+chapterNumber: "3."
+track: "getting-started"
+estimatedMinutes: 3
+summary: "Tổng quan Chương 3: biến và tính khả biến, kiểu dữ liệu tĩnh, hàm & biểu thức, chú thích và luồng điều khiển if/loop/while/for."
+status: "complete"
+terms: ["mutable", "shadowing", "expression"]
+officialSlug: "ch03-00-common-programming-concepts"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+Chương này trình bày những khối xây dựng quen thuộc có mặt ở hầu hết mọi ngôn ngữ lập trình, nhưng được nhìn qua lăng kính **an toàn và tường minh** đặc trưng của Rust:
+
+- **[3.1 Biến và Tính khả biến](/book/ch03-01-variables-and-mutability)**: Vì sao biến mặc định bất biến (`let`), khi nào thêm `mut`, hằng số `const` và kỹ thuật `Shadowing`.
+- **[3.2 Kiểu dữ liệu](/book/ch03-02-data-types)**: Số nguyên, số thực, `bool`, `char` Unicode, `Tuple` và `Array` kèm bảo vệ tràn mảng lúc chạy.
+- **[3.3 Hàm hoạt động như thế nào](/book/ch03-03-how-functions-work)**: Phân biệt Câu lệnh (*Statements*) với Biểu thức (*Expressions*) — một điểm mấu chốt để viết Rust tự nhiên.
+- **[3.4 Chú thích](/book/ch03-04-comments)**: Cách viết chú thích rõ ràng trong mã nguồn.
+- **[3.5 Luồng điều khiển](/book/ch03-05-control-flow)**: Biểu thức `if/else`, vòng lặp `loop` trả về giá trị, `while` và `for`.
+
+<Callout type="tip" title="Lời khuyên khi đọc Chương 3">
+  Nếu bạn đã quen JavaScript, Python hay C++, đừng đọc lướt phần <strong>Shadowing</strong> (3.1) và <strong>Biểu thức vs. Câu lệnh</strong> (3.3) — đây là hai điểm khác biệt quan trọng nhất giúp bạn viết code Rust sạch sẽ sau này.
+</Callout>

@@ -1,0 +1,26 @@
+---
+title: "Hiểu về Ownership"
+originalTitle: "Understanding Ownership"
+chapterNumber: "4."
+track: "core"
+estimatedMinutes: 3
+summary: "Chào mừng đến với Chương 4 — trái tim của Rust: Quyền sở hữu (Ownership), Mượn tham chiếu (Borrowing) và Kiểu Slice giúp an toàn bộ nhớ không cần Garbage Collector."
+status: "complete"
+terms: ["ownership", "borrowing", "reference", "slice"]
+officialSlug: "ch04-00-understanding-ownership"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+
+<Term client:load id="ownership">Quyền sở hữu (Ownership)</Term> là tính năng đặc trưng nhất của Rust và có ảnh hưởng sâu rộng tới toàn bộ phần còn lại của ngôn ngữ. Chính cơ chế này cho phép Rust đảm bảo **an toàn bộ nhớ ngay tại thời điểm biên dịch mà không cần bộ dọn rác (Garbage Collector)**.
+
+Trong Chương 4, chúng ta sẽ đi từng bước thật trực quan qua ba bài học cốt lõi:
+
+1. **[4.1 Ownership là gì?](/book/ch04-01-what-is-ownership)**: Nắm rõ sự khác biệt giữa **Stack** và **Heap**, 3 quy tắc vàng của Ownership, cơ chế **Move**, **Clone** và **Copy** thông qua sơ đồ bộ nhớ trực quan.
+2. **[4.2 Tham chiếu và Mượn (References & Borrowing)](/book/ch04-02-references-and-borrowing)**: Cách chia sẻ dữ liệu mà không chuyển giao quyền sở hữu với `&T` và `&mut T`, cùng cách Rust ngăn chặn *Data Race* và *Dangling References*.
+3. **[4.3 Kiểu Slice](/book/ch04-03-slices)**: Tham chiếu an toàn tới một phần liên tiếp của chuỗi (`&str`) hoặc mảng (`&[T]`) mà không cần cấp phát thêm bộ nhớ.
+
+<Callout type="tip" title="Đừng vội vàng ở Chương 4!">
+  Nếu đây là lần đầu bạn tiếp xúc với Ownership, cảm giác hơi lạ lẫm ban đầu là hoàn toàn bình thường. Hãy bấm <strong>Chạy thử</strong> và thử cố tình sửa các đoạn mã lỗi biên dịch ở Chương 4 — một khi đã "thấm" tư duy này, bạn sẽ thấy mọi chương sau của Rust trở nên cực kỳ mạch lạc!
+</Callout>

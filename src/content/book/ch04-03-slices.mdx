@@ -1,0 +1,150 @@
+---
+title: "Kiểu Slice"
+originalTitle: "The Slice Type"
+chapterNumber: "4.3"
+track: "core"
+estimatedMinutes: 10
+summary: "Sử dụng String Slice (&str) và Array Slice (&[T]) để tham chiếu an toàn tới một phần liên tiếp của bộ sưu tập mà không chiếm quyền sở hữu."
+status: "complete"
+terms: ["slice", "reference", "borrowing"]
+officialSlug: "ch04-03-slices"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+<Term client:load id="slice">Slice (Lát cắt)</Term> cho phép bạn tham chiếu tới một **dãy phần tử liên tiếp** trong một bộ sưu tập (như `String`, `Array`, `Vec`) thay vì toàn bộ bộ sưu tập đó. Vì Slice là một dạng tham chiếu, nó **không có quyền sở hữu**.
+
+## Bài toán mở đầu: Vì sao chỉ số `usize` rời rạc dễ gây bug?
+
+Giả sử bạn viết hàm tìm từ đầu tiên trong một chuỗi. Nếu hàm chỉ trả về vị trí chỉ mục kết thúc (kiểu `usize`), giá trị `usize` đó hoàn toàn **tách rời** khỏi chuỗi gốc: nếu sau đó bạn gọi `s.clear()`, chỉ số `usize` cũ vẫn tồn tại nhưng không còn hợp lệ nữa!
+
+Rust giải quyết triệt để vấn đề này bằng **String Slice (`&str`)**.
+
+## String Slices (`&str`)
+
+String slice là tham chiếu tới một phần của `String` với cú pháp dải `[bắt_đầu..kết_thúc]` (bao gồm `bắt_đầu`, không bao gồm `kết_thúc`):
+
+```rust
+let s = String::from("hello world");
+let hello = &s[0..5];  // hoặc viết gọn &s[..5]
+let world = &s[6..11]; // hoặc viết gọn &s[6..]
+let all   = &s[..];    // toàn bộ chuỗi
+```
+
+<MemoryDiagram
+  variant="slice"
+  caption="Lát cắt world (&str) chỉ gồm 1 con trỏ trỏ thẳng vào byte số 6 trên Heap của s và độ dài len = 5."
+/>
+
+### Trình biên dịch bảo vệ Slice khỏi lỗi mất đồng bộ!
+
+Hãy viết lại hàm `tu_dau_tien` trả về `&str` thay vì `usize`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-12"
+  caption="Hàm tìm từ đầu tiên trả về String Slice (&str) gắn chặt với vòng đời chuỗi gốc"
+  code={`fn tu_dau_tien(s: &str) -> &str {
+    let bytes = s.as_bytes();
+
+    for (i, &item) in bytes.iter().enumerate() {
+        if item == b' ' {
+            return &s[0..i];
+        }
+    }
+
+    &s[..]
+}
+
+fn main() {
+    let my_string = String::from("xin chào thế giới");
+    let word = tu_dau_tien(&my_string);
+    println!("Từ đầu tiên là: \"{word}\"");
+
+    // Hàm nhận &str hoạt động mượt với cả chuỗi hằng (&str) lẫn String!
+    let literal = "Rust 2024 tuyệt vời";
+    println!("Từ đầu tiên của literal: \"{}\"", tu_dau_tien(literal));
+}`}
+/>
+
+Bây giờ, thử xem điều gì xảy ra nếu ta giữ lát cắt `word` đang mượn bất biến từ `s`, rồi cố tình gọi `s.clear()` (vốn cần mượn khả biến `&mut s`):
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-13"
+  status="does_not_compile"
+  caption="Borrow Checker ngăn s.clear() khi lát cắt word vẫn còn đang được sử dụng!"
+  code={`# fn tu_dau_tien(s: &str) -> &str {
+#     let bytes = s.as_bytes();
+#     for (i, &item) in bytes.iter().enumerate() {
+#         if item == b' ' {
+#             return &s[0..i];
+#         }
+#     }
+#     &s[..]
+# }
+fn main() {
+    let mut s = String::from("hello world");
+    let word = tu_dau_tien(&s); // mượn bất biến bắt đầu
+
+    s.clear(); // LỖI! Cần mượn khả biến trong khi word vẫn dùng ở dòng dưới
+
+    println!("Từ đầu tiên là: {word}");
+}`}
+/>
+
+<Callout type="tip" title="Mẹo thiết kế API chuẩn Rust: ưu tiên tham số `&str` thay vì `&String`">
+  Nếu hàm của bạn chỉ cần đọc chuỗi, hãy khai báo tham số kiểu <code>&amp;str</code> thay vì <code>&amp;String</code>. Nhờ cơ chế tự động chuyển đổi (Deref Coercion), người gọi có thể truyền cả <code>&amp;String</code>, lát cắt <code>&amp;s[..]</code> lẫn chuỗi hằng <code>"hello"</code> cực kỳ linh hoạt!
+</Callout>
+
+<Callout type="warning" title="Lưu ý quan trọng khi cắt Slice trên chuỗi Tiếng Việt UTF-8">
+  Chỉ mục trong <code>&amp;s[a..b]</code> của Rust tính theo <strong>vị trí byte</strong>, không phải số ký tự. Với tiếng Việt có dấu (một ký tự như <code>'ệ'</code> chiếm 3 bytes UTF-8), nếu bạn cắt giữa chừng một ký tự nhiều byte, chương trình sẽ <code>panic!</code>. Khi làm việc với văn bản tiếng Việt, hãy ưu tiên các phương thức an toàn theo biên ký tự như <code>.chars()</code>, <code>.split_whitespace()</code> hoặc <code>.char_indices()</code>.
+</Callout>
+
+## Các loại Slice khác (`&[T]`)
+
+Slice không chỉ dành cho chuỗi! Bạn có thể cắt lát mảng số nguyên hoặc vector theo cách hoàn toàn tương tự:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-14"
+  caption="Cắt lát mảng số nguyên kiểu &[i32]"
+  code={`fn main() {
+    let a = [1, 2, 3, 4, 5];
+    let slice: &[i32] = &a[1..3];
+
+    assert_eq!(slice, &[2, 3]);
+    println!("Lát cắt mảng hợp lệ: {slice:?}");
+}`}
+/>
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 4.3 (Slices)"
+  questions={[
+    {
+      question: "Chuỗi hằng `let s = \"Xin chào\";` trong Rust thực chất có kiểu dữ liệu gì?",
+      options: [
+        "`String` lưu trên Heap",
+        "`&str` — một lát cắt bất biến trỏ vào dữ liệu nhị phân cố định của chương trình",
+        "`[char; 8]`"
+      ],
+      correctIndex: 1,
+      explanation: "Mọi chuỗi hằng (string literal) trong Rust đều có kiểu `&str` (cụ thể là `&'static str`) — là một tham chiếu lát cắt bất biến."
+    },
+    {
+      question: "Vì sao chữ ký `fn first_word(s: &str) -> &str` tốt hơn `fn first_word(s: &String) -> &str`?",
+      options: [
+        "Vì `&str` cho phép truyền vào cả `&String`, lát cắt chuỗi và chuỗi hằng `\"...\"`",
+        "Vì `&String` không thể tính được độ dài chuỗi",
+        "Vì `&str` tự động sao chép dữ liệu sang vùng nhớ mới"
+      ],
+      correctIndex: 0,
+      explanation: "Nhận `&str` giúp API tổng quát hơn nhiều: hoạt động mượt mà với cả `String` (qua `&s`) lẫn chuỗi hằng `&str`."
+    }
+  ]}
+/>

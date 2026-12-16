@@ -1,0 +1,170 @@
+---
+title: "Tham chiếu và Mượn (References & Borrowing)"
+originalTitle: "References and Borrowing"
+chapterNumber: "4.2"
+track: "core"
+estimatedMinutes: 12
+summary: "Sử dụng tham chiếu bất biến (&T) và tham chiếu khả biến (&mut T) để chia sẻ dữ liệu mà không chuyển quyền sở hữu, ngăn chặn Data Race và Dangling Reference ngay lúc biên dịch."
+status: "complete"
+terms: ["borrowing", "reference", "mutable", "borrow-checker"]
+officialSlug: "ch04-02-references-and-borrowing"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Thay vì phải giao hẳn quyền sở hữu một `String` cho hàm rồi lại chờ hàm trả về, ta có thể đưa cho hàm một <Term client:load id="reference">Tham chiếu (Reference)</Term> bằng dấu `&`. Hành động tạo tham chiếu trong Rust được gọi là <Term client:load id="borrowing">Mượn (Borrowing)</Term> — giống như ngoài đời: bạn cho ai đó mượn cuốn sách để đọc, đọc xong họ trả lại, bạn vẫn là chủ cuốn sách!
+
+## Tham chiếu bất biến (`&T`)
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-6"
+  caption="Truyền tham chiếu &s1 để tính độ dài mà không làm mất quyền sở hữu s1"
+  code={`fn main() {
+    let s1 = String::from("xin chào");
+    let len = tinh_do_dai(&s1);
+
+    // s1 vẫn hoàn toàn hợp lệ vì tinh_do_dai chỉ mượn chứ không sở hữu!
+    println!("Độ dài (theo byte) của '{s1}' là {len}.");
+}
+
+fn tinh_do_dai(s: &String) -> usize {
+    s.len()
+} // s rời scope, nhưng vì s không sở hữu dữ liệu nên KHÔNG có gì bị drop`}
+/>
+
+Giống như biến, tham chiếu cũng **mặc định bất biến**. Nếu bạn thử sửa nội dung qua một tham chiếu `&String`, trình biên dịch sẽ từ chối ngay:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-7"
+  status="does_not_compile"
+  caption="Không thể thay đổi dữ liệu thông qua tham chiếu bất biến (&String)"
+  code={`fn main() {
+    let s = String::from("hello");
+    thay_doi(&s);
+}
+
+fn thay_doi(chuoi: &String) {
+    chuoi.push_str(", world");
+}`}
+/>
+
+## Tham chiếu khả biến (`&mut T`)
+
+Để cho phép hàm sửa đổi giá trị đang mượn, ta cần ba thứ khớp nhau: biến gốc là `mut`, tạo tham chiếu `&mut s` và hàm nhận kiểu `&mut String`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-8"
+  caption="Mượn khả biến (&mut String) để nối thêm văn bản trực tiếp"
+  code={`fn main() {
+    let mut s = String::from("hello");
+    thay_doi(&mut s);
+    println!("Sau khi sửa: {s}");
+}
+
+fn thay_doi(chuoi: &mut String) {
+    chuoi.push_str(", world!");
+}`}
+/>
+
+## Quy tắc cốt lõi chống Data Race lúc biên dịch
+
+Tham chiếu khả biến đi kèm một giới hạn cực kỳ thông minh của <Term client:load id="borrow-checker">Borrow Checker</Term>: **nếu bạn đã có một tham chiếu khả biến tới một giá trị, bạn không được phép có thêm bất kỳ tham chiếu nào khác (cả đọc lẫn ghi) tới cùng giá trị đó đang cùng hoạt động.**
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-9"
+  status="does_not_compile"
+  caption="Không thể cùng lúc tồn tại hai tham chiếu khả biến tới cùng một biến s"
+  code={`# fn main() {
+let mut s = String::from("hello");
+
+let r1 = &mut s;
+let r2 = &mut s;
+
+println!("{r1}, {r2}");
+# }`}
+/>
+
+Tương tự, bạn cũng không thể vừa giữ một tham chiếu bất biến (`&s`) vừa tạo một tham chiếu khả biến (`&mut s`) rồi sau đó vẫn dùng tham chiếu bất biến kia — bởi người đang đọc dữ liệu bất biến không bao giờ ngờ dữ liệu dưới chân mình đột nhiên bị sửa đổi!
+
+<Callout type="concept" title="Hai Quy tắc vàng của Tham chiếu (References)">
+  <ol>
+    <li>Tại bất kỳ thời điểm nào, bạn có thể có <strong>hoặc một tham chiếu khả biến duy nhất (<code>&amp;mut T</code>)</strong>, <strong>hoặc vô số tham chiếu bất biến (<code>&amp;T</code>)</strong> — không bao giờ có cả hai đang hoạt động chồng lấn.</li>
+    <li>Mọi tham chiếu phải <strong>luôn luôn hợp lệ</strong> (không bao giờ trỏ tới vùng nhớ đã bị giải phóng).</li>
+  </ol>
+</Callout>
+
+Lưu ý tiện lợi của Rust hiện đại (**Non-Lexical Lifetimes — NLL**): phạm vi của một tham chiếu kết thúc ngay tại **lần sử dụng cuối cùng** của nó, chứ không phải chờ tới dấu `}` cuối khối!
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-10"
+  caption="Nhờ NLL, r1 và r2 kết thúc ngay sau lệnh println! đầu tiên nên r3 (&mut s) hoàn toàn hợp lệ"
+  code={`fn main() {
+    let mut s = String::from("hello");
+
+    let r1 = &s; // OK
+    let r2 = &s; // OK: nhiều tham chiếu đọc cùng lúc
+    println!("{r1} và {r2}");
+    // r1 và r2 không còn được dùng nữa từ đây
+
+    let r3 = &mut s; // OK: không còn tham chiếu nào khác đang hoạt động!
+    r3.push_str(" Rust");
+    println!("{r3}");
+}`}
+/>
+
+## Chặn đứng Dangling References (Tham chiếu lơ lửng)
+
+Trong các ngôn ngữ có con trỏ như C/C++, rất dễ vô tình tạo ra con trỏ trỏ tới vùng nhớ đã bị giải phóng (*dangling pointer*). Trong Rust, trình biên dịch **đảm bảo 100% điều này không bao giờ xảy ra**:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 4-11"
+  status="does_not_compile"
+  caption="Cố trả về tham chiếu tới biến cục bộ đã bị drop sẽ bị rustc chặn ngay"
+  code={`fn main() {
+    let reference_to_nothing = dangle();
+    println!("{reference_to_nothing}");
+}
+
+fn dangle() -> &String {
+    let s = String::from("hello");
+    &s
+} // s bị drop tại đây, nên &s sẽ trỏ vào vùng nhớ không còn tồn tại!`}
+/>
+
+Cách sửa cực kỳ đơn giản: trả về trực tiếp **`String`** (chuyển quyền sở hữu ra ngoài) thay vì `&String`!
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 4.2 (Borrowing)"
+  questions={[
+    {
+      question: "Theo quy tắc Borrow Checker, tại cùng một thời điểm đối với một biến `s`, tổ hợp tham chiếu nào sau đây HỢP LỆ?",
+      options: [
+        "2 tham chiếu khả biến (`&mut s`) cùng hoạt động",
+        "1 tham chiếu bất biến (`&s`) và 1 tham chiếu khả biến (`&mut s`) cùng hoạt động",
+        "Nhiều tham chiếu bất biến (`&s`) cùng đọc song song"
+      ],
+      correctIndex: 2,
+      explanation: "Rust cho phép vô số người đọc bất biến (`&T`) cùng lúc, HOẶC duy nhất một người ghi (`&mut T`), nhằm loại bỏ hoàn toàn Data Race lúc biên dịch."
+    },
+    {
+      question: "Để sửa lỗi ở hàm `dangle()` cố trả về `&String` tới biến cục bộ `s`, ta nên làm gì?",
+      options: [
+        "Đổi kiểu trả về thành `String` để chuyển quyền sở hữu (move) giá trị ra cho nơi gọi",
+        "Thêm từ khóa `mut` vào biến `s`",
+        "Dùng `s.clone()` nhưng vẫn trả về `&String`"
+      ],
+      correctIndex: 0,
+      explanation: "Trả về trực tiếp `String` sẽ move quyền sở hữu ra khỏi hàm một cách an toàn mà không tốn chi phí sao chép Heap."
+    }
+  ]}
+/>

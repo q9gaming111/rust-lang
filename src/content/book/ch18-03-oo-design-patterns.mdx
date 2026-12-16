@@ -1,0 +1,32 @@
+---
+title: "Triển khai Mẫu Thiết kế Hướng đối tượng"
+originalTitle: "Implementing an Object-Oriented Design Pattern"
+chapterNumber: "18.3"
+track: "advanced"
+estimatedMinutes: 12
+summary: "Cài đặt State Pattern và so sánh với cách mã hóa trạng thái vào hệ thống kiểu của Rust."
+status: "draft"
+terms: ["pattern-matching"]
+officialSlug: "ch18-03-oo-design-patterns"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch18-03-oo-design-patterns.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Implementing an Object-Oriented Design Pattern ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Cài đặt State Pattern và so sánh với cách mã hóa trạng thái vào hệ thống kiểu của Rust.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
+- **Khái niệm & từ khóa chính**: `state pattern`, `design pattern`, `type state`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Implementing an Object-Oriented Design Pattern — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch18-03-oo-design-patterns.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

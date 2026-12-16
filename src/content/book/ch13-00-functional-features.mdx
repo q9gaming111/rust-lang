@@ -1,0 +1,39 @@
+---
+title: "Tính năng Lập trình Hàm: Iterators và Closures"
+originalTitle: "Functional Language Features: Iterators and Closures"
+chapterNumber: "13."
+track: "performance"
+estimatedMinutes: 4
+summary: "Viết mã ngắn gọn, biểu cảm theo phong cách lập trình hàm mà vẫn đạt tốc độ ngang vòng lặp viết tay."
+status: "draft"
+terms: ["closure", "iterator"]
+officialSlug: "ch13-00-functional-features"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch13-00-functional-features.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Functional Language Features: Iterators and Closures ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Viết mã ngắn gọn, biểu cảm theo phong cách lập trình hàm mà vẫn đạt tốc độ ngang vòng lặp viết tay.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
+- **Khái niệm & từ khóa chính**: `functional`, `closures`, `iterators`, `lap trinh ham`, `ch13`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Các mục con trong chương này
+
+- **[13.1 Closures](/book/ch13-01-closures)**: Hàm ẩn danh bắt giữ môi trường, từ khóa move và ba trait Fn, FnMut, FnOnce.
+- **[13.2 Xử lý chuỗi phần tử với Iterators](/book/ch13-02-iterators)**: Trait Iterator, tính lười biếng (lazy), các phương thức tiêu thụ (sum, collect) và bộ chuyển đổi (map, filter).
+- **[13.3 Cải tiến Dự án I/O với Iterators](/book/ch13-03-improving-our-io-project)**: Loại bỏ các lệnh clone thừa trong minigrep bằng cách truyền thẳng iterator và chuỗi filter/collect.
+- **[13.4 Hiệu năng: Vòng lặp vs. Iterators](/book/ch13-04-performance)**: Khái niệm Zero-Cost Abstractions và lý do mã dùng Iterator thường nhanh tương đương hoặc hơn vòng lặp thủ công.
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Functional Language Features: Iterators and Closures — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch13-00-functional-features.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

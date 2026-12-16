@@ -1,0 +1,32 @@
+---
+title: "Định nghĩa Enum"
+originalTitle: "Defining an Enum"
+chapterNumber: "6.1"
+track: "core"
+estimatedMinutes: 9
+summary: "Khai báo Enum kèm dữ liệu riêng cho từng biến thể và hiểu cách Option<T> thay thế hoàn toàn giá trị null."
+status: "draft"
+terms: ["enum", "option"]
+officialSlug: "ch06-01-defining-an-enum"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Defining an Enum ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Khai báo Enum kèm dữ liệu riêng cho từng biến thể và hiểu cách Option&lt;T&gt; thay thế hoàn toàn giá trị null.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
+- **Khái niệm & từ khóa chính**: `enum`, `option`, `some`, `none`, `null`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Defining an Enum — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

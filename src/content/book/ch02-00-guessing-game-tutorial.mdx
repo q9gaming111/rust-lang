@@ -1,0 +1,213 @@
+---
+title: "Lập trình Game Đoán số"
+originalTitle: "Programming a Guessing Game"
+chapterNumber: "2."
+track: "getting-started"
+estimatedMinutes: 15
+summary: "Thực hành xây dựng một chương trình Rust hoàn chỉnh ngay từ đầu: đọc nhập liệu người dùng, dùng crate rand, xử lý Result, vòng lặp loop, shadowing và biểu thức match."
+status: "complete"
+terms: ["mutable", "reference", "result", "pattern-matching", "shadowing", "crate"]
+officialSlug: "ch02-00-guessing-game-tutorial"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Cách tốt nhất để làm quen với Rust là bắt tay viết ngay một chương trình thực tế! Trong Chương 2, chúng ta sẽ xây dựng **Trò chơi Đoán số (Guessing Game)**:
+
+1. Chương trình tạo ngẫu nhiên một con số bí mật từ `1` đến `100`.
+2. Yêu cầu người chơi nhập số dự đoán từ bàn phím.
+3. Thông báo số bạn đoán **nhỏ hơn**, **lớn hơn** hay **chính xác** so với số bí mật — và lặp lại cho đến khi đoán đúng.
+
+Qua bài thực hành này, bạn sẽ chạm tay vào hàng loạt khái niệm cốt lõi của Rust: `let`, `mut`, `match`, `Result`, `loop`, <Term client:load id="shadowing">Shadowing</Term> và cách cài đặt thư viện ngoài với Cargo.
+
+## Bước 1: Tạo dự án và đọc dữ liệu nhập vào
+
+Chạy lệnh sau để tạo dự án mới bằng Cargo:
+
+```bash
+cargo new guessing_game
+cd guessing_game
+```
+
+Mở tệp `src/main.rs` và viết phần đọc số dự đoán đầu tiên:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 2-1"
+  filename="src/main.rs"
+  caption="Đọc dòng văn bản người chơi nhập từ bàn phím với std::io"
+  code={`use std::io;
+
+fn main() {
+    println!("Hãy đoán con số bí mật!");
+    println!("Vui lòng nhập số bạn đoán:");
+
+    let mut guess = String::new();
+
+    io::stdin()
+        .read_line(&mut guess)
+        .expect("Không thể đọc dòng nhập vào");
+
+    println!("Bạn đã đoán: {guess}");
+}`}
+/>
+
+Hãy phân tích từng dòng mã mới xuất hiện:
+
+- **`use std::io;`**: Đưa mô-đun nhập/xuất (`io`) từ thư viện chuẩn (`std`) vào phạm vi hiện tại.
+- **`let mut guess = String::new();`**:
+  - Trong Rust, mọi biến **mặc định là bất biến**. Chúng ta phải thêm từ khóa <Term client:load id="mutable">`mut`</Term> để cho phép thay đổi nội dung của `guess`.
+  - `String::new()` gọi hàm liên kết `new` của kiểu `String` để tạo một chuỗi UTF-8 rỗng có thể mở rộng kích thước.
+- **`.read_line(&mut guess)`**:
+  - Truyền một <Term client:load id="reference">tham chiếu khả biến (`&mut guess`)</Term> để hàm `read_line` nối dữ liệu người dùng nhập vào trực tiếp chuỗi `guess` mà không cần sao chép bộ nhớ.
+- **`.expect("...")`**:
+  - `read_line` không chỉ ghi dữ liệu mà còn trả về một giá trị kiểu <Term client:load id="result">`Result`</Term> (có hai biến thể `Ok` và `Err`). Nếu bạn quên xử lý `Result`, trình biên dịch Rust sẽ cảnh báo ngay lập tức!
+
+## Bước 2: Sinh số bí mật bằng thư viện ngoài (`rand`)
+
+Thư viện chuẩn của Rust cố tình giữ gọn nhẹ nên chưa tích hợp sẵn bộ sinh số ngẫu nhiên. Ta thêm <Term client:load id="crate">crate</Term> `rand` vào mục `[dependencies]` trong `Cargo.toml`:
+
+<RustCodeBlock
+  client:load
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  editable={false}
+  caption="Khai báo crate rand trong Cargo.toml"
+  code={`[dependencies]
+rand = "0.8.5"`}
+/>
+
+Khi bạn chạy `cargo build`, Cargo sẽ tự động tải `rand` cùng các thư viện con của nó từ [crates.io](https://crates.io) và khóa phiên bản chính xác trong tệp `Cargo.lock` để bản build luôn tái lập giống hệt nhau trên mọi máy.
+
+## Bước 3: So sánh số đoán với `match` và `Ordering`
+
+Để so sánh hai số, ta dùng `std::cmp::Ordering` (một enum có 3 biến thể: `Less`, `Greater`, `Equal`) kết hợp với biểu thức <Term client:load id="pattern-matching">`match`</Term>.
+
+Tuy nhiên, `guess` đang là kiểu `String`, còn `secret_number` là số nguyên `u32`. Ta chuyển đổi `guess` sang `u32` nhờ cơ chế **Shadowing** (tạo biến mới cùng tên `guess` che biến chuỗi cũ):
+
+```rust
+let guess: u32 = guess.trim().parse().expect("Vui lòng nhập một số hợp lệ!");
+```
+
+- `.trim()` xóa khoảng trắng và ký tự xuống dòng `\n` ở hai đầu chuỗi.
+- `.parse()` chuyển chuỗi sang kiểu đích được khai báo tường minh ở bên trái (`u32`).
+
+<Callout type="concept" title="Vì sao biểu thức match cực kỳ mạnh?">
+  Trình biên dịch Rust kiểm tra tính <strong>vét cạn (exhaustive)</strong> của <code>match</code>. Nếu bạn quên xử lý nhánh <code>Ordering::Equal</code>, chương trình sẽ không biên dịch được cho đến khi bạn xử lý đủ mọi khả năng.
+</Callout>
+
+## Bước 4: Cho phép đoán nhiều lần & xử lý nhập sai không bị crash
+
+Thay vì dùng `.expect(...)` làm chương trình dừng đột ngột khi người chơi lỡ gõ chữ cái như `"abc"`, ta dùng `match` trực tiếp trên `Result` trả về từ `.parse()` và đặt toàn bộ luồng chơi trong một vòng lặp `loop`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 2-6 (Minh họa chạy được trên Playground)"
+  filename="src/main.rs"
+  caption="Phiên bản hoàn chỉnh mô phỏng các lượt đoán để bạn bấm Chạy thử ngay trên Playground"
+  code={`use std::cmp::Ordering;
+
+fn main() {
+    let secret_number: u32 = 42;
+    let simulated_inputs = ["abc", "15", "70", "42"];
+
+    println!("=== Trò chơi Đoán số (Số bí mật trong phạm vi 1..=100) ===");
+
+    for raw_input in simulated_inputs {
+        println!("Người chơi nhập: \"{raw_input}\"");
+
+        let guess: u32 = match raw_input.trim().parse() {
+            Ok(num) => num,
+            Err(_) => {
+                println!("  -> Không phải số nguyên hợp lệ, mời đoán lại!");
+                continue;
+            }
+        };
+
+        match guess.cmp(&secret_number) {
+            Ordering::Less => println!("  -> Quá nhỏ!"),
+            Ordering::Greater => println!("  -> Quá lớn!"),
+            Ordering::Equal => {
+                println!("  -> Chính xác! Bạn đã chiến thắng!");
+                break;
+            }
+        }
+    }
+}`}
+/>
+
+Và đây là phiên bản đầy đủ dùng trên máy cục bộ có đọc bàn phím thật (`std::io`) và số ngẫu nhiên từ `rand`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 2-6 (Bản chạy trên máy với Cargo)"
+  filename="src/main.rs"
+  runnable={false}
+  editable={false}
+  caption="Mã nguồn hoàn chỉnh của dự án guessing_game chạy bằng cargo run"
+  code={`use std::cmp::Ordering;
+use std::io;
+use rand::Rng;
+
+fn main() {
+    println!("Hãy đoán số bí mật!");
+
+    let secret_number = rand::thread_rng().gen_range(1..=100);
+
+    loop {
+        println!("Nhập số bạn đoán:");
+
+        let mut guess = String::new();
+        io::stdin()
+            .read_line(&mut guess)
+            .expect("Không thể đọc dòng nhập vào");
+
+        let guess: u32 = match guess.trim().parse() {
+            Ok(num) => num,
+            Err(_) => continue,
+        };
+
+        println!("Bạn đã đoán: {guess}");
+
+        match guess.cmp(&secret_number) {
+            Ordering::Less => println!("Quá nhỏ!"),
+            Ordering::Greater => println!("Quá lớn!"),
+            Ordering::Equal => {
+                println!("Chính xác! Bạn thắng rồi!");
+                break;
+            }
+        }
+    }
+}`}
+/>
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Chương 2"
+  questions={[
+    {
+      question: "Vì sao phải truyền `&mut guess` thay vì `guess` vào `io::stdin().read_line(&mut guess)`?",
+      options: [
+        "Để hàm `read_line` có thể mượn và ghi thêm nội dung vào `guess` mà không chiếm mất quyền sở hữu",
+        "Vì Rust không cho phép truyền chuỗi String vào bất kỳ hàm nào",
+        "Để tạo một bản sao bất biến của biến `guess`"
+      ],
+      correctIndex: 0,
+      explanation: "`&mut guess` là tham chiếu khả biến (mutable reference), cho phép `read_line` sửa trực tiếp chuỗi `guess` trong khi hàm `main` vẫn giữ quyền sở hữu nó."
+    },
+    {
+      question: "Cách tốt nhất để bỏ qua đầu vào không phải số (như \"abc\") mà không làm chương trình bị crash là gì?",
+      options: [
+        "Dùng `.expect()` trên kết quả của `.parse()`",
+        "Dùng `match` trên `Result` của `.parse()`, trả về `num` khi `Ok(num)` và `continue` khi `Err(_)`",
+        "Ép kiểu trực tiếp `guess as u32`"
+      ],
+      correctIndex: 1,
+      explanation: "Dùng `match` để xử lý cả `Ok(num)` và `Err(_)` giúp chương trình tự tin tiếp tục vòng lặp thay vì `panic!` khi người chơi gõ sai định dạng."
+    }
+  ]}
+/>

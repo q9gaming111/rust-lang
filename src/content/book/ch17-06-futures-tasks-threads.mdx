@@ -1,0 +1,32 @@
+---
+title: "Futures, Tasks và Threads"
+originalTitle: "Futures, Tasks, and Threads"
+chapterNumber: "17.6"
+track: "performance"
+estimatedMinutes: 9
+summary: "So sánh mô hình Threads và Async Tasks và cách kết hợp cả hai cho hệ thống thực tế."
+status: "draft"
+terms: ["async-future"]
+officialSlug: "ch17-06-futures-tasks-threads"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-06-futures-tasks-threads.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Futures, Tasks, and Threads ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+So sánh mô hình Threads và Async Tasks và cách kết hợp cả hai cho hệ thống thực tế.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
+- **Khái niệm & từ khóa chính**: `tasks`, `threads`, `async vs threads`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Futures, Tasks, and Threads — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-06-futures-tasks-threads.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

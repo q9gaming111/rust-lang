@@ -1,0 +1,98 @@
+---
+title: "Hello, World!"
+originalTitle: "Hello, World!"
+chapterNumber: "1.2"
+track: "getting-started"
+estimatedMinutes: 7
+summary: "Viết, biên dịch và chạy chương trình Rust đầu tiên bằng rustc; phân tích hàm main, macro println! và cơ chế biên dịch trước (ahead-of-time)."
+status: "complete"
+terms: ["macro"]
+officialSlug: "ch01-02-hello-world"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Theo truyền thống lập trình, chương trình đầu tiên ở mọi ngôn ngữ mới là in ra dòng chữ `Hello, world!`. Hãy tạo thư mục dự án, viết tệp mã nguồn và biên dịch nó.
+
+## Tạo thư mục dự án
+
+Mở terminal và tạo thư mục `hello_world` bên trong một thư mục học tập (ví dụ `~/projects`):
+
+```bash
+mkdir -p ~/projects/hello_world
+cd ~/projects/hello_world
+```
+
+## Viết và chạy chương trình Rust đầu tiên
+
+Tạo tệp có tên `main.rs`. Mọi tệp mã nguồn Rust đều có phần mở rộng `.rs`. Nếu tên tệp có nhiều từ, quy ước chuẩn của Rust là dùng dấu gạch dưới `snake_case` (ví dụ `hello_world.rs`).
+
+Nhập đoạn mã sau vào tệp `main.rs` (hoặc bấm **Chạy thử** ngay tại đây):
+
+<RustCodeBlock
+  client:load
+  listing="Listing 1-1"
+  filename="main.rs"
+  caption="Chương trình Rust đầu tiên in ra lời chào Hello, world!"
+  code={`fn main() {
+    println!("Hello, world!");
+}`}
+/>
+
+Để biên dịch và chạy trên máy cục bộ bằng trình biên dịch `rustc`:
+
+```bash
+rustc main.rs
+./main
+```
+
+*(Trên Windows PowerShell, bạn chạy `.\main.exe`)*
+
+Kết quả trên màn hình sẽ hiện ra:
+
+```text
+Hello, world!
+```
+
+Chúc mừng bạn! Bạn đã chính thức trở thành một lập trình viên Rust!
+
+## Giải phẫu một chương trình Rust
+
+Hãy xem xét kỹ 3 dòng mã ngắn gọn ở trên — chúng ẩn chứa nhiều quy ước quan trọng của Rust:
+
+1. **Hàm `main` là điểm bắt đầu**:
+   `fn main() { ... }` luôn là đoạn mã đầu tiên được thực thi trong mọi chương trình Rust chạy được (executable). Cặp ngoặc `()` nghĩa là hàm không nhận tham số.
+2. **Thụt lề 4 dấu cách & công cụ `rustfmt`**:
+   Rust quy ước thụt lề **4 khoảng trắng** (không dùng tab). Bạn có thể chạy lệnh `rustfmt main.rs` để tự động định dạng mã theo chuẩn chung của toàn bộ cộng đồng Rust.
+3. **`println!` là một Macro, không phải hàm thường**:
+   Chú ý dấu chấm than `!` ở cuối `println!`. Trong Rust, dấu `!` cho biết bạn đang gọi một <Term client:load id="macro">Macro</Term> thay vì một hàm thông thường. Macro mạnh hơn hàm ở chỗ nó có thể nhận số lượng tham số linh hoạt và kiểm tra chuỗi định dạng ngay lúc biên dịch.
+4. **Dấu chấm phẩy `;`**:
+   Hầu hết các dòng lệnh trong Rust kết thúc bằng dấu `;` để đánh dấu kết thúc một câu lệnh.
+
+## Biên dịch và Thực thi là hai bước tách biệt
+
+<Callout type="compare" title="Khác biệt so với Python, JavaScript hay Ruby">
+  Trong Python hay Node.js, bạn chỉ cần chạy một lệnh duy nhất và trình thông dịch sẽ vừa đọc vừa chạy mã. Rust là ngôn ngữ <strong>biên dịch trước (ahead-of-time compiled)</strong>: bạn chạy <code>rustc main.rs</code> để tạo ra một tệp thực thi nhị phân độc lập (<code>main</code> hoặc <code>main.exe</code>). Bạn có thể gửi tệp đó sang một máy tính khác <strong>không cài Rust</strong> và nó vẫn chạy tức thì!
+</Callout>
+
+Với các chương trình nhỏ một tệp, dùng `rustc` trực tiếp rất nhanh. Nhưng khi dự án có nhiều tệp hoặc cần thêm thư viện bên ngoài, chúng ta sẽ cần một công cụ mạnh mẽ hơn: **Cargo**.
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 1.2"
+  questions={[
+    {
+      question: "Dấu chấm than `!` trong `println!(\"Hello, world!\")` có ý nghĩa gì?",
+      options: [
+        "Đánh dấu dòng mã này có độ ưu tiên chạy cao nhất",
+        "Cho biết `println!` là một Macro chứ không phải một hàm thông thường",
+        "Báo cho trình biên dịch bỏ qua lỗi biên dịch ở dòng này"
+      ],
+      correctIndex: 1,
+      explanation: "Trong Rust, lời gọi có dấu `!` luôn là gọi một Macro (như `println!`, `vec!`, `format!`)."
+    }
+  ]}
+/>

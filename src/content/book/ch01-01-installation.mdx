@@ -1,0 +1,114 @@
+---
+title: "Cài đặt"
+originalTitle: "Installation"
+chapterNumber: "1.1"
+track: "getting-started"
+estimatedMinutes: 6
+summary: "Hướng dẫn chi tiết cài đặt rustup trên macOS, Linux và Windows, kiểm tra phiên bản rustc, cập nhật và mở tài liệu Rust offline."
+status: "complete"
+terms: ["cargo"]
+officialSlug: "ch01-01-installation"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Bước đầu tiên là cài đặt Rust thông qua **`rustup`** — công cụ dòng lệnh chính thức dùng để cài đặt và quản lý các phiên bản trình biên dịch Rust cùng bộ công cụ đi kèm (`rustc`, `cargo`, `rustfmt`, `clippy`).
+
+## Cài đặt `rustup` trên Linux hoặc macOS
+
+Nếu bạn đang dùng Linux hoặc macOS, hãy mở Terminal và chạy lệnh sau:
+
+```bash
+curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh
+```
+
+Lệnh này tải kịch bản cài đặt và thiết lập phiên bản Rust **Stable** mới nhất. Khi cài xong thành công, bạn sẽ thấy dòng thông báo:
+
+```text
+Rust is installed now. Great!
+```
+
+Ngoài ra, Rust cần một trình liên kết (*linker*) của hệ thống để gộp các tệp biên dịch thành chương trình thực thi:
+
+- **Trên macOS**: Cài Xcode Command Line Tools bằng lệnh:
+  ```bash
+  xcode-select --install
+  ```
+- **Trên Ubuntu / Debian Linux**: Cài gói `build-essential` (`sudo apt install build-essential`).
+
+## Cài đặt `rustup` trên Windows
+
+1. Truy cập [https://www.rust-lang.org/tools/install](https://www.rust-lang.org/tools/install) và tải bộ cài **`rustup-init.exe`**.
+2. Trong quá trình cài đặt, trình cài đặt sẽ yêu cầu **Visual Studio C++ Build Tools** (chỉ cần chọn thành phần *Desktop development with C++* và *Windows SDK* là đủ).
+3. Khởi động lại PowerShell hoặc Command Prompt sau khi cài xong để biến môi trường `PATH` có hiệu lực.
+
+<Callout type="tip" title="Tải lại PATH ngay trên macOS / Linux">
+  Nếu sau khi cài xong mà terminal vẫn báo <code>command not found: rustc</code>, hãy mở cửa sổ terminal mới hoặc chạy <code>source "$HOME/.cargo/env"</code>.
+</Callout>
+
+## Kiểm tra cài đặt thành công
+
+Chạy lệnh sau trong terminal để xác nhận `rustc` và `cargo` đã sẵn sàng:
+
+```bash
+rustc --version
+cargo --version
+```
+
+Bạn sẽ nhận được kết quả tương tự (phiên bản của bạn có thể mới hơn — để hỗ trợ đầy đủ **Rust 2024 Edition**, hãy dùng Rust từ `1.85.0` trở lên):
+
+```text
+rustc 1.85.0 (4d91de4e4 2025-02-17)
+cargo 1.85.0 (d73d2caf9 2024-12-31)
+```
+
+## Cập nhật, gỡ cài đặt và đọc tài liệu offline
+
+Một điểm rất tiện lợi của `rustup` là quản lý toàn bộ vòng đời công cụ chỉ bằng vài lệnh ngắn:
+
+- **Cập nhật lên phiên bản Rust mới nhất**:
+  ```bash
+  rustup update
+  ```
+- **Mở tài liệu chuẩn của Rust ngay khi không có Internet**:
+  ```bash
+  rustup doc
+  ```
+- **Gỡ cài đặt hoàn toàn Rust & `rustup`**:
+  ```bash
+  rustup self uninstall
+  ```
+
+<Callout type="concept" title="Gợi ý trình soạn thảo (IDE)">
+  Để có trải nghiệm gõ code Rust tuyệt vời nhất (gợi ý kiểu dữ liệu inline, tự động sửa lỗi, nhảy tới định nghĩa), hãy cài tiện ích <strong>rust-analyzer</strong> trên VS Code, Neovim, Zed hoặc dùng RustRover.
+</Callout>
+
+<LessonQuiz
+  client:load
+  title="Ôn tập nhanh Bài 1.1"
+  questions={[
+    {
+      question: "Công cụ chính thức dùng để cài đặt và cập nhật các phiên bản trình biên dịch Rust là gì?",
+      options: [
+        "rustc",
+        "rustup",
+        "npm",
+        "gcc"
+      ],
+      correctIndex: 1,
+      explanation: "rustup là trình quản lý toolchain chính thức của Rust. rustc là trình biên dịch, còn cargo là công cụ quản lý dự án & gói."
+    },
+    {
+      question: "Lệnh nào mở bản sao tài liệu Rust cục bộ (offline) trên trình duyệt của bạn?",
+      options: [
+        "cargo help --web",
+        "rustc --docs",
+        "rustup doc",
+        "rustup update"
+      ],
+      correctIndex: 2,
+      explanation: "rustup cài sẵn bộ tài liệu chuẩn ngay trên máy; chạy `rustup doc` sẽ mở trang tài liệu offline trong trình duyệt."
+    }
+  ]}
+/>

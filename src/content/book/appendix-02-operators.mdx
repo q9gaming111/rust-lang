@@ -1,0 +1,54 @@
+---
+title: "Phụ lục B: Toán tử và Ký hiệu"
+originalTitle: "B - Operators and Symbols"
+chapterNumber: "B"
+track: "appendix"
+estimatedMinutes: 10
+summary: "Bảng lọc nhanh toàn bộ toán tử và ký hiệu phi chữ cái trong Rust (?, ..=, =>, ::, 'a, #[...], &, *, |...|) kèm ví dụ thực tế."
+status: "complete"
+terms: ["reference", "lifetime", "result", "closure", "macro"]
+officialSlug: "appendix-02-operators"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
+
+Khi mới đọc mã nguồn Rust, những ký hiệu đặc trưng như `?`, `..=`, `=>`, `::`, `'a` hay `#[derive(...)]` thường là thứ khiến người mới bối rối nhất. Hãy đánh dấu trang này để tra cứu tức thì bằng ô lọc bên dưới — bạn có thể gõ thẳng ký hiệu (như `..=` hoặc `?`) hoặc mô tả tiếng Việt không dấu!
+
+<Callout type="tip" title="Mẹo dùng bảng tra cứu">
+  Thử gõ <code>..=</code>, <code>?</code>, <code>::</code>, <code>'a</code> hoặc <code>macro</code> vào ô tìm kiếm để lọc ngay đúng ký hiệu bạn đang gặp trong mã Rust.
+</Callout>
+
+<ReferenceTable
+  client:load
+  symbolHeader="Toán tử / Ký hiệu"
+  placeholder="Nhập ký hiệu (VD: ..=, ?, =>, ::, #[) hoặc mô tả tiếng Việt..."
+  rows={[
+    { symbol: '?', category: 'Xử lý lỗi', meaning: 'Toán tử lan truyền lỗi: nếu Result là Ok(v) hoặc Option là Some(v) thì lấy v; nếu Err/None thì return sớm ngay.', example: 'let text = fs::read_to_string(path)?;' },
+    { symbol: '..=', category: 'Dải giá trị', meaning: 'Dải đóng (inclusive range): bao gồm cả cận dưới lẫn cận trên.', example: 'for i in 1..=5 { ... }' },
+    { symbol: '..', category: 'Dải & Cấu trúc', meaning: 'Dải nửa mở (không gồm cận trên), cú pháp cập nhật struct (..other), hoặc bỏ qua phần còn lại trong pattern.', example: '0..10  |  Point { x, .. }' },
+    { symbol: '=>', category: 'Pattern', meaning: 'Phân tách mẫu (pattern) và biểu thức thực thi trong nhánh match hoặc quy tắc macro.', example: 'Ok(v) => v,' },
+    { symbol: '->', category: 'Hàm & Closure', meaning: 'Chỉ định kiểu dữ liệu trả về của hàm hoặc closure.', example: 'fn sum(a: i32, b: i32) -> i32' },
+    { symbol: '::', category: 'Đường dẫn', meaning: 'Dấu phân tách đường dẫn module, hàm liên kết (associated function) hoặc biến thể enum.', example: 'String::from("hi")' },
+    { symbol: '::<T>', category: 'Generics', meaning: 'Toán tử "Turbofish": chỉ định tường minh tham số kiểu tổng quát khi trình biên dịch không thể tự suy luận.', example: '"42".parse::<i32>()' },
+    { symbol: '&', category: 'Mượn & Bitwise', meaning: 'Tạo tham chiếu bất biến (borrowing), kiểu tham chiếu (&T), hoặc phép AND theo bit.', example: 'let r = &s;' },
+    { symbol: '&mut', category: 'Mượn', meaning: 'Tạo tham chiếu khả biến (mutable borrow) cho phép thay đổi dữ liệu được mượn.', example: 'fn push(v: &mut Vec<i32>)' },
+    { symbol: '*', category: 'Con trỏ & Số học', meaning: 'Giải tham chiếu (dereference), nhân số học, glob import (use m::*) hoặc con trỏ thô (*const T / *mut T).', example: '*r += 1;' },
+    { symbol: '!', category: 'Macro & Logic', meaning: 'Gọi Macro (println!), phép phủ định logic (!flag), đảo bit, hoặc kiểu Never (hàm không bao giờ trả về).', example: 'println!("Hi!");' },
+    { symbol: "'a", category: 'Lifetime & Nhãn', meaning: 'Tham số vòng đời tham chiếu (lifetime) hoặc nhãn vòng lặp (\'outer: loop).', example: "fn longest<'a>(x: &'a str) -> &'a str" },
+    { symbol: '#[...]', category: 'Thuộc tính', meaning: 'Outer Attribute: gắn siêu dữ liệu cho phần tử ngay bên dưới (ví dụ #[derive(Debug)], #[test]).', example: '#[derive(Debug, Clone)]' },
+    { symbol: '#![...]', category: 'Thuộc tính', meaning: 'Inner Attribute: gắn siêu dữ liệu cho toàn bộ crate hoặc module bao ngoài nó.', example: '#![allow(dead_code)]' },
+    { symbol: '|x| ...', category: 'Closure & Bitwise', meaning: 'Khai báo danh sách tham số cho Closure; ngoài ra `|` đơn là phép OR theo bit hoặc ngăn cách nhiều pattern trong match.', example: 'nums.map(|x| x * 2)' },
+    { symbol: '&& / ||', category: 'Logic', meaning: 'Phép AND / OR logic có đoản mạch (short-circuiting) cho kiểu bool.', example: 'if a > 0 && b > 0' },
+    { symbol: '== / !=', category: 'So sánh', meaning: 'So sánh bằng / khác nhau (yêu cầu kiểu triển khai trait PartialEq).', example: 'a == b' },
+    { symbol: '< <= > >=', category: 'So sánh', meaning: 'So sánh nhỏ hơn, lớn hơn (yêu cầu kiểu triển khai trait PartialOrd).', example: 'x >= 10' },
+    { symbol: '+ - * / %', category: 'Số học', meaning: 'Cộng, trừ, nhân, chia và chia lấy dư (một số có thể nạp chồng qua std::ops).', example: '10 % 3 == 1' },
+    { symbol: '+= -= *= /= %=', category: 'Gán kết hợp', meaning: 'Thực hiện phép toán rồi gán lại trực tiếp vào biến mut.', example: 'count += 1;' },
+    { symbol: '<< >>', category: 'Bitwise', meaning: 'Dịch bit sang trái hoặc sang phải.', example: '1 << 4 // 16' },
+    { symbol: '^', category: 'Bitwise', meaning: 'Phép XOR theo bit (hoặc logic XOR giữa hai giá trị bool).', example: 'a ^ b' },
+    { symbol: '_', category: 'Pattern & Số', meaning: 'Bỏ qua giá trị trong pattern matching, bỏ qua biến không dùng, suy luận kiểu cục bộ (Vec<_>) hoặc ngăn cách số (1_000).', example: 'let _ = expr;' },
+    { symbol: '@', category: 'Pattern', meaning: 'Ràng buộc giá trị khớp được vào một tên biến đồng thời kiểm tra pattern.', example: 'id @ 3..=7 => println!("{id}")' },
+    { symbol: ';', category: 'Cú pháp', meaning: 'Kết thúc câu lệnh (statement), bỏ qua giá trị biểu thức, hoặc ngăn cách giá trị và độ dài mảng [0; 5].', example: 'let a = [0; 5];' },
+    { symbol: '/// & //!', category: 'Tài liệu', meaning: 'Doc comments hỗ trợ Markdown dùng bởi rustdoc (`///` mô tả mục bên dưới, `//!` mô tả module/crate bao ngoài).', example: '/// Cộng hai số nguyên.' }
+  ]}
+/>

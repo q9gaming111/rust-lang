@@ -1,0 +1,32 @@
+---
+title: "Kiểm soát Phạm vi và Quyền riêng tư với Modules"
+originalTitle: "Control Scope and Privacy with Modules"
+chapterNumber: "7.2"
+track: "core"
+estimatedMinutes: 8
+summary: "Cách trình biên dịch tìm module, quy tắc mặc định private và nhóm mã nguồn theo cây module."
+status: "draft"
+terms: ["module"]
+officialSlug: "ch07-02-defining-modules-to-control-scope-and-privacy"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch07-02-defining-modules-to-control-scope-and-privacy.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Control Scope and Privacy with Modules ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Cách trình biên dịch tìm module, quy tắc mặc định private và nhóm mã nguồn theo cây module.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
+- **Khái niệm & từ khóa chính**: `mod`, `module`, `privacy`, `scope`, `pham vi`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Control Scope and Privacy with Modules — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch07-02-defining-modules-to-control-scope-and-privacy.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

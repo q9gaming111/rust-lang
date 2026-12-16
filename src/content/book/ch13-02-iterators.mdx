@@ -1,0 +1,32 @@
+---
+title: "Xử lý chuỗi phần tử với Iterators"
+originalTitle: "Processing a Series of Items with Iterators"
+chapterNumber: "13.2"
+track: "performance"
+estimatedMinutes: 10
+summary: "Trait Iterator, tính lười biếng (lazy), các phương thức tiêu thụ (sum, collect) và bộ chuyển đổi (map, filter)."
+status: "draft"
+terms: ["trait", "iterator"]
+officialSlug: "ch13-02-iterators"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch13-02-iterators.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Processing a Series of Items with Iterators ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Trait Iterator, tính lười biếng (lazy), các phương thức tiêu thụ (sum, collect) và bộ chuyển đổi (map, filter).
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
+- **Khái niệm & từ khóa chính**: `iterator`, `map`, `filter`, `collect`, `lazy`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Processing a Series of Items with Iterators — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch13-02-iterators.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

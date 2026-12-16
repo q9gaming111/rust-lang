@@ -1,0 +1,38 @@
+---
+title: "Các Bộ sưu tập Phổ biến (Collections)"
+originalTitle: "Common Collections"
+chapterNumber: "8."
+track: "practical"
+estimatedMinutes: 4
+summary: "Lưu trữ dữ liệu kích thước động trên Heap với ba cấu trúc phổ biến nhất trong thư viện chuẩn: Vec, String và HashMap."
+status: "draft"
+terms: ["heap"]
+officialSlug: "ch08-00-common-collections"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch08-00-common-collections.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Common Collections ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Lưu trữ dữ liệu kích thước động trên Heap với ba cấu trúc phổ biến nhất trong thư viện chuẩn: Vec, String và HashMap.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
+- **Khái niệm & từ khóa chính**: `collections`, `vec`, `string`, `hashmap`, `bo suu tap`, `ch08`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Các mục con trong chương này
+
+- **[8.1 Lưu danh sách giá trị với Vectors](/book/ch08-01-vectors)**: Tạo, cập nhật, đọc phần tử an toàn với .get(), duyệt Vec&lt;T&gt; và dùng Enum để chứa nhiều kiểu trong một Vector.
+- **[8.2 Lưu văn bản UTF-8 với Strings](/book/ch08-02-strings)**: Vì sao Rust không cho phép đánh chỉ mục trực tiếp chuỗi UTF-8, phân biệt bytes, scalar values và grapheme clusters.
+- **[8.3 Lưu cặp Khóa–Giá trị với Hash Maps](/book/ch08-03-hash-maps)**: Sử dụng HashMap&lt;K, V&gt;, quyền sở hữu với khóa/giá trị và mẫu .entry().or_insert() cực kỳ tiện dụng.
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Common Collections — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch08-00-common-collections.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

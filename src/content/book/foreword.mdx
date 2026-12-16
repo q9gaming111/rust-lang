@@ -1,0 +1,39 @@
+---
+title: "Lời nói đầu"
+originalTitle: "Foreword"
+chapterNumber: ""
+track: "intro"
+estimatedMinutes: 4
+summary: "Triết lý cốt lõi của Rust: trao quyền cho mọi lập trình viên tự tin xây dựng phần mềm hệ thống an toàn, tốc độ cao mà không phải đánh đổi."
+status: "complete"
+terms: ["ownership", "borrow-checker", "cargo"]
+officialSlug: "foreword"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+
+Ngay từ những ngày đầu ra đời, **Rust** không chỉ được tạo ra để giải quyết bài toán tốc độ hay quản lý bộ nhớ. Ở tầng sâu nhất, mục tiêu lớn nhất của Rust là **trao quyền (empowerment)**: giúp bất kỳ lập trình viên nào — bất kể bạn đang làm web frontend, backend, khoa học dữ liệu hay hệ thống nhúng — đều có thể tự tin bước vào những miền kỹ thuật từng bị xem là "khó nhằn và đầy rủi ro".
+
+## Phá vỡ thế lưỡng nan giữa Tốc độ và An toàn
+
+Trong nhiều thập kỷ, lập trình viên thường phải đứng trước hai lựa chọn khó xử:
+
+- **Ngôn ngữ bậc thấp (như C/C++)**: cho phép kiểm soát sát phần cứng và đạt hiệu năng tối đa, nhưng một sơ suất nhỏ với con trỏ hoặc đa luồng có thể dẫn đến lỗi treo chương trình, rò rỉ dữ liệu hoặc lỗ hổng bảo mật nghiêm trọng.
+- **Ngôn ngữ có bộ dọn rác (như Java, Go, Python, JavaScript)**: giúp lập trình viên yên tâm hơn về an toàn bộ nhớ, nhưng phải đánh đổi bằng chi phí bộ nhớ và thời gian tạm dừng của Garbage Collector.
+
+Rust chứng minh rằng bạn **không cần phải đánh đổi**. Bằng hệ thống <Term client:load id="ownership">Quyền sở hữu (Ownership)</Term> và <Term client:load id="borrow-checker">Bộ kiểm tra mượn biến (Borrow Checker)</Term> hoạt động ngay tại thời điểm biên dịch, Rust chặn đứng các lỗi bộ nhớ và tranh chấp dữ liệu đa luồng *trước khi chương trình kịp chạy*, đồng thời sinh ra mã máy gọn nhẹ và nhanh ngang C/C++.
+
+<Callout type="concept" title="Trình biên dịch là người đồng hành">
+  Khi mới học Rust, bạn sẽ thường xuyên thấy trình biên dịch <code>rustc</code> báo lỗi rất chặt. Đừng nản lòng! Thay vì che giấu lỗi tới khi ứng dụng sập trên môi trường thật, <code>rustc</code> hoạt động như một người cố vấn tận tâm: chỉ ra chính xác dòng sai, giải thích vì sao sai và thường gợi ý luôn cách sửa.
+</Callout>
+
+## Hệ sinh thái hiện đại và thân thiện
+
+Bên cạnh ngôn ngữ lõi, Rust đi kèm bộ công cụ đồng bộ ngay từ đầu:
+
+- <Term client:load id="cargo">Cargo</Term>: quản lý dự án, tải thư viện, biên dịch, chạy kiểm thử và sinh tài liệu chỉ bằng một lệnh thống nhất.
+- **Thông báo lỗi rõ ràng**: chỉ rõ vị trí lỗi và hướng khắc phục ngay trên terminal.
+- **Cộng đồng cởi mở**: luôn chào đón người mới và ưu tiên trải nghiệm học tập dài lâu.
+
+Chào mừng bạn đến với **Rust Tiếng Việt (Edition 2024)**. Hãy cùng khám phá từng chặng học một cách chậm rãi, chắc chắn và đầy hứng thú!

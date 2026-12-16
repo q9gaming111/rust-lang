@@ -1,0 +1,32 @@
+---
+title: "Cú pháp Pattern Đầy đủ"
+originalTitle: "Pattern Syntax"
+chapterNumber: "19.3"
+track: "advanced"
+estimatedMinutes: 13
+summary: "Khớp literal, dải giá trị (..=), destructuring struct/enum, bỏ qua với _ / .., match guards và toán tử @."
+status: "draft"
+terms: ["enum", "pattern-matching"]
+officialSlug: "ch19-03-pattern-syntax"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Pattern Syntax ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Khớp literal, dải giá trị (..=), destructuring struct/enum, bỏ qua với _ / .., match guards và toán tử @.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
+- **Khái niệm & từ khóa chính**: `destructuring`, `match guard`, `bindings`, `pattern syntax`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Pattern Syntax — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

@@ -1,0 +1,137 @@
+---
+title: "Biến và Tính khả biến"
+originalTitle: "Variables and Mutability"
+chapterNumber: "3.1"
+track: "getting-started"
+estimatedMinutes: 8
+summary: "Hiểu tính bất biến mặc định của biến trong Rust, cách dùng từ khóa mut, sự khác biệt với hằng số const và sức mạnh của Shadowing."
+status: "complete"
+terms: ["mutable", "shadowing"]
+officialSlug: "ch03-01-variables-and-mutability"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Trong Rust, mọi biến được khai báo bằng `let` đều **mặc định bất biến (immutable)**. Đây là một trong những thiết kế có chủ đích giúp mã của bạn dễ dự đoán hơn và an toàn hơn khi làm việc với đa luồng.
+
+## Biến bất biến và từ khóa `mut`
+
+Hãy thử chạy đoạn mã sau — cố gắng gán lại giá trị cho một biến bất biến `x`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-1"
+  filename="src/main.rs"
+  status="does_not_compile"
+  caption="Gán lại giá trị cho biến bất biến sẽ bị trình biên dịch rustc chặn ngay"
+  code={`fn main() {
+    let x = 5;
+    println!("Giá trị của x là: {x}");
+    x = 6;
+    println!("Giá trị của x là: {x}");
+}`}
+/>
+
+Trình biên dịch sẽ báo lỗi rõ ràng: `cannot assign twice to immutable variable x`. Để cho phép thay đổi giá trị của biến, bạn chỉ cần thêm từ khóa <Term client:load id="mutable">`mut`</Term> ngay trước tên biến:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-2"
+  filename="src/main.rs"
+  caption="Thêm mut để khai báo biến khả biến (mutable)"
+  code={`fn main() {
+    let mut x = 5;
+    println!("Giá trị ban đầu của x là: {x}");
+    x = 6;
+    println!("Giá trị mới của x là: {x}");
+}`}
+/>
+
+Thêm `mut` không chỉ báo cho trình biên dịch biết ý định của bạn, mà còn giúp người đọc mã về sau nhận ra ngay: *"À, biến này sẽ bị thay đổi ở đâu đó phía dưới"*.
+
+## Hằng số (`const`)
+
+Hằng số tương tự biến bất biến nhưng có những quy tắc chặt hơn:
+
+- Dùng từ khóa `const` thay vì `let`, và **không bao giờ** được phép thêm `mut`.
+- **Bắt buộc phải ghi rõ kiểu dữ liệu** (ví dụ `: u32`).
+- Giá trị phải tính toán được tại thời điểm biên dịch (constant expression), không thể là kết quả tính lúc chạy.
+- Quy ước đặt tên: `VIET_HOA_GACH_DUOI` (`SCREAMING_SNAKE_CASE`).
+
+```rust
+const THREE_HOURS_IN_SECONDS: u32 = 60 * 60 * 3;
+```
+
+## Shadowing (Che khuất biến)
+
+Bạn có thể khai báo một biến mới **trùng tên với biến cũ** bằng từ khóa `let`. Rust gọi đây là <Term client:load id="shadowing">Shadowing</Term>:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-3"
+  filename="src/main.rs"
+  caption="Shadowing cho phép biến đổi giá trị theo từng bước trong khi biến vẫn bất biến"
+  code={`fn main() {
+    let x = 5;
+    let x = x + 1;
+
+    {
+        let x = x * 2;
+        println!("Giá trị của x trong phạm vi con: {x}");
+    }
+
+    println!("Giá trị của x bên ngoài: {x}");
+}`}
+/>
+
+<Callout type="concept" title="Shadowing khác `mut` ở hai điểm cực kỳ quan trọng">
+  <ol>
+    <li><strong>An toàn hơn:</strong> Sau khi thực hiện xong các phép biến đổi bằng <code>let</code>, biến vẫn là <em>bất biến</em> nên tránh bị sửa nhầm ở phía sau.</li>
+    <li><strong>Đổi được kiểu dữ liệu:</strong> Vì bạn đang tạo một biến hoàn toàn mới, bạn có thể đổi kiểu mà giữ nguyên một cái tên sạch đẹp!</li>
+  </ol>
+</Callout>
+
+Ví dụ cực kỳ thực tế:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-4"
+  caption="Dùng Shadowing để đổi từ kiểu chuỗi (&str) sang kiểu số nguyên (usize)"
+  code={`# fn main() {
+let spaces = "   ";
+let spaces = spaces.len();
+println!("Số lượng khoảng trắng: {spaces}");
+# }`}
+/>
+
+Ngược lại, nếu bạn dùng `let mut spaces = "   ";` rồi viết `spaces = spaces.len();`, trình biên dịch sẽ báo lỗi ngay vì không cho phép thay đổi kiểu của một biến `mut`.
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 3.1"
+  questions={[
+    {
+      question: "Điểm khác biệt chính giữa Shadowing (`let x = ...`) và biến khả biến (`let mut x = ...`) là gì?",
+      options: [
+        "Shadowing cho phép thay đổi cả kiểu dữ liệu của biến mà vẫn giữ tính bất biến sau đó",
+        "`mut` chạy chậm hơn Shadowing rất nhiều",
+        "Shadowing chỉ dùng được cho kiểu số nguyên"
+      ],
+      correctIndex: 0,
+      explanation: "Shadowing thực chất tạo ra một biến mới cùng tên, nên có thể đổi kiểu (ví dụ `&str` sang `usize`) trong khi `mut` chỉ cho phép đổi giá trị cùng kiểu."
+    },
+    {
+      question: "Điều nào sau đây ĐÚNG về hằng số `const` trong Rust?",
+      options: [
+        "Có thể thêm `mut` vào `const` khi cần",
+        "Bắt buộc phải khai báo tường minh kiểu dữ liệu và giá trị phải xác định được lúc biên dịch",
+        "Chỉ được khai báo bên trong hàm `main`"
+      ],
+      correctIndex: 1,
+      explanation: "Hằng số `const` có thể khai báo ở mọi phạm vi (kể cả toàn cục), luôn bất biến và bắt buộc ghi rõ kiểu dữ liệu."
+    }
+  ]}
+/>

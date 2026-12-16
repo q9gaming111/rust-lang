@@ -1,0 +1,32 @@
+---
+title: "Traits Nâng cao"
+originalTitle: "Advanced Traits"
+chapterNumber: "20.2"
+track: "advanced"
+estimatedMinutes: 12
+summary: "Associated types, nạp chồng toán tử mặc định, cú pháp đầy đủ phân định hàm trùng tên, supertraits và newtype pattern."
+status: "draft"
+terms: ["trait", "pattern-matching"]
+officialSlug: "ch20-02-advanced-traits"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch20-02-advanced-traits.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Advanced Traits ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Associated types, nạp chồng toán tử mặc định, cú pháp đầy đủ phân định hàm trùng tên, supertraits và newtype pattern.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
+- **Khái niệm & từ khóa chính**: `associated types`, `supertraits`, `newtype`, `operator overloading`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Advanced Traits — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch20-02-advanced-traits.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

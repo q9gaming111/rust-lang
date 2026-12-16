@@ -1,0 +1,40 @@
+---
+title: "Packages, Crates và Modules"
+originalTitle: "Packages, Crates, and Modules"
+chapterNumber: "7."
+track: "core"
+estimatedMinutes: 4
+summary: "Tổ chức mã nguồn dự án Rust quy mô lớn với hệ thống module, đường dẫn và quyền truy cập pub."
+status: "draft"
+terms: ["crate", "package", "module"]
+officialSlug: "ch07-00-managing-growing-projects-with-packages-crates-and-modules"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+
+<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
+  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch07-00-managing-growing-projects-with-packages-crates-and-modules.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Packages, Crates, and Modules ↗</a>.
+</Callout>
+
+## Mục tiêu bài học
+
+Tổ chức mã nguồn dự án Rust quy mô lớn với hệ thống module, đường dẫn và quyền truy cập pub.
+
+## Nội dung trọng tâm sẽ nắm vững
+
+- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
+- **Khái niệm & từ khóa chính**: `package`, `crate`, `module`, `pub`, `use`, `ch07`.
+- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+
+## Các mục con trong chương này
+
+- **[7.1 Packages và Crates](/book/ch07-01-packages-and-crates)**: Phân biệt binary crate, library crate, crate root và mối quan hệ giữa Package với Cargo.toml.
+- **[7.2 Kiểm soát Phạm vi và Quyền riêng tư với Modules](/book/ch07-02-defining-modules-to-control-scope-and-privacy)**: Cách trình biên dịch tìm module, quy tắc mặc định private và nhóm mã nguồn theo cây module.
+- **[7.3 Đường dẫn tham chiếu phần tử trong cây Module](/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree)**: Đường dẫn tuyệt đối (crate::), tương đối (super::) và cách từ khóa pub áp dụng cho module, struct và enum.
+- **[7.4 Đưa đường dẫn vào phạm vi với từ khóa use](/book/ch07-04-bringing-paths-into-scope-with-the-use-keyword)**: Sử dụng use theo quy ước idiomatic, đổi tên với as, tái xuất với pub use và dùng danh sách lồng nhau.
+- **[7.5 Tách Modules sang nhiều tệp khác nhau](/book/ch07-05-separating-modules-into-different-files)**: Tổ chức mã nguồn sạch sẽ qua nhiều file .rs và thư mục con theo cấu trúc chuẩn của Rust hiện đại.
+
+## Tài liệu gốc để đối chiếu ngay
+
+- Trang chính thức của mục này: [Packages, Crates, and Modules — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch07-00-managing-growing-projects-with-packages-crates-and-modules.html)
+- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

@@ -1,0 +1,135 @@
+---
+title: "Kiểu dữ liệu"
+originalTitle: "Data Types"
+chapterNumber: "3.2"
+track: "getting-started"
+estimatedMinutes: 10
+summary: "Rust là ngôn ngữ kiểu tĩnh: khám phá các kiểu vô hướng (số nguyên, số thực, bool, char UTF-8) và kiểu phức hợp (Tuple, Array) cùng bảo vệ truy cập biên mảng."
+status: "complete"
+terms: ["panic", "stack"]
+officialSlug: "ch03-02-data-types"
+---
+
+import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+
+Rust là ngôn ngữ **kiểu tĩnh (statically typed)**, nghĩa là trình biên dịch phải biết chính xác kiểu của mọi biến ngay tại thời điểm biên dịch. Trong đa số trường hợp Rust tự suy luận được kiểu, nhưng khi có nhiều khả năng (như gọi `.parse()`), bạn cần chú thích kiểu rõ ràng:
+
+```rust
+let guess: u32 = "42".parse().expect("Không phải số!");
+```
+
+Kiểu dữ liệu trong Rust chia làm hai nhóm lớn: **Vô hướng (Scalar)** và **Phức hợp (Compound)**.
+
+## 1. Các kiểu Vô hướng (Scalar Types)
+
+### Kiểu Số nguyên (Integer)
+
+| Độ dài | Có dấu (Signed) | Không dấu (Unsigned) |
+| :--- | :--- | :--- |
+| 8-bit | `i8` | `u8` |
+| 16-bit | `i16` | `u16` |
+| 32-bit | `i32` *(mặc định)* | `u32` |
+| 64-bit | `i64` | `u64` |
+| 128-bit | `i128` | `u128` |
+| Theo kiến trúc CPU | `isize` | `usize` *(dùng cho chỉ mục mảng)* |
+
+Bạn có thể viết dấu gạch dưới `_` để phân cách hàng nghìn cho dễ đọc: `let budget = 1_000_000;`.
+
+<Callout type="warning" title="Tràn số nguyên (Integer Overflow)">
+  Ở chế độ <code>debug</code>, nếu một biến <code>u8</code> (giá trị 0..255) tăng lên 256, Rust sẽ <code>panic!</code> ngay để bạn phát hiện lỗi sớm. Ở chế độ <code>--release</code>, Rust thực hiện quay vòng hai phần bù (256 → 0). Nếu muốn kiểm soát tràn số tường minh, hãy dùng các phương thức chuẩn như <code>checked_add</code>, <code>saturating_add</code> hoặc <code>wrapping_add</code>.
+</Callout>
+
+### Kiểu Số thực (Floating-Point)
+
+Rust có hai kiểu số thực theo chuẩn IEEE-754: `f32` (độ chính xác đơn) và `f64` (độ chính xác kép — **mặc định** vì tốc độ gần tương đương `f32` trên CPU hiện đại nhưng chính xác hơn nhiều).
+
+### Kiểu Logic (`bool`) và Ký tự (`char`)
+
+- `bool` có kích thước 1 byte với hai giá trị `true` hoặc `false`.
+- `char` trong Rust có kích thước **4 bytes**, biểu diễn một **Unicode Scalar Value** đầy đủ — nghĩa là bạn có thể lưu chữ tiếng Việt có dấu (`'ệ'`, `'Đ'`) lẫn emoji (`'🦀'`) ngay trong một `char`!
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-5"
+  caption="Thử nghiệm kiểu char hỗ trợ đầy đủ tiếng Việt Unicode và emoji cua Ferris"
+  code={`fn main() {
+    let chu_cai: char = 'Đ';
+    let tieng_viet = 'ệ';
+    let ferris = '🦀';
+    println!("Các ký tự Unicode hợp lệ: {chu_cai}, {tieng_viet}, {ferris}");
+}`}
+/>
+
+## 2. Các kiểu Phức hợp (Compound Types)
+
+### Tuple (Bộ giá trị cố định)
+
+Tuple gom nhiều giá trị **có thể khác kiểu nhau** thành một đơn vị có độ dài cố định. Bạn có thể trích xuất bằng cách phá vỡ cấu trúc (*destructuring*) hoặc qua dấu chấm `.0`, `.1`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-6"
+  caption="Khai báo, destructuring và truy cập phần tử Tuple"
+  code={`fn main() {
+    let tup: (i32, f64, &str) = (500, 6.4, "Rust");
+    let (x, y, z) = tup;
+
+    println!("Destructuring: x={x}, y={y}, z={z}");
+    println!("Truy cập theo chỉ mục: {} và {}", tup.0, tup.2);
+}`}
+/>
+
+*(Tuple rỗng `()` được gọi là kiểu **unit** — biểu thị giá trị rỗng khi biểu thức không trả về gì.)*
+
+### Array (Mảng cố định trên Stack)
+
+Khác với Tuple, mọi phần tử trong `Array` phải **cùng kiểu** và kích thước mảng cố định lúc biên dịch (nằm gọn trên Stack).
+
+```rust
+let a: [i32; 5] = [1, 2, 3, 4, 5];
+let zeros = [0; 4]; // Tương đương [0, 0, 0, 0]
+```
+
+Điểm tuyệt vời của Rust là **kiểm tra vượt biên mảng lúc chạy**: nếu bạn truy cập phần tử ngoài phạm vi mảng, thay vì đọc nhầm vùng nhớ rác như C/C++, Rust lập tức dừng an toàn bằng `panic!`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 3-7"
+  status="panics"
+  caption="Truy cập chỉ mục vượt quá độ dài mảng sẽ khiến Rust chủ động panic! để bảo vệ bộ nhớ"
+  code={`fn main() {
+    let a = [10, 20, 30, 40, 50];
+    let index = 10;
+    let element = a[index];
+    println!("Phần tử tại {index} là {element}");
+}`}
+/>
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 3.2"
+  questions={[
+    {
+      question: "Kích thước của kiểu `char` trong Rust là bao nhiêu và nó lưu được những gì?",
+      options: [
+        "1 byte, chỉ lưu ký tự ASCII",
+        "2 bytes, tương tự UTF-16",
+        "4 bytes, lưu được mọi Unicode Scalar Value kể cả tiếng Việt có dấu và emoji"
+      ],
+      correctIndex: 2,
+      explanation: "Trong Rust, `char` rộng 4 bytes và đại diện cho một Unicode Scalar Value hoàn chỉnh."
+    },
+    {
+      question: "Điều gì xảy ra nếu chương trình truy cập phần tử mảng vượt quá kích thước hợp lệ lúc chạy?",
+      options: [
+        "Đọc giá trị ngẫu nhiên từ vùng nhớ liền kề",
+        "Rust lập tức dừng chương trình bằng `panic!` để ngăn lỗi an toàn bộ nhớ",
+        "Tự động trả về giá trị 0"
+      ],
+      correctIndex: 1,
+      explanation: "Rust kiểm tra giới hạn mảng (bounds checking) lúc chạy và lập tức `panic!` thay vì cho phép truy cập bộ nhớ ngoài vùng cho phép."
+    }
+  ]}
+/>
