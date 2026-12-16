@@ -1,0 +1,107 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import TopHeader from '@/components/navigation/TopHeader.astro';
+import { TRACKS, ALL_BOOK_PAGES, getBookPath, getOfficialBookUrl } from '@/data/book-structure';
+---
+
+<BaseLayout
+  title="Bản in & Toàn bộ Mục lục — Rust Tiếng Việt"
+  description="Chế độ xem toàn bộ cấu trúc 21 chương và 7 phụ lục The Rust Programming Language (2024 Edition) tối ưu để in hoặc lưu PDF."
+>
+  <TopHeader showMobileMenuButton={false} />
+
+  <main class="mx-auto max-w-4xl px-4 py-10 sm:px-8">
+    <div class="no-print mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+      <div>
+        <h1 class="text-xl font-extrabold text-[var(--text-primary)]">
+          Chế độ In & Tổng quan Toàn bộ Sách
+        </h1>
+        <p class="mt-1 text-sm text-[var(--text-secondary)]">
+          Tổng cộng <strong>{ALL_BOOK_PAGES.length} bài học</strong> (Mở đầu, 21 Chương &amp; 7 Phụ lục chuẩn Rust 2024 Edition).
+        </p>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <a
+          href="/"
+          class="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-page)] px-3.5 py-2 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] transition"
+        >
+          ← Về Trang chủ
+        </a>
+        <button
+          type="button"
+          id="trigger-print-btn"
+          class="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white hover:bg-[var(--accent-hover)] transition cursor-pointer"
+        >
+          In / Lưu PDF
+        </button>
+      </div>
+    </div>
+
+    <div class="prose-rust max-w-none">
+      <section class="mb-10 border-b border-[var(--border-subtle)] pb-6">
+        <h1>The Rust Programming Language — Bản Tiếng Việt (Edition 2024)</h1>
+        <p>
+          Tài liệu học lập trình Rust bằng tiếng Việt biên soạn bám sát 100% khung chương trình của
+          <em>The Rust Programming Language (2024 Edition)</em>, gom nhóm trực quan theo 5 Chặng học tập
+          kèm các công cụ tương tác (Rust Playground, sơ đồ bộ nhớ Stack/Heap, bộ thuật ngữ song ngữ và Mini Quiz).
+        </p>
+      </section>
+
+      {TRACKS.map((track) => (
+        <section class="mb-10 break-inside-avoid-page">
+          <h2 class="!mt-6">
+            {track.badge}: {track.title.replace(`${track.badge}: `, '')}
+          </h2>
+          <p class="text-[var(--text-secondary)]">{track.description}</p>
+
+          <div class="mt-4 space-y-4">
+            {track.chapters.map((chapter) => (
+              <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 class="!mt-0 !mb-1 text-base">
+                    <a href={getBookPath(chapter.slug)}>
+                      {chapter.number ? `${chapter.number} ` : ''}
+                      {chapter.title}
+                    </a>
+                  </h3>
+                  <span class="text-xs text-[var(--text-muted)]">
+                    {chapter.isComplete ? 'Đã biên soạn đầy đủ' : 'Khung chuẩn + Link gốc'}
+                  </span>
+                </div>
+                <p class="!mb-2 text-sm text-[var(--text-secondary)]">{chapter.summary}</p>
+                {chapter.sections.length > 0 && (
+                  <ul class="!mb-0 mt-2 space-y-1.5 text-sm">
+                    {chapter.sections.map((sec) => (
+                      <li>
+                        <a href={getBookPath(sec.slug)} class="font-medium">
+                          {sec.number} {sec.title}
+                        </a>
+                        <span class="text-[var(--text-muted)]">
+                          {' '}— {sec.summary}
+                        </span>{' '}
+                        <a
+                          href={getOfficialBookUrl(sec.slug)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="no-print text-xs text-[var(--text-muted)]"
+                        >
+                          [gốc ↗]
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  </main>
+
+  <script>
+    document.getElementById('trigger-print-btn')?.addEventListener('click', () => {
+      window.print();
+    });
+  </script>
+</BaseLayout>
