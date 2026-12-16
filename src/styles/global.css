@@ -26,10 +26,10 @@
   --accent-hover: #9A3412;
   --accent-soft: rgba(194, 65, 12, 0.10);
   --accent-border: rgba(194, 65, 12, 0.28);
-  --success: #15803D;
-  --success-soft: rgba(21, 128, 61, 0.11);
-  --warning: #B45309;
-  --warning-soft: rgba(180, 83, 9, 0.11);
+  --success: #146331;
+  --success-soft: rgba(20, 99, 49, 0.10);
+  --warning: #92400E;
+  --warning-soft: rgba(146, 64, 14, 0.10);
   --danger: #B91C1C;
   --danger-soft: rgba(185, 28, 28, 0.10);
   --info: #1D4ED8;
@@ -45,9 +45,10 @@
   --pg-code-bg: #FDFBF7;
   --pg-console-bg: #F5F1E8;
   --pg-border: #DDD4C7;
-  --pg-gutter-text: #746C65;
+  --pg-muted-text: #5E5752;
+  --pg-gutter-text: #645D56;
   --pg-gutter-border: #E8E0D5;
-  --pg-hidden-line-bg: rgba(120, 113, 108, 0.09);
+  --pg-hidden-line-bg: rgba(120, 113, 108, 0.08);
   --pg-hidden-line-border: #C4B9AB;
   --pg-caret: #C2410C;
   --pg-edit-ring: #2563EB;
@@ -62,9 +63,9 @@
   --pg-pill-bg: rgba(194, 65, 12, 0.12);
   --pg-pill-text: #9A3412;
   --pg-pill-border: rgba(194, 65, 12, 0.28);
-  --pg-copy-ok-bg: rgba(21, 128, 61, 0.12);
-  --pg-copy-ok-text: #15803D;
-  --pg-copy-ok-border: rgba(21, 128, 61, 0.35);
+  --pg-copy-ok-bg: rgba(20, 83, 45, 0.11);
+  --pg-copy-ok-text: #14532D;
+  --pg-copy-ok-border: rgba(20, 83, 45, 0.36);
   --pg-status-compile-border: #DC2626;
   --pg-status-panic-border: #D97706;
   --pg-status-behavior-border: #2563EB;
@@ -72,14 +73,14 @@
   --tok-kw: #7E22CE;
   --tok-kw-ctrl: #BE123C;
   --tok-type: #0369A1;
-  --tok-macro: #C2410C;
+  --tok-macro: #B53B0A;
   --tok-fn: #1D4ED8;
-  --tok-str: #15803D;
+  --tok-str: #146B34;
   --tok-lifetime: #9A5B04;
   --tok-attr: #6D28D9;
-  --tok-num: #B45309;
+  --tok-num: #A14607;
   --tok-op: #0F766E;
-  --tok-comment: #6B6560;
+  --tok-comment: #635D58;
 
   --rustc-error: #B91C1C;
   --rustc-warning: #92400E;
@@ -107,10 +108,10 @@
   --accent-hover: #7C2D12;
   --accent-soft: rgba(154, 52, 18, 0.12);
   --accent-border: rgba(154, 52, 18, 0.30);
-  --success: #166534;
-  --success-soft: rgba(22, 101, 52, 0.12);
-  --warning: #92400E;
-  --warning-soft: rgba(146, 64, 14, 0.13);
+  --success: #145A2E;
+  --success-soft: rgba(20, 90, 46, 0.11);
+  --warning: #7C330B;
+  --warning-soft: rgba(124, 51, 11, 0.11);
   --danger: #991B1B;
   --danger-soft: rgba(153, 27, 27, 0.11);
   --info: #1E40AF;
@@ -125,9 +126,10 @@
   --pg-code-bg: #F8F2E2;
   --pg-console-bg: #EFE5CE;
   --pg-border: #CBBCA0;
-  --pg-gutter-text: #6B584B;
+  --pg-muted-text: #5C493C;
+  --pg-gutter-text: #665346;
   --pg-gutter-border: #DDD0B4;
-  --pg-hidden-line-bg: rgba(116, 96, 83, 0.10);
+  --pg-hidden-line-bg: rgba(116, 96, 83, 0.09);
   --pg-hidden-line-border: #B3A080;
   --pg-caret: #9A3412;
   --pg-edit-ring: #1E40AF;
@@ -142,9 +144,9 @@
   --pg-pill-bg: rgba(154, 52, 18, 0.13);
   --pg-pill-text: #7C2D12;
   --pg-pill-border: rgba(154, 52, 18, 0.30);
-  --pg-copy-ok-bg: rgba(22, 101, 52, 0.13);
-  --pg-copy-ok-text: #166534;
-  --pg-copy-ok-border: rgba(22, 101, 52, 0.38);
+  --pg-copy-ok-bg: rgba(20, 83, 45, 0.11);
+  --pg-copy-ok-text: #14532D;
+  --pg-copy-ok-border: rgba(20, 83, 45, 0.38);
   --pg-status-compile-border: #B91C1C;
   --pg-status-panic-border: #B45309;
   --pg-status-behavior-border: #1E40AF;
@@ -159,7 +161,7 @@
   --tok-attr: #5B21B6;
   --tok-num: #92400E;
   --tok-op: #115E59;
-  --tok-comment: #685548;
+  --tok-comment: #645144;
 
   --rustc-error: #991B1B;
   --rustc-warning: #854D0E;
@@ -205,6 +207,7 @@
   --pg-code-bg: #0B1120;
   --pg-console-bg: #080D1A;
   --pg-border: #2B3A52;
+  --pg-muted-text: #94A3B8;
   --pg-gutter-text: #7C8EA6;
   --pg-gutter-border: #1E2C42;
   --pg-hidden-line-bg: rgba(148, 163, 184, 0.09);
@@ -217,7 +220,7 @@
   --pg-edit-active-text: #93C5FD;
   --pg-edit-active-border: rgba(96, 165, 250, 0.48);
   --pg-run-bg: #047857;
-  --pg-run-hover: #059669;
+  --pg-run-hover: #065F46;
   --pg-run-text: #FFFFFF;
   --pg-pill-bg: rgba(251, 146, 60, 0.16);
   --pg-pill-text: #FDBA74;
@@ -285,6 +288,7 @@
   --pg-code-bg: #10131C;
   --pg-console-bg: #0C0F17;
   --pg-border: #2E364A;
+  --pg-muted-text: #949FB0;
   --pg-gutter-text: #818DA3;
   --pg-gutter-border: #222838;
   --pg-hidden-line-bg: rgba(139, 149, 165, 0.10);
@@ -297,7 +301,7 @@
   --pg-edit-active-text: #A5B4FC;
   --pg-edit-active-border: rgba(122, 162, 247, 0.48);
   --pg-run-bg: #047857;
-  --pg-run-hover: #059669;
+  --pg-run-hover: #065F46;
   --pg-run-text: #FFFFFF;
   --pg-pill-bg: rgba(249, 115, 22, 0.17);
   --pg-pill-text: #FDBA74;
@@ -382,189 +386,193 @@ code, pre, kbd, samp {
 
 /* ==========================================================================
    Vietnamese Book Reader Typography (.prose-rust)
+   Layered in @layer components so Tailwind v4 utilities override cleanly,
+   and explicitly excluding .not-prose subtrees (RustCodeBlock, LessonQuiz, etc.).
    ========================================================================== */
 
-.prose-rust {
-  font-size: var(--reader-font-size, 17px);
-  line-height: 1.8;
-  color: var(--text-primary);
-  max-width: 72ch;
-}
+@layer components {
+  .prose-rust {
+    font-size: var(--reader-font-size, 17px);
+    line-height: 1.8;
+    color: var(--text-primary);
+    max-width: 72ch;
+  }
 
-.prose-rust > * + * {
-  margin-top: 1.15em;
-}
+  .prose-rust > * + * {
+    margin-top: 1.15em;
+  }
 
-.prose-rust h1 {
-  font-size: 2em;
-  line-height: 1.28;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-  margin-top: 0;
-  margin-bottom: 0.75em;
-}
+  .prose-rust h1:not(:where(.not-prose, .not-prose *)) {
+    font-size: 2em;
+    line-height: 1.28;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    margin-top: 0;
+    margin-bottom: 0.75em;
+  }
 
-.prose-rust h2 {
-  font-size: 1.45em;
-  line-height: 1.35;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: var(--text-primary);
-  margin-top: 2.1em;
-  margin-bottom: 0.7em;
-  padding-bottom: 0.35em;
-  border-bottom: 1px solid var(--border-subtle);
-  scroll-margin-top: 5.5rem;
-}
+  .prose-rust h2:not(:where(.not-prose, .not-prose *)) {
+    font-size: 1.45em;
+    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+    margin-top: 2.1em;
+    margin-bottom: 0.7em;
+    padding-bottom: 0.35em;
+    border-bottom: 1px solid var(--border-subtle);
+    scroll-margin-top: 5.5rem;
+  }
 
-.prose-rust h3 {
-  font-size: 1.2em;
-  line-height: 1.4;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-top: 1.7em;
-  margin-bottom: 0.55em;
-  scroll-margin-top: 5.5rem;
-}
+  .prose-rust h3:not(:where(.not-prose, .not-prose *)) {
+    font-size: 1.2em;
+    line-height: 1.4;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-top: 1.7em;
+    margin-bottom: 0.55em;
+    scroll-margin-top: 5.5rem;
+  }
 
-.prose-rust h4 {
-  font-size: 1.05em;
-  line-height: 1.45;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-top: 1.4em;
-  margin-bottom: 0.4em;
-  scroll-margin-top: 5.5rem;
-}
+  .prose-rust h4:not(:where(.not-prose, .not-prose *)) {
+    font-size: 1.05em;
+    line-height: 1.45;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-top: 1.4em;
+    margin-bottom: 0.4em;
+    scroll-margin-top: 5.5rem;
+  }
 
-.prose-rust p {
-  margin-top: 0;
-  margin-bottom: 1.1em;
-}
+  .prose-rust p:not(:where(.not-prose, .not-prose *)) {
+    margin-top: 0;
+    margin-bottom: 1.1em;
+  }
 
-.prose-rust a {
-  color: var(--accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1.5px;
-  transition: color 150ms ease;
-}
+  .prose-rust a:not(:where(.not-prose, .not-prose *)) {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+    transition: color 150ms ease;
+  }
 
-.prose-rust a:hover {
-  color: var(--accent-hover);
-}
+  .prose-rust a:not(:where(.not-prose, .not-prose *)):hover {
+    color: var(--accent-hover);
+  }
 
-.prose-rust strong {
-  font-weight: 700;
-  color: var(--text-primary);
-}
+  .prose-rust strong:not(:where(.not-prose, .not-prose *)) {
+    font-weight: 700;
+    color: var(--text-primary);
+  }
 
-.prose-rust ul {
-  list-style-type: disc;
-  padding-left: 1.5em;
-  margin-bottom: 1.15em;
-}
+  .prose-rust ul:not(:where(.not-prose, .not-prose *)) {
+    list-style-type: disc;
+    padding-left: 1.5em;
+    margin-bottom: 1.15em;
+  }
 
-.prose-rust ol {
-  list-style-type: decimal;
-  padding-left: 1.5em;
-  margin-bottom: 1.15em;
-}
+  .prose-rust ol:not(:where(.not-prose, .not-prose *)) {
+    list-style-type: decimal;
+    padding-left: 1.5em;
+    margin-bottom: 1.15em;
+  }
 
-.prose-rust li {
-  margin-bottom: 0.45em;
-}
+  .prose-rust li:not(:where(.not-prose, .not-prose *)) {
+    margin-bottom: 0.45em;
+  }
 
-.prose-rust li > p {
-  margin-bottom: 0.4em;
-}
+  .prose-rust li:not(:where(.not-prose, .not-prose *)) > p {
+    margin-bottom: 0.4em;
+  }
 
-.prose-rust blockquote {
-  border-left: 3.5px solid var(--accent);
-  background-color: var(--bg-surface);
-  padding: 0.9em 1.2em;
-  border-radius: 0 0.65rem 0.65rem 0;
-  color: var(--text-secondary);
-  margin: 1.35em 0;
-}
+  .prose-rust blockquote:not(:where(.not-prose, .not-prose *)) {
+    border-left: 3.5px solid var(--accent);
+    background-color: var(--bg-surface);
+    padding: 0.9em 1.2em;
+    border-radius: 0 0.65rem 0.65rem 0;
+    color: var(--text-secondary);
+    margin: 1.35em 0;
+  }
 
-.prose-rust blockquote p:last-child {
-  margin-bottom: 0;
-}
+  .prose-rust blockquote:not(:where(.not-prose, .not-prose *)) p:last-child {
+    margin-bottom: 0;
+  }
 
-.prose-rust :not(pre) > code {
-  font-size: 0.88em;
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  color: var(--accent);
-  padding: 0.14em 0.4em;
-  border-radius: 0.375rem;
-  font-weight: 500;
-  word-break: break-word;
-}
+  .prose-rust :not(pre) > code:not(:where(.not-prose, .not-prose *)) {
+    font-size: 0.88em;
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    color: var(--accent);
+    padding: 0.14em 0.4em;
+    border-radius: 0.375rem;
+    font-weight: 500;
+    word-break: break-word;
+  }
 
-.prose-rust pre {
-  background-color: var(--bg-code);
-  border: 1px solid var(--border-subtle);
-  border-radius: 0.75rem;
-  padding: 1rem 1.15rem;
-  overflow-x: auto;
-  font-size: 0.88em;
-  line-height: 1.65;
-  margin: 1.3em 0;
-}
+  .prose-rust pre:not(:where(.not-prose, .not-prose *)) {
+    background-color: var(--bg-code);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+    padding: 1rem 1.15rem;
+    overflow-x: auto;
+    font-size: 0.88em;
+    line-height: 1.65;
+    margin: 1.3em 0;
+  }
 
-.prose-rust pre code {
-  background: transparent;
-  border: none;
-  padding: 0;
-  color: inherit;
-  font-size: inherit;
-}
+  .prose-rust pre:not(:where(.not-prose, .not-prose *)) code {
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font-size: inherit;
+  }
 
-.prose-rust table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1.4em 0;
-  font-size: 0.92em;
-  overflow-x: auto;
-  display: block;
-}
+  .prose-rust table:not(:where(.not-prose, .not-prose *)) {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.4em 0;
+    font-size: 0.92em;
+    overflow-x: auto;
+    display: block;
+  }
 
-.prose-rust thead {
-  background-color: var(--bg-surface);
-}
+  .prose-rust thead:not(:where(.not-prose, .not-prose *)) {
+    background-color: var(--bg-surface);
+  }
 
-.prose-rust th,
-.prose-rust td {
-  border: 1px solid var(--border-subtle);
-  padding: 0.65rem 0.85rem;
-  text-align: left;
-  vertical-align: top;
-}
+  .prose-rust th:not(:where(.not-prose, .not-prose *)),
+  .prose-rust td:not(:where(.not-prose, .not-prose *)) {
+    border: 1px solid var(--border-subtle);
+    padding: 0.65rem 0.85rem;
+    text-align: left;
+    vertical-align: top;
+  }
 
-.prose-rust th {
-  font-weight: 700;
-  color: var(--text-primary);
-}
+  .prose-rust th:not(:where(.not-prose, .not-prose *)) {
+    font-weight: 700;
+    color: var(--text-primary);
+  }
 
-.prose-rust hr {
-  border: 0;
-  border-top: 1px solid var(--border-subtle);
-  margin: 2em 0;
-}
+  .prose-rust hr:not(:where(.not-prose, .not-prose *)) {
+    border: 0;
+    border-top: 1px solid var(--border-subtle);
+    margin: 2em 0;
+  }
 
-/* Utility helper classes for themed surfaces */
-.surface-card {
-  background-color: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--shadow-sm);
-}
+  /* Utility helper classes for themed surfaces */
+  .surface-card {
+    background-color: var(--bg-elevated);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+  }
 
-.surface-panel {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  .surface-panel {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+  }
 }
 
 /* ==========================================================================
@@ -640,18 +648,27 @@ code, pre, kbd, samp {
   font-style: italic;
 }
 
-/* Hidden boilerplate `# ` lines shown when "Hiện toàn bộ" is expanded */
+/* Hidden boilerplate `# ` lines shown when "Hiện toàn bộ" is expanded.
+   Keep opacity: 1 so every syntax token & gutter number preserves WCAG AA >= 4.5:1. */
 .pg-line-hidden-context {
   background-color: var(--pg-hidden-line-bg);
 }
 
 .pg-line-hidden-context > .pg-line-num {
-  box-shadow: inset 2.5px 0 0 var(--pg-hidden-line-border);
-  opacity: 0.72;
+  box-shadow: inset 3px 0 0 var(--pg-hidden-line-border);
+  font-style: italic;
 }
 
-.pg-line-hidden-context > .pg-line-content {
-  opacity: 0.68;
+.pg-code-pre {
+  margin: 0;
+  padding: 0.75rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 22px;
+  color: var(--text-primary);
 }
 
 /* Synchronized Syntax-Highlighted Live Editor Overlay */
@@ -684,6 +701,7 @@ code, pre, kbd, samp {
   padding: 12px 14px;
   margin: 0;
   border: 0;
+  border-radius: 0;
   white-space: pre;
   word-wrap: normal;
   overflow-wrap: normal;
@@ -698,6 +716,15 @@ code, pre, kbd, samp {
   pointer-events: none;
   color: var(--text-primary);
   background: transparent;
+}
+
+.pg-editor-highlight > code {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
 }
 
 .pg-editor-textarea {

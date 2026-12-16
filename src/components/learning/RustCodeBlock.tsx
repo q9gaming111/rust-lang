@@ -225,7 +225,7 @@ export default function RustCodeBlock({
             </code>
           )}
           {!listing && !filename && (
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--pg-muted-text)]">
               {language} {isRust ? '· 2024' : ''}
             </span>
           )}
@@ -247,7 +247,7 @@ export default function RustCodeBlock({
               }
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition cursor-pointer ${
                 showHidden
-                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  ? 'border-[var(--pg-pill-border)] bg-[var(--pg-pill-bg)] text-[var(--pg-pill-text)] font-semibold'
                   : 'border-[var(--pg-border)] bg-[var(--bg-page)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -375,7 +375,7 @@ export default function RustCodeBlock({
               <span>Đang chỉnh sửa mã nguồn (Rust Edition 2024)</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="hidden sm:inline text-[var(--text-muted)]">
+              <span className="hidden sm:inline text-[var(--pg-muted-text)]">
                 Bấm &ldquo;Chạy thử&rdquo; để biên dịch ngay
               </span>
               {isModified && (
@@ -448,7 +448,7 @@ export default function RustCodeBlock({
         <div className="overflow-x-auto bg-[var(--pg-code-bg)]">
           <pre
             data-testid="rust-code-pre"
-            className="!m-0 !border-0 !bg-transparent py-3 font-mono text-[13.5px] leading-[22px] text-[var(--text-primary)]"
+            className="pg-code-pre m-0 border-0 bg-transparent px-0 py-3 font-mono text-[13.5px] leading-[22px] text-[var(--text-primary)]"
           >
             <code className="block w-full min-w-max">
               {highlightedDisplayLines.map((lineTokens, i) => {
@@ -485,7 +485,7 @@ export default function RustCodeBlock({
         >
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs">
-              <Terminal className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+              <Terminal className="h-3.5 w-3.5 text-[var(--pg-muted-text)]" />
               <span
                 data-testid="rust-output-status"
                 className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-bold ${
@@ -519,7 +519,7 @@ export default function RustCodeBlock({
                 href={buildPlaygroundUrl(executableCode)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--text-muted)] hover:text-[var(--accent)]"
+                className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--pg-muted-text)] hover:text-[var(--accent)]"
               >
                 <span>Mở trên Playground</span>
                 <ExternalLink className="h-3 w-3" />
@@ -528,7 +528,7 @@ export default function RustCodeBlock({
                 type="button"
                 aria-label="Xóa kết quả chạy"
                 onClick={() => setOutput(null)}
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px] text-[var(--text-muted)] hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11.5px] text-[var(--pg-muted-text)] hover:bg-[var(--bg-surface-2)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
                 <span>Xóa</span>
@@ -550,7 +550,7 @@ export default function RustCodeBlock({
               </div>
               <pre
                 data-testid="rust-output-stdout"
-                className="!m-0 overflow-x-auto rounded-lg border border-[var(--pg-border)] border-l-[3px] border-l-[var(--success)] bg-[var(--pg-code-bg)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]"
+                className="m-0 overflow-x-auto rounded-lg border border-[var(--pg-border)] border-l-[3px] border-l-[var(--success)] bg-[var(--pg-code-bg)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]"
               >
                 {output.stdout}
               </pre>
@@ -574,7 +574,7 @@ export default function RustCodeBlock({
               </div>
               <pre
                 data-testid="rust-output-stderr"
-                className={`!m-0 overflow-x-auto rounded-lg border border-[var(--pg-border)] border-l-[3px] bg-[var(--pg-code-bg)] p-3 font-mono text-xs leading-relaxed text-[var(--text-secondary)] ${
+                className={`m-0 overflow-x-auto rounded-lg border border-[var(--pg-border)] border-l-[3px] bg-[var(--pg-code-bg)] p-3 font-mono text-xs leading-relaxed text-[var(--text-secondary)] ${
                   output.success
                     ? 'border-l-[var(--warning)]'
                     : 'border-l-[var(--danger)]'
@@ -602,7 +602,7 @@ export default function RustCodeBlock({
           )}
 
           {!output.networkError && !output.stdout && !output.stderr && (
-            <p className="text-xs italic text-[var(--text-muted)]">
+            <p className="text-xs italic text-[var(--pg-muted-text)]">
               (Chương trình kết thúc bình thường và không in gì ra stdout.)
             </p>
           )}
