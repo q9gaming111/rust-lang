@@ -1,0 +1,61 @@
+---
+import '@/styles/global.css';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = 'Tài liệu & Giáo trình học lập trình Rust bằng tiếng Việt (Rust 2024 Edition) dựa theo The Rust Programming Language.',
+} = Astro.props;
+
+const fullTitle = title.includes('Rust Tiếng Việt') ? title : `${title} — Học Rust Tiếng Việt`;
+---
+
+<!doctype html>
+<html lang="vi" data-theme="warm-light" data-font-size="md">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{fullTitle}</title>
+
+    <!-- Vietnamese-optimized Google Fonts: Be Vietnam Pro & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Anti-FOUC inline script: restores theme & font-size before first paint -->
+    <script is:inline>
+      (function () {
+        try {
+          var validThemes = ['warm-light', 'sepia', 'slate-dark', 'midnight-navy'];
+          var savedTheme = localStorage.getItem('rust-vn-theme');
+          if (savedTheme && validThemes.indexOf(savedTheme) !== -1) {
+            document.documentElement.setAttribute('data-theme', savedTheme);
+          } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            // Keep warm-light as explicit default per spec unless user has saved preference
+            document.documentElement.setAttribute('data-theme', 'warm-light');
+          }
+
+          var validSizes = ['sm', 'md', 'lg'];
+          var savedSize = localStorage.getItem('rust-vn-fontsize');
+          if (savedSize && validSizes.indexOf(savedSize) !== -1) {
+            document.documentElement.setAttribute('data-font-size', savedSize);
+          }
+        } catch (e) {
+          // Ignore storage access errors in restricted environments
+        }
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--accent)]">
+    <slot />
+  </body>
+</html>
