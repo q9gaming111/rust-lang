@@ -132,3 +132,49 @@
      - Trong Phụ lục B (`Toán tử & Ký hiệu`): Gõ lọc ký hiệu `..=` hoặc `?` lọc đúng dòng tương ứng.
      - Quét kiểm tra toàn bộ đường dẫn trong Sidebar TOC không có trang nào trả về 404.
 - **Tiêu chí nghiệm thu (Definition of Done)**: Toàn bộ test tự động (Typecheck + Unit + Build + Playwright E2E) PASS 100%, giao diện thân thiện, dễ nhìn, đạt trọn vẹn yêu cầu của người dùng.
+
+
+---
+
+## 3. Phase 2 — Nâng cấp Màu sắc & Syntax Highlighting cho Rust Playground
+
+> **Yêu cầu bổ sung từ người dùng**: *"Mấy cái phần playground thêm màu để dễ nhìn được không"* — Nâng cấp toàn diện màu sắc cho `RustCodeBlock` / Playground (chế độ đọc code, chế độ sửa code, thanh header/nút bấm, và khung kết quả `stdout`/`stderr`) đồng bộ, dịu mắt trên cả 4 theme (`warm-light`, `sepia`, `slate-dark`, `midnight-navy`).
+> **Lưu ý vận hành**: Người dùng đang mở xem bản chạy local (thường trên cổng `4321`). **Tuyệt đối không kill tiến trình dev server của người dùng trên cổng `4321`**. Cấu hình `playwright.config.ts` chạy preview server riêng trên cổng `4322` (`127.0.0.1:4322`) để kiểm thử E2E độc lập không xung đột cổng.
+
+### [x] Task `FS-5`: Rust Syntax Highlighting, Phân vùng Màu sắc Playground & Tô màu Output `rustc` trên 4 Themes
+- **Phụ trách**: `FullStack dev`
+- **Phạm vi file**: `src/utils/rust-highlight.ts`, `src/utils/rustc-output-highlight.ts`, `src/styles/global.css`, `src/components/learning/RustCodeBlock.tsx`, `src/components/learning/FerrisBadge.tsx`, `playwright.config.ts`, `tests/unit/rust-highlight.test.ts`.
+- **Yêu cầu chi tiết**:
+  1. **Bộ Tô màu Cú pháp Rust 2024 (`src/utils/rust-highlight.ts`)**:
+     - Viết bộ tokenizer Rust 2024 an toàn (render React `<span>` theo token class, không dùng `dangerouslySetInnerHTML`) phân biệt rõ màu sắc cho:
+       - Từ khóa khai báo (`.tok-kw`: `fn`, `let`, `mut`, `const`, `struct`, `enum`, `impl`, `trait`, `pub`, `use`, `mod`, `async`, `await`, `gen`, `unsafe`, `move`, `Self`, `self`...)
+       - Từ khóa điều khiển (`.tok-kw-ctrl`: `if`, `else`, `match`, `loop`, `while`, `for`, `in`, `return`, `break`, `continue`)
+       - Kiểu dữ liệu nguyên thủy & chuẩn (`.tok-type`: `i32`, `u64`, `usize`, `f64`, `bool`, `char`, `str`, `String`, `Vec`, `Option`, `Some`, `None`, `Result`, `Ok`, `Err`, `Box`, `HashMap`...)
+       - Macro (`.tok-macro`: `println!`, `format!`, `vec!`, `panic!`, `assert_eq!`, `dbg!`...)
+       - Tên hàm / phương thức (`.tok-fn`), Chuỗi & ký tự (`.tok-str` — phân biệt chuẩn `'x'` với lifetime `'a`), Lifetime & nhãn vòng lặp (`.tok-lifetime`: `'a`, `'static`), Attribute (`.tok-attr`: `#[...]`, `#![...]`), Số & hằng boolean (`.tok-num`), Toán tử đặc trưng (`.tok-op`: `->`, `=>`, `::`, `..=`, `?`, `&`), và Chú thích (`.tok-comment` chữ nghiêng dịu mắt).
+     - Bổ sung cột **số thứ tự dòng (line numbers)** bên trái (`select-none` để không bị dính khi copy code) và phân biệt trực quan các dòng khung `# ` (boilerplate) khi người học bật *"Hiện toàn bộ code"*.
+  2. **Giữ màu Syntax ngay cả ở Chế độ Sửa Code (`Sửa code ✎`)**:
+     - Thiết kế vùng sửa code giữ được màu syntax highlighting trực tiếp khi gõ (ví dụ lớp `<textarea>` nền trong suốt `color: transparent; caret-color: ...` khớp 1:1 font/padding/scroll đè lên lớp `<pre aria-hidden="true">` đã tô màu, hoặc cơ chế tương đương) đồng thời có viền nhấn báo trạng thái *"Đang chỉnh sửa"* rõ ràng và giữ nguyên `data-testid` của `<textarea>` để tương thích hoàn toàn với E2E tests.
+  3. **Bảng màu 4 Theme & Phân vùng Rõ ràng trên Thẻ Playground (`src/styles/global.css` + `RustCodeBlock.tsx`)**:
+     - Khai báo bộ biến màu riêng cho Playground trên cả 4 theme (`warm-light`, `sepia`, `slate-dark`, `midnight-navy`) đảm bảo độ tương phản WCAG AA, dịu mắt:
+       - **Header Playground**: Nền `--pg-header-bg` tách biệt khỏi vùng code `--pg-code-bg`; nhãn `Listing X-Y` dạng pill có màu nhấn; viền thẻ đổi sắc thái nhẹ theo trạng thái code (bình thường vs `does_not_compile` đỏ hồng dịu vs `panics` cam hổ phách).
+       - **Thanh nút công cụ có màu nhận diện**: Nút **"Chạy thử ▶"** nổi bật với màu xanh ngọc / cam Rust tươi tắn dễ tìm; nút **"Sửa code ✎"** đổi màu xanh lam/indigo khi đang bật; nút **"Sao chép"** báo xanh lá khi đã chép.
+       - **Khung Kết quả & Chẩn đoán Trình biên dịch (`src/utils/rustc-output-highlight.ts`)**: Nền console riêng (`--pg-console-bg`), thanh tiêu đề trạng thái có badge màu (`Chạy thành công` xanh lá vs `Lỗi biên dịch / Runtime` đỏ hồng), và tô màu thông báo `rustc` giống terminal Cargo thật (`error[E0xxx]:` đỏ đậm, `warning:` vàng cam, `note:` / `help:` xanh dương, `--> src/main.rs:...` tím/xanh dịu, dấu mũ chỉ lỗi `^^^^` nổi bật).
+  4. **Unit Tests & Cổng Playwright**:
+     - Chuyển cổng preview mặc định trong `playwright.config.ts` sang `4322` để không đụng dev server `4321` đang mở của người dùng.
+     - Viết thêm unit tests kiểm tra bộ tokenizer Rust (`rust-highlight.test.ts`) và bộ tô màu output `rustc`.
+- **Tiêu chí hoàn thành**: `npm run astro check`, `npm run test`, `npm run build`, `npx playwright test` PASS 100%; giữ nguyên toàn bộ `data-testid` hiện có.
+
+---
+
+### [ ] Task `QA-2`: Kiểm thử Hồi quy, Đánh giá Độ Tương phản Màu sắc Playground trên 4 Themes & E2E
+- **Phụ trách**: `QC/QA`
+- **Phạm vi file**: `tests/e2e/interactive-lessons.spec.ts` (hoặc file spec E2E bổ sung trong `tests/e2e/`) và cập nhật `[x] Task QA-2` trong `PLAN.md`.
+- **Yêu cầu kiểm thử nghiệm thu**:
+  1. Review `git diff` của `FS-5` (đảm bảo không dùng `dangerouslySetInnerHTML` thiếu an toàn, không xóa/làm yếu test cũ, không đụng tiến trình cổng `4321`).
+  2. Bổ sung & chạy Playwright E2E kiểm chứng thực tế trên cả Desktop (`1440x900`) và Mobile (`390x844`):
+     - Khối `RustCodeBlock` render các token màu khác nhau thực sự (`getComputedStyle(el).color` của từ khóa `let`/`fn`, chuỗi `"..."`, chú thích `//...` khác màu chữ mặc định và khác nhau rõ ràng trên cả 4 theme `warm-light`, `sepia`, `slate-dark`, `midnight-navy`).
+     - Chế độ **"Sửa code ✎"** hiển thị lớp tô màu đồng bộ khi sửa code và vẫn chạy thử được bình thường.
+     - Khung kết quả chạy code tô màu phân biệt rõ `stdout` thành công và `stderr` lỗi biên dịch (`error[E0382]`, `help:`, `-->`).
+     - Không có tràn ngang (horizontal overflow) hay lệch dòng trên Mobile `390px`.
+  3. Chạy độc lập `npm run astro check`, `npm run test`, `npm run build` và `npx playwright test` đạt PASS 100% trước khi đánh dấu `[x] Task QA-2`.

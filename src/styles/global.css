@@ -39,6 +39,56 @@
   --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
   --shadow-md: 0 8px 24px rgba(28, 25, 23, 0.10);
   --reader-font-size: 17px;
+
+  /* Playground & Syntax Highlighting (warm-light, WCAG AA) */
+  --pg-header-bg: #EFEAE1;
+  --pg-code-bg: #FDFBF7;
+  --pg-console-bg: #F5F1E8;
+  --pg-border: #DDD4C7;
+  --pg-gutter-text: #746C65;
+  --pg-gutter-border: #E8E0D5;
+  --pg-hidden-line-bg: rgba(120, 113, 108, 0.09);
+  --pg-hidden-line-border: #C4B9AB;
+  --pg-caret: #C2410C;
+  --pg-edit-ring: #2563EB;
+  --pg-edit-ring-soft: rgba(37, 99, 235, 0.14);
+  --pg-edit-bg: #FFFFFF;
+  --pg-edit-active-bg: rgba(37, 99, 235, 0.12);
+  --pg-edit-active-text: #1D4ED8;
+  --pg-edit-active-border: rgba(37, 99, 235, 0.42);
+  --pg-run-bg: #0F766E;
+  --pg-run-hover: #115E59;
+  --pg-run-text: #FFFFFF;
+  --pg-pill-bg: rgba(194, 65, 12, 0.12);
+  --pg-pill-text: #9A3412;
+  --pg-pill-border: rgba(194, 65, 12, 0.28);
+  --pg-copy-ok-bg: rgba(21, 128, 61, 0.12);
+  --pg-copy-ok-text: #15803D;
+  --pg-copy-ok-border: rgba(21, 128, 61, 0.35);
+  --pg-status-compile-border: #DC2626;
+  --pg-status-panic-border: #D97706;
+  --pg-status-behavior-border: #2563EB;
+
+  --tok-kw: #7E22CE;
+  --tok-kw-ctrl: #BE123C;
+  --tok-type: #0369A1;
+  --tok-macro: #C2410C;
+  --tok-fn: #1D4ED8;
+  --tok-str: #15803D;
+  --tok-lifetime: #9A5B04;
+  --tok-attr: #6D28D9;
+  --tok-num: #B45309;
+  --tok-op: #0F766E;
+  --tok-comment: #6B6560;
+
+  --rustc-error: #B91C1C;
+  --rustc-warning: #92400E;
+  --rustc-info: #0369A1;
+  --rustc-loc: #4338CA;
+  --rustc-gutter: #6B6560;
+  --rustc-caret-err: #B91C1C;
+  --rustc-caret-warn: #92400E;
+  --rustc-msg: #1C1917;
 }
 
 [data-theme="sepia"] {
@@ -69,6 +119,56 @@
   --compare-soft: rgba(91, 33, 182, 0.10);
   --shadow-sm: 0 1px 2px rgba(44, 34, 30, 0.08);
   --shadow-md: 0 8px 24px rgba(44, 34, 30, 0.14);
+
+  /* Playground & Syntax Highlighting (sepia, WCAG AA) */
+  --pg-header-bg: #E5D9BD;
+  --pg-code-bg: #F8F2E2;
+  --pg-console-bg: #EFE5CE;
+  --pg-border: #CBBCA0;
+  --pg-gutter-text: #6B584B;
+  --pg-gutter-border: #DDD0B4;
+  --pg-hidden-line-bg: rgba(116, 96, 83, 0.10);
+  --pg-hidden-line-border: #B3A080;
+  --pg-caret: #9A3412;
+  --pg-edit-ring: #1E40AF;
+  --pg-edit-ring-soft: rgba(30, 64, 175, 0.15);
+  --pg-edit-bg: #FBF6EA;
+  --pg-edit-active-bg: rgba(30, 64, 175, 0.13);
+  --pg-edit-active-text: #1E3A8A;
+  --pg-edit-active-border: rgba(30, 64, 175, 0.42);
+  --pg-run-bg: #115E59;
+  --pg-run-hover: #134E4A;
+  --pg-run-text: #FFFFFF;
+  --pg-pill-bg: rgba(154, 52, 18, 0.13);
+  --pg-pill-text: #7C2D12;
+  --pg-pill-border: rgba(154, 52, 18, 0.30);
+  --pg-copy-ok-bg: rgba(22, 101, 52, 0.13);
+  --pg-copy-ok-text: #166534;
+  --pg-copy-ok-border: rgba(22, 101, 52, 0.38);
+  --pg-status-compile-border: #B91C1C;
+  --pg-status-panic-border: #B45309;
+  --pg-status-behavior-border: #1E40AF;
+
+  --tok-kw: #6B21A8;
+  --tok-kw-ctrl: #9F1239;
+  --tok-type: #075985;
+  --tok-macro: #9A3412;
+  --tok-fn: #1E40AF;
+  --tok-str: #166534;
+  --tok-lifetime: #854D0E;
+  --tok-attr: #5B21B6;
+  --tok-num: #92400E;
+  --tok-op: #115E59;
+  --tok-comment: #685548;
+
+  --rustc-error: #991B1B;
+  --rustc-warning: #854D0E;
+  --rustc-info: #075985;
+  --rustc-loc: #3730A3;
+  --rustc-gutter: #685548;
+  --rustc-caret-err: #991B1B;
+  --rustc-caret-warn: #854D0E;
+  --rustc-msg: #2C221E;
 }
 
 [data-theme="slate-dark"] {
@@ -99,6 +199,56 @@
   --compare-soft: rgba(192, 132, 252, 0.14);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.50);
+
+  /* Playground & Syntax Highlighting (slate-dark, WCAG AA) */
+  --pg-header-bg: #172235;
+  --pg-code-bg: #0B1120;
+  --pg-console-bg: #080D1A;
+  --pg-border: #2B3A52;
+  --pg-gutter-text: #7C8EA6;
+  --pg-gutter-border: #1E2C42;
+  --pg-hidden-line-bg: rgba(148, 163, 184, 0.09);
+  --pg-hidden-line-border: #475A77;
+  --pg-caret: #FB923C;
+  --pg-edit-ring: #60A5FA;
+  --pg-edit-ring-soft: rgba(96, 165, 250, 0.20);
+  --pg-edit-bg: #090F1D;
+  --pg-edit-active-bg: rgba(96, 165, 250, 0.18);
+  --pg-edit-active-text: #93C5FD;
+  --pg-edit-active-border: rgba(96, 165, 250, 0.48);
+  --pg-run-bg: #047857;
+  --pg-run-hover: #059669;
+  --pg-run-text: #FFFFFF;
+  --pg-pill-bg: rgba(251, 146, 60, 0.16);
+  --pg-pill-text: #FDBA74;
+  --pg-pill-border: rgba(251, 146, 60, 0.34);
+  --pg-copy-ok-bg: rgba(74, 222, 128, 0.16);
+  --pg-copy-ok-text: #4ADE80;
+  --pg-copy-ok-border: rgba(74, 222, 128, 0.42);
+  --pg-status-compile-border: #F87171;
+  --pg-status-panic-border: #FBBF24;
+  --pg-status-behavior-border: #60A5FA;
+
+  --tok-kw: #C084FC;
+  --tok-kw-ctrl: #FB7185;
+  --tok-type: #38BDF8;
+  --tok-macro: #FB923C;
+  --tok-fn: #60A5FA;
+  --tok-str: #4ADE80;
+  --tok-lifetime: #FACC15;
+  --tok-attr: #A78BFA;
+  --tok-num: #FBBF24;
+  --tok-op: #2DD4BF;
+  --tok-comment: #8CA0BA;
+
+  --rustc-error: #FB7185;
+  --rustc-warning: #FBBF24;
+  --rustc-info: #38BDF8;
+  --rustc-loc: #A5B4FC;
+  --rustc-gutter: #7C8EA6;
+  --rustc-caret-err: #FB7185;
+  --rustc-caret-warn: #FBBF24;
+  --rustc-msg: #F1F5F9;
 }
 
 [data-theme="midnight-navy"] {
@@ -129,6 +279,56 @@
   --compare-soft: rgba(167, 139, 250, 0.14);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
   --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.55);
+
+  /* Playground & Syntax Highlighting (midnight-navy, WCAG AA) */
+  --pg-header-bg: #1B202D;
+  --pg-code-bg: #10131C;
+  --pg-console-bg: #0C0F17;
+  --pg-border: #2E364A;
+  --pg-gutter-text: #818DA3;
+  --pg-gutter-border: #222838;
+  --pg-hidden-line-bg: rgba(139, 149, 165, 0.10);
+  --pg-hidden-line-border: #4A556E;
+  --pg-caret: #F97316;
+  --pg-edit-ring: #7AA2F7;
+  --pg-edit-ring-soft: rgba(122, 162, 247, 0.22);
+  --pg-edit-bg: #0D1018;
+  --pg-edit-active-bg: rgba(122, 162, 247, 0.18);
+  --pg-edit-active-text: #A5B4FC;
+  --pg-edit-active-border: rgba(122, 162, 247, 0.48);
+  --pg-run-bg: #047857;
+  --pg-run-hover: #059669;
+  --pg-run-text: #FFFFFF;
+  --pg-pill-bg: rgba(249, 115, 22, 0.17);
+  --pg-pill-text: #FDBA74;
+  --pg-pill-border: rgba(249, 115, 22, 0.36);
+  --pg-copy-ok-bg: rgba(52, 211, 153, 0.16);
+  --pg-copy-ok-text: #34D399;
+  --pg-copy-ok-border: rgba(52, 211, 153, 0.42);
+  --pg-status-compile-border: #FB7185;
+  --pg-status-panic-border: #FBBF24;
+  --pg-status-behavior-border: #7AA2F7;
+
+  --tok-kw: #D2A8FF;
+  --tok-kw-ctrl: #FF7B72;
+  --tok-type: #79C0FF;
+  --tok-macro: #FFA657;
+  --tok-fn: #7AA2F7;
+  --tok-str: #7EE787;
+  --tok-lifetime: #E3B341;
+  --tok-attr: #BC8CFF;
+  --tok-num: #F2CC60;
+  --tok-op: #56D4DD;
+  --tok-comment: #8B95A5;
+
+  --rustc-error: #FF7B72;
+  --rustc-warning: #F2CC60;
+  --rustc-info: #56D4DD;
+  --rustc-loc: #A5B4FC;
+  --rustc-gutter: #818DA3;
+  --rustc-caret-err: #FF7B72;
+  --rustc-caret-warn: #F2CC60;
+  --rustc-msg: #ECEFF4;
 }
 
 /* Font size preferences */
@@ -365,6 +565,199 @@ code, pre, kbd, samp {
 .surface-panel {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
+}
+
+/* ==========================================================================
+   Rust Playground Syntax Highlighting, Editor Overlay & rustc Console
+   ========================================================================== */
+
+.pg-listing-pill {
+  background-color: var(--pg-pill-bg);
+  color: var(--pg-pill-text);
+  border: 1px solid var(--pg-pill-border);
+}
+
+.pg-card-status-does_not_compile {
+  border-left: 3.5px solid var(--pg-status-compile-border);
+}
+
+.pg-card-status-panics {
+  border-left: 3.5px solid var(--pg-status-panic-border);
+}
+
+.pg-card-status-not_desired_behavior {
+  border-left: 3.5px solid var(--pg-status-behavior-border);
+}
+
+/* Rust 2024 Syntax Token Classes */
+.tok-kw {
+  color: var(--tok-kw);
+  font-weight: 600;
+}
+
+.tok-kw-ctrl {
+  color: var(--tok-kw-ctrl);
+  font-weight: 600;
+}
+
+.tok-type {
+  color: var(--tok-type);
+  font-weight: 500;
+}
+
+.tok-macro {
+  color: var(--tok-macro);
+  font-weight: 600;
+}
+
+.tok-fn {
+  color: var(--tok-fn);
+}
+
+.tok-str {
+  color: var(--tok-str);
+}
+
+.tok-lifetime {
+  color: var(--tok-lifetime);
+  font-style: italic;
+}
+
+.tok-attr {
+  color: var(--tok-attr);
+}
+
+.tok-num {
+  color: var(--tok-num);
+}
+
+.tok-op {
+  color: var(--tok-op);
+}
+
+.tok-comment {
+  color: var(--tok-comment);
+  font-style: italic;
+}
+
+/* Hidden boilerplate `# ` lines shown when "Hiện toàn bộ" is expanded */
+.pg-line-hidden-context {
+  background-color: var(--pg-hidden-line-bg);
+}
+
+.pg-line-hidden-context > .pg-line-num {
+  box-shadow: inset 2.5px 0 0 var(--pg-hidden-line-border);
+  opacity: 0.72;
+}
+
+.pg-line-hidden-context > .pg-line-content {
+  opacity: 0.68;
+}
+
+/* Synchronized Syntax-Highlighted Live Editor Overlay */
+.pg-editor-shell {
+  border: 1.5px solid var(--pg-edit-ring);
+  background-color: var(--pg-edit-bg);
+  box-shadow: 0 0 0 3px var(--pg-edit-ring-soft);
+}
+
+.pg-editor-gutter {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 22px;
+  padding: 12px 10px 12px 12px;
+  color: var(--pg-gutter-text);
+  border-right: 1px solid var(--pg-gutter-border);
+  background-color: var(--pg-code-bg);
+  user-select: none;
+  text-align: right;
+  overflow: hidden;
+  min-width: 2.75rem;
+}
+
+.pg-editor-layer {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 22px;
+  letter-spacing: 0;
+  tab-size: 4;
+  padding: 12px 14px;
+  margin: 0;
+  border: 0;
+  white-space: pre;
+  word-wrap: normal;
+  overflow-wrap: normal;
+  box-sizing: border-box;
+  font-variant-ligatures: none;
+}
+
+.pg-editor-highlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.pg-editor-textarea {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--pg-caret);
+  background: transparent;
+  overflow: auto;
+  resize: vertical;
+  outline: none;
+}
+
+.pg-editor-textarea::selection {
+  background-color: var(--pg-edit-ring-soft);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* rustc Diagnostic Output Classes */
+.rustc-error {
+  color: var(--rustc-error);
+  font-weight: 700;
+}
+
+.rustc-warning {
+  color: var(--rustc-warning);
+  font-weight: 700;
+}
+
+.rustc-info {
+  color: var(--rustc-info);
+  font-weight: 700;
+}
+
+.rustc-loc {
+  color: var(--rustc-loc);
+  font-weight: 600;
+}
+
+.rustc-gutter {
+  color: var(--rustc-gutter);
+}
+
+.rustc-caret-err {
+  color: var(--rustc-caret-err);
+  font-weight: 700;
+}
+
+.rustc-caret-warn {
+  color: var(--rustc-caret-warn);
+  font-weight: 700;
+}
+
+.rustc-msg {
+  color: var(--rustc-msg);
+  font-weight: 600;
 }
 
 /* Custom subtle scrollbars */

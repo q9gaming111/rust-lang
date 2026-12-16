@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type UIEvent } from 'react';
 import {
   Play,
   Copy,
@@ -12,12 +12,24 @@ import {
   Trash2,
   Terminal,
   AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  X,
 } from 'lucide-react';
 import {
   buildPlaygroundUrl,
   detectCrateType,
   parseRustHiddenLines,
 } from '@/utils/rust-code';
+import {
+  rustTokenClass,
+  tokenizeRustLines,
+  type RustToken,
+} from '@/utils/rust-highlight';
+import {
+  rustcSegmentClass,
+  tokenizeRustcOutput,
+} from '@/utils/rustc-output-highlight';
 import FerrisBadge, { type FerrisStatus } from './FerrisBadge';
 
 interface RustCodeBlockProps {
@@ -35,6 +47,20 @@ interface PlaygroundResponse {
   success: boolean;
   stdout: string;
   stderr: string;
+}
+
+function renderRustTokens(tokens: RustToken[]) {
+  return tokens.map((token, idx) => {
+    const cls = rustTokenClass(token.type);
+    if (!cls) {
+      return <span key={idx}>{token.text}</span>;
+    }
+    return (
+      <span key={idx} className={cls}>
+        {token.text}
+      </span>
+    );
+  });
 }
 
 export default function RustCodeBlock({
@@ -61,6 +87,9 @@ export default function RustCodeBlock({
     networkError?: string;
   } | null>(null);
 
+  const highlightPreRef = useRef<HTMLPreElement | null>(null);
+  const gutterRef = useRef<HTMLDivElement | null>(null);
+
   const isModified = editedCode !== parsed.fullCode;
   const displayedCode = isEditing
     ? editedCode
@@ -72,6 +101,26 @@ export default function RustCodeBlock({
 
   const executableCode = isModified ? editedCode : parsed.fullCode;
   const isRust = language === 'rust';
+
+  const highlightedDisplayLines = useMemo(() => {
+    if (!isRust) {
+      return displayedCode.split('\n').map((line) => [{ type: 'plain' as const, text: line }]);
+    }
+    return tokenizeRustLines(displayedCode);
+  }, [displayedCode, isRust]);
+
+  const highlightedEditedLines = useMemo(() => {
+    if (!isEditing) return [];
+    if (!isRust) {
+      return editedCode.split('\n').map((line) => [{ type: 'plain' as const, text: line }]);
+    }
+    return tokenizeRustLines(editedCode);
+  }, [editedCode, isEditing, isRust]);
+
+  const highlightedStderr = useMemo(() => {
+    if (!output?.stderr) return [];
+    return tokenizeRustcOutput(output.stderr);
+  }, [output?.stderr]);
 
   const handleCopy = async () => {
     try {
@@ -87,6 +136,17 @@ export default function RustCodeBlock({
   const handleReset = () => {
     setEditedCode(parsed.fullCode);
     setOutput(null);
+  };
+
+  const handleEditorScroll = (e: UIEvent<HTMLTextAreaElement>) => {
+    const target = e.currentTarget;
+    if (highlightPreRef.current) {
+      highlightPreRef.current.scrollTop = target.scrollTop;
+      highlightPreRef.current.scrollLeft = target.scrollLeft;
+    }
+    if (gutterRef.current) {
+      gutterRef.current.scrollTop = target.scrollTop;
+    }
   };
 
   const handleRun = async () => {
@@ -138,23 +198,29 @@ export default function RustCodeBlock({
     }
   };
 
-  const displayedLines = displayedCode.split('\n');
+  const statusCardClass = status ? `pg-card-status-${status}` : '';
+  const editorLineCount = Math.max(1, highlightedEditedLines.length);
+  const editorRows = Math.max(5, Math.min(24, editorLineCount + 1));
 
   return (
     <figure
       data-testid="rust-code-block"
-      className="not-prose my-6 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-code)] shadow-xs"
+      data-status={status ?? 'normal'}
+      className={`not-prose my-6 overflow-hidden rounded-xl border border-[var(--pg-border)] bg-[var(--pg-code-bg)] shadow-xs ${statusCardClass}`}
     >
       {/* Top Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5">
+      <div
+        data-testid="rust-code-header"
+        className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--pg-border)] bg-[var(--pg-header-bg)] px-3.5 py-2.5"
+      >
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           {listing && (
-            <span className="rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-bold text-[var(--accent)]">
+            <span className="pg-listing-pill rounded-full px-2.5 py-0.5 text-xs font-bold">
               {listing}
             </span>
           )}
           {filename && (
-            <code className="rounded bg-[var(--bg-page)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+            <code className="rounded-md bg-[var(--pg-code-bg)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] border border-[var(--pg-border)]">
               {filename}
             </code>
           )}
@@ -179,7 +245,11 @@ export default function RustCodeBlock({
                   ? 'Ẩn các dòng khung (# fn main)'
                   : `Hiện thêm ${parsed.hiddenLineCount} dòng khung bị ẩn`
               }
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition cursor-pointer ${
+                showHidden
+                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--pg-border)] bg-[var(--bg-page)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+              }`}
             >
               {showHidden ? (
                 <>
@@ -204,8 +274,8 @@ export default function RustCodeBlock({
               title="Sửa trực tiếp mã nguồn để thử nghiệm"
               className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition cursor-pointer ${
                 isEditing
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                  ? 'border-[var(--pg-edit-active-border)] bg-[var(--pg-edit-active-bg)] text-[var(--pg-edit-active-text)] font-semibold'
+                  : 'border-[var(--pg-border)] bg-[var(--bg-page)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
               <Pencil className="h-3.5 w-3.5" />
@@ -219,7 +289,7 @@ export default function RustCodeBlock({
               data-testid="reset-code"
               onClick={handleReset}
               title="Khôi phục đoạn code gốc"
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--accent)] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--pg-border)] bg-[var(--bg-page)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent-border)] hover:text-[var(--accent)] cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Khôi phục</span>
@@ -231,12 +301,16 @@ export default function RustCodeBlock({
             data-testid="copy-code"
             onClick={handleCopy}
             title="Sao chép mã nguồn"
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition cursor-pointer ${
+              copied
+                ? 'border-[var(--pg-copy-ok-border)] bg-[var(--pg-copy-ok-bg)] text-[var(--pg-copy-ok-text)]'
+                : 'border-[var(--pg-border)] bg-[var(--bg-page)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+            }`}
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-[var(--success)]" />
-                <span className="hidden sm:inline text-[var(--success)]">Đã chép</span>
+                <Check className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Đã chép</span>
               </>
             ) : (
               <>
@@ -252,7 +326,7 @@ export default function RustCodeBlock({
               data-testid="run-rust-code"
               onClick={handleRun}
               disabled={isRunning}
-              className="inline-flex items-center gap-1 rounded-lg bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-white shadow-xs transition hover:bg-[var(--accent-hover)] disabled:opacity-60 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg bg-[var(--pg-run-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--pg-run-text)] shadow-xs transition hover:bg-[var(--pg-run-hover)] disabled:opacity-60 cursor-pointer"
             >
               {isRunning ? (
                 <>
@@ -273,7 +347,7 @@ export default function RustCodeBlock({
       {/* Ferris Status Helper Strip */}
       {status && (
         <div
-          className={`flex items-center gap-2 border-b border-[var(--border-subtle)] px-3.5 py-2 text-xs ${
+          className={`flex items-center gap-2 border-b border-[var(--pg-border)] px-3.5 py-2 text-xs ${
             status === 'does_not_compile'
               ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
               : status === 'panics'
@@ -292,68 +366,152 @@ export default function RustCodeBlock({
         </div>
       )}
 
-      {/* Code Area or Inline Editor */}
+      {/* Code Area or Syntax-Highlighted Live Editor */}
       {isEditing ? (
-        <div className="p-3">
-          <div className="mb-1.5 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-            <span>Đang chỉnh sửa mã nguồn (Rust Edition 2024)</span>
-            <span>Bấm "Chạy thử" để biên dịch và kiểm tra ngay</span>
+        <div className="bg-[var(--pg-code-bg)] p-3" data-testid="rust-editor-container">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+            <div className="inline-flex items-center gap-1.5 font-semibold text-[var(--pg-edit-active-text)]">
+              <span className="h-2 w-2 rounded-full bg-[var(--pg-edit-ring)]" aria-hidden="true" />
+              <span>Đang chỉnh sửa mã nguồn (Rust Edition 2024)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:inline text-[var(--text-muted)]">
+                Bấm &ldquo;Chạy thử&rdquo; để biên dịch ngay
+              </span>
+              {isModified && (
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--pg-border)] bg-[var(--bg-page)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  <span>Hoàn tác</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="inline-flex items-center gap-1 rounded-md border border-[var(--pg-border)] bg-[var(--bg-page)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+                <span>Đóng</span>
+              </button>
+            </div>
           </div>
-          <textarea
-            value={editedCode}
-            onChange={(e) => setEditedCode(e.target.value)}
-            aria-label="Trình chỉnh sửa mã Rust"
-            spellCheck={false}
-            rows={Math.max(5, Math.min(24, editedCode.split('\n').length + 1))}
-            className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-page)] p-3 font-mono text-[13.5px] leading-relaxed text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
-          />
+
+          <div className="pg-editor-shell flex overflow-hidden rounded-lg">
+            {/* Synchronized Line Numbers */}
+            <div
+              ref={gutterRef}
+              aria-hidden="true"
+              className="pg-editor-gutter shrink-0"
+            >
+              {Array.from({ length: editorLineCount }, (_, idx) => (
+                <div key={idx}>{idx + 1}</div>
+              ))}
+            </div>
+
+            {/* Overlay: Colored <pre> beneath transparent <textarea> */}
+            <div className="relative flex-1 min-w-0 overflow-hidden">
+              <pre
+                ref={highlightPreRef}
+                aria-hidden="true"
+                data-testid="rust-editor-highlight"
+                className="pg-editor-layer pg-editor-highlight"
+              >
+                <code>
+                  {highlightedEditedLines.map((lineTokens, idx) => (
+                    <span key={idx}>
+                      {renderRustTokens(lineTokens)}
+                      {idx < highlightedEditedLines.length - 1 ? '\n' : ' '}
+                    </span>
+                  ))}
+                </code>
+              </pre>
+              <textarea
+                data-testid="rust-code-editor"
+                value={editedCode}
+                onChange={(e) => setEditedCode(e.target.value)}
+                onScroll={handleEditorScroll}
+                aria-label="Trình chỉnh sửa mã Rust"
+                spellCheck={false}
+                autoCapitalize="off"
+                autoComplete="off"
+                autoCorrect="off"
+                rows={editorRows}
+                className="pg-editor-layer pg-editor-textarea"
+              />
+            </div>
+          </div>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto bg-[var(--pg-code-bg)]">
           <pre
             data-testid="rust-code-pre"
-            className="!m-0 !border-0 !bg-transparent px-4 py-3.5 font-mono text-[13.5px] leading-[1.65] text-[var(--text-primary)]"
+            className="!m-0 !border-0 !bg-transparent py-3 font-mono text-[13.5px] leading-[22px] text-[var(--text-primary)]"
           >
-            <code>
-              {displayedLines.map((line, i) => (
-                <div key={i} className="table-row">
-                  <span
-                    aria-hidden="true"
-                    className="table-cell select-none pr-4 text-right text-[11.5px] text-[var(--text-muted)]/70"
+            <code className="block w-full min-w-max">
+              {highlightedDisplayLines.map((lineTokens, i) => {
+                const isHiddenContext =
+                  !isModified && showHidden && Boolean(parsed.lines[i]?.hidden);
+                return (
+                  <div
+                    key={i}
+                    data-hidden-context={isHiddenContext ? 'true' : undefined}
+                    className={`flex items-stretch ${isHiddenContext ? 'pg-line-hidden-context' : ''}`}
                   >
-                    {i + 1}
-                  </span>
-                  <span className="table-cell whitespace-pre">{line || ' '}</span>
-                </div>
-              ))}
+                    <span
+                      aria-hidden="true"
+                      className="pg-line-num shrink-0 select-none border-r border-[var(--pg-gutter-border)] pl-3 pr-2.5 text-right text-[11.5px] leading-[22px] text-[var(--pg-gutter-text)] min-w-[2.75rem]"
+                    >
+                      {i + 1}
+                    </span>
+                    <span className="pg-line-content flex-1 whitespace-pre pl-3.5 pr-4">
+                      {lineTokens.length > 0 ? renderRustTokens(lineTokens) : ' '}
+                    </span>
+                  </div>
+                );
+              })}
             </code>
           </pre>
         </div>
       )}
 
-      {/* Playground Output Panel */}
+      {/* Playground Console Output Panel */}
       {output && (
         <div
           data-testid="rust-code-output"
-          className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3"
+          className="border-t-2 border-[var(--pg-border)] bg-[var(--pg-console-bg)] px-4 py-3.5"
         >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold">
-              <Terminal className="h-3.5 w-3.5 text-[var(--accent)]" />
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs">
+              <Terminal className="h-3.5 w-3.5 text-[var(--text-muted)]" />
               <span
-                className={
+                data-testid="rust-output-status"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11.5px] font-bold ${
                   output.networkError
-                    ? 'text-[var(--warning)]'
+                    ? 'border-[var(--warning)]/35 bg-[var(--warning-soft)] text-[var(--warning)]'
                     : output.success
-                      ? 'text-[var(--success)]'
-                      : 'text-[var(--danger)]'
-                }
+                      ? 'border-[var(--success)]/35 bg-[var(--success-soft)] text-[var(--success)]'
+                      : 'border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)]'
+                }`}
               >
-                {output.networkError
-                  ? 'Không thể kết nối Rust Playground'
-                  : output.success
-                    ? 'Biên dịch & chạy thành công (Edition 2024)'
-                    : 'Trình biên dịch rustc báo lỗi / cảnh báo'}
+                {output.networkError ? (
+                  <>
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <span>Không thể kết nối Rust Playground</span>
+                  </>
+                ) : output.success ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>Biên dịch &amp; chạy thành công (Edition 2024)</span>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="h-3.5 w-3.5" />
+                    <span>Lỗi biên dịch / Panic (rustc)</span>
+                  </>
+                )}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -385,23 +543,60 @@ export default function RustCodeBlock({
           )}
 
           {output.stdout && (
-            <div className="mt-1.5">
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                stdout
+            <div className="mt-2">
+              <div className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--success)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />
+                <span>stdout</span>
               </div>
-              <pre className="!m-0 overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-code)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]">
+              <pre
+                data-testid="rust-output-stdout"
+                className="!m-0 overflow-x-auto rounded-lg border border-[var(--pg-border)] border-l-[3px] border-l-[var(--success)] bg-[var(--pg-code-bg)] p-3 font-mono text-xs leading-relaxed text-[var(--text-primary)]"
+              >
                 {output.stdout}
               </pre>
             </div>
           )}
 
           {output.stderr && (
-            <div className="mt-2">
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                stderr / thông báo từ rustc
+            <div className="mt-2.5">
+              <div
+                className={`mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider ${
+                  output.success ? 'text-[var(--warning)]' : 'text-[var(--danger)]'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    output.success ? 'bg-[var(--warning)]' : 'bg-[var(--danger)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>stderr / thông báo từ rustc</span>
               </div>
-              <pre className="!m-0 overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-code)] p-3 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
-                {output.stderr}
+              <pre
+                data-testid="rust-output-stderr"
+                className={`!m-0 overflow-x-auto rounded-lg border border-[var(--pg-border)] border-l-[3px] bg-[var(--pg-code-bg)] p-3 font-mono text-xs leading-relaxed text-[var(--text-secondary)] ${
+                  output.success
+                    ? 'border-l-[var(--warning)]'
+                    : 'border-l-[var(--danger)]'
+                }`}
+              >
+                <code>
+                  {highlightedStderr.map((line, lineIdx) => (
+                    <span key={lineIdx}>
+                      {line.segments.map((seg, segIdx) => {
+                        const cls = rustcSegmentClass(seg.type);
+                        return cls ? (
+                          <span key={segIdx} className={cls}>
+                            {seg.text}
+                          </span>
+                        ) : (
+                          <span key={segIdx}>{seg.text}</span>
+                        );
+                      })}
+                      {lineIdx < highlightedStderr.length - 1 ? '\n' : ''}
+                    </span>
+                  ))}
+                </code>
               </pre>
             </div>
           )}
@@ -416,7 +611,7 @@ export default function RustCodeBlock({
 
       {/* Caption footer */}
       {caption && (
-        <figcaption className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-4 py-2 text-xs text-[var(--text-secondary)]">
+        <figcaption className="border-t border-[var(--pg-border)] bg-[var(--pg-header-bg)]/60 px-4 py-2 text-xs text-[var(--text-secondary)]">
           {listing && <strong className="mr-1.5 text-[var(--text-primary)]">{listing}:</strong>}
           {caption}
         </figcaption>
