@@ -1,0 +1,182 @@
+[
+  {
+    "id": "ownership",
+    "en": "Ownership",
+    "vi": "Quyền sở hữu",
+    "short": "Tập quy tắc quản lý bộ nhớ lúc biên dịch: mỗi giá trị có đúng một chủ sở hữu và tự động giải phóng khi chủ rời khỏi phạm vi."
+  },
+  {
+    "id": "borrowing",
+    "en": "Borrowing",
+    "vi": "Mượn tham chiếu",
+    "short": "Tạo tham chiếu (&T hoặc &mut T) để sử dụng dữ liệu mà không chiếm quyền sở hữu giá trị gốc."
+  },
+  {
+    "id": "reference",
+    "en": "Reference",
+    "vi": "Tham chiếu",
+    "short": "Con trỏ an toàn luôn được trình biên dịch đảm bảo trỏ tới dữ liệu hợp lệ (&T là bất biến, &mut T là khả biến)."
+  },
+  {
+    "id": "mutable",
+    "en": "Mutable (mut)",
+    "vi": "Khả biến",
+    "short": "Cho phép thay đổi giá trị của biến hoặc dữ liệu được mượn. Trong Rust, biến mặc định là bất biến (immutable)."
+  },
+  {
+    "id": "slice",
+    "en": "Slice",
+    "vi": "Lát cắt (Slice)",
+    "short": "Tham chiếu tới một chuỗi phần tử liên tiếp trong một bộ sưu tập (ví dụ &str cho chuỗi, &[T] cho mảng/vector) mà không sở hữu dữ liệu."
+  },
+  {
+    "id": "lifetime",
+    "en": "Lifetime ('a)",
+    "vi": "Vòng đời tham chiếu",
+    "short": "Phạm vi mà một tham chiếu còn hợp lệ. Trình biên dịch dùng vòng đời để ngăn chặn tham chiếu lơ lửng (dangling reference)."
+  },
+  {
+    "id": "trait",
+    "en": "Trait",
+    "vi": "Đặc tính / Giao diện hành vi",
+    "short": "Định nghĩa tập hợp phương thức dùng chung mà nhiều kiểu dữ liệu có thể triển khai (tương tự Interface nhưng mạnh hơn)."
+  },
+  {
+    "id": "crate",
+    "en": "Crate",
+    "vi": "Gói biên dịch (Crate)",
+    "short": "Đơn vị biên dịch nhỏ nhất của Rust, có thể là binary crate (file thực thi) hoặc library crate (thư viện)."
+  },
+  {
+    "id": "package",
+    "en": "Package",
+    "vi": "Gói dự án (Package)",
+    "short": "Tập hợp một hoặc nhiều crate được quản lý bởi tệp Cargo.toml, cung cấp một nhóm chức năng thống nhất."
+  },
+  {
+    "id": "module",
+    "en": "Module",
+    "vi": "Mô-đun",
+    "short": "Cơ chế tổ chức mã nguồn theo cây trong một crate và kiểm soát quyền truy cập công khai (pub) hay riêng tư (private)."
+  },
+  {
+    "id": "enum",
+    "en": "Enum",
+    "vi": "Kiểu liệt kê (Enum)",
+    "short": "Kiểu dữ liệu có thể mang một trong nhiều biến thể (variants); mỗi biến thể trong Rust có thể đính kèm dữ liệu riêng."
+  },
+  {
+    "id": "pattern-matching",
+    "en": "Pattern Matching",
+    "vi": "Khớp mẫu",
+    "short": "Đối chiếu cấu trúc dữ liệu (qua match, if let, while let) và trích xuất giá trị bên trong một cách vét cạn, an toàn."
+  },
+  {
+    "id": "option",
+    "en": "Option<T>",
+    "vi": "Giá trị tùy chọn",
+    "short": "Enum chuẩn gồm Some(T) và None, thay thế hoàn toàn null để buộc lập trình viên xử lý rõ ràng trường hợp vắng giá trị."
+  },
+  {
+    "id": "result",
+    "en": "Result<T, E>",
+    "vi": "Kết quả có thể lỗi",
+    "short": "Enum chuẩn gồm Ok(T) và Err(E) dùng để biểu diễn các thao tác có thể thất bại và phục hồi được."
+  },
+  {
+    "id": "panic",
+    "en": "Panic (panic!)",
+    "vi": "Dừng khẩn cấp (Panic)",
+    "short": "Cơ chế dừng thực thi an toàn ngay lập tức khi gặp lỗi nghiêm trọng không thể phục hồi (ví dụ truy cập vượt biên mảng)."
+  },
+  {
+    "id": "move",
+    "en": "Move",
+    "vi": "Chuyển quyền sở hữu",
+    "short": "Hành động chuyển giao quyền sở hữu giá trị (như String, Vec) từ biến cũ sang biến mới; biến cũ lập tức mất hiệu lực."
+  },
+  {
+    "id": "clone",
+    "en": "Clone",
+    "vi": "Nhân bản sâu (Deep Copy)",
+    "short": "Gọi tường minh .clone() để sao chép cả dữ liệu trên Heap, tạo bản sao độc lập khi cần dùng đồng thời."
+  },
+  {
+    "id": "copy",
+    "en": "Copy Trait",
+    "vi": "Sao chép nhanh trên Stack",
+    "short": "Trait đánh dấu các kiểu kích thước cố định trên Stack (như i32, bool, char) được tự động sao chép thay vì move khi gán."
+  },
+  {
+    "id": "drop",
+    "en": "Drop",
+    "vi": "Giải phóng tài nguyên",
+    "short": "Hàm dọn dẹp (trait Drop) được Rust tự động gọi ngay khi chủ sở hữu của giá trị rời khỏi phạm vi (scope)."
+  },
+  {
+    "id": "stack",
+    "en": "Stack",
+    "vi": "Bộ nhớ Ngăn xếp (Stack)",
+    "short": "Vùng nhớ hoạt động theo nguyên tắc LIFO cực nhanh, lưu dữ liệu có kích thước cố định biết trước lúc biên dịch."
+  },
+  {
+    "id": "heap",
+    "en": "Heap",
+    "vi": "Bộ nhớ Đống (Heap)",
+    "short": "Vùng nhớ linh hoạt dùng cho dữ liệu có kích thước thay đổi lúc chạy (như String, Vec), được quản lý qua con trỏ."
+  },
+  {
+    "id": "smart-pointer",
+    "en": "Smart Pointer",
+    "vi": "Con trỏ thông minh",
+    "short": "Cấu trúc dữ liệu hoạt động như con trỏ nhưng có thêm siêu dữ liệu và năng lực sở hữu (Box<T>, Rc<T>, RefCell<T>)."
+  },
+  {
+    "id": "closure",
+    "en": "Closure",
+    "vi": "Hàm ẩn danh bắt môi trường",
+    "short": "Hàm vô danh (|x| x + 1) có thể lưu vào biến, truyền làm tham số và bắt giữ các biến từ phạm vi xung quanh."
+  },
+  {
+    "id": "iterator",
+    "en": "Iterator",
+    "vi": "Bộ lặp (Iterator)",
+    "short": "Cơ chế duyệt chuỗi phần tử theo kiểu lười biếng (lazy), tối ưu hóa về mã máy nhanh ngang vòng lặp viết tay."
+  },
+  {
+    "id": "async-future",
+    "en": "Future / Async",
+    "vi": "Lập trình bất đồng bộ",
+    "short": "Future đại diện cho giá trị sẽ hoàn thành trong tương lai; kết hợp async/await để xử lý nhiều tác vụ I/O hiệu quả."
+  },
+  {
+    "id": "shadowing",
+    "en": "Shadowing",
+    "vi": "Che khuất biến",
+    "short": "Khai báo biến mới cùng tên bằng let để biến đổi giá trị hoặc đổi kiểu dữ liệu mà vẫn giữ tính bất biến."
+  },
+  {
+    "id": "macro",
+    "en": "Macro",
+    "vi": "Macro sinh mã",
+    "short": "Công cụ mở rộng mã nguồn tại thời điểm biên dịch (nhận diện qua dấu ! như println!, vec!), linh hoạt hơn hàm thường."
+  },
+  {
+    "id": "cargo",
+    "en": "Cargo",
+    "vi": "Trình quản lý dự án & gói",
+    "short": "Công cụ chính thức của Rust đảm nhiệm biên dịch, quản lý thư viện phụ thuộc (crates), chạy test và tạo tài liệu."
+  },
+  {
+    "id": "borrow-checker",
+    "en": "Borrow Checker",
+    "vi": "Bộ kiểm tra mượn biến",
+    "short": "Thành phần của trình biên dịch rustc kiểm tra chặt chẽ quy tắc Ownership và Borrowing để loại bỏ lỗi bộ nhớ và Data Race."
+  },
+  {
+    "id": "expression",
+    "en": "Expression",
+    "vi": "Biểu thức",
+    "short": "Đoạn mã tính toán và trả về một giá trị (không có dấu chấm phẩy cuối dòng). Hầu hết cấu trúc trong Rust đều là biểu thức."
+  }
+]

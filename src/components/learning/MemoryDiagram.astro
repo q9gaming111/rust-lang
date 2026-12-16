@@ -1,0 +1,227 @@
+---
+export type MemoryVariant = 'string-basic' | 'move' | 'clone' | 'slice';
+
+interface Props {
+  variant: MemoryVariant;
+  title?: string;
+  caption?: string;
+}
+
+const { variant, title, caption } = Astro.props;
+
+const DEFAULT_TITLES: Record<MemoryVariant, string> = {
+  'string-basic': 'Cấu trúc bộ nhớ của String::from("hello") — Stack trỏ tới Heap',
+  move: 'Cơ chế Move (let s2 = s1): s1 bị vô hiệu hóa, chỉ s2 sở hữu vùng nhớ Heap',
+  clone: 'Cơ chế Clone (let s2 = s1.clone()): Nhân bản sâu cả dữ liệu trên Heap',
+  slice: 'Cấu trúc String Slice (let world = &s[6..11]): Trỏ thẳng vào phần giữa Heap',
+};
+
+const heading = title ?? DEFAULT_TITLES[variant];
+const helloBytes = ['h', 'e', 'l', 'l', 'o'];
+const helloWorldBytes = ['h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'];
+---
+
+<figure
+  data-testid={`memory-diagram-${variant}`}
+  class="not-prose my-7 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-xs"
+>
+  <div class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
+    <div class="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+      Sơ đồ Bộ nhớ (Stack → Heap)
+    </div>
+    <div class="mt-0.5 text-sm font-bold text-[var(--text-primary)]">{heading}</div>
+  </div>
+
+  <div class="p-4 sm:p-6">
+    {variant === 'string-basic' && (
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-[1fr_auto_1fr] md:items-center">
+        <!-- Stack -->
+        <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5">
+          <div class="mb-2 flex items-center justify-between text-xs font-bold">
+            <span class="text-[var(--info)]">STACK · Biến s1</span>
+            <span class="font-mono text-[11px] text-[var(--text-muted)]">24 bytes (64-bit)</span>
+          </div>
+          <div class="overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] font-mono text-xs">
+            <div class="grid grid-cols-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/60 px-3 py-1.5 font-semibold text-[var(--text-muted)]">
+              <span>Trường</span>
+              <span>Giá trị</span>
+            </div>
+            <div class="grid grid-cols-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
+              <span class="font-semibold text-[var(--accent)]">ptr</span>
+              <span>0x7f01 → Heap</span>
+            </div>
+            <div class="grid grid-cols-2 border-b border-[var(--border-subtle)] px-3 py-1.5">
+              <span>len</span>
+              <span>5</span>
+            </div>
+            <div class="grid grid-cols-2 px-3 py-1.5">
+              <span>capacity</span>
+              <span>5</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Arrow -->
+        <div class="flex items-center justify-center font-mono text-sm font-bold text-[var(--accent)]">
+          <span class="hidden md:inline">─── ptr ──▶</span>
+          <span class="md:hidden">↓ ptr trỏ tới Heap ↓</span>
+        </div>
+
+        <!-- Heap -->
+        <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/50 p-3.5">
+          <div class="mb-2 flex items-center justify-between text-xs font-bold">
+            <span class="text-[var(--accent)]">HEAP · Bộ đệm UTF-8</span>
+            <span class="font-mono text-[11px] text-[var(--text-muted)]">0x7f01</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5 font-mono text-xs">
+            {helloBytes.map((ch, idx) => (
+              <div class="flex flex-col items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] py-2">
+                <span class="text-[10px] text-[var(--text-muted)]">[{idx}]</span>
+                <span class="mt-0.5 text-sm font-bold text-[var(--text-primary)]">'{ch}'</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'move' && (
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-[1.1fr_auto_1fr] md:items-center">
+        <div class="space-y-3">
+          <!-- Invalidated s1 -->
+          <div class="rounded-xl border border-dashed border-[var(--danger)]/50 bg-[var(--danger-soft)]/50 p-3 opacity-80">
+            <div class="mb-1.5 flex items-center justify-between text-xs font-bold">
+              <span class="line-through text-[var(--danger)]">STACK · s1 (Đã vô hiệu hóa)</span>
+              <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 text-[10px] text-[var(--danger)]">
+                Moved!
+              </span>
+            </div>
+            <div class="font-mono text-[11.5px] text-[var(--text-muted)]">
+              ptr: <span class="line-through">0x7f01</span> · len: 5 · capacity: 5
+            </div>
+          </div>
+
+          <!-- Active s2 -->
+          <div class="rounded-xl border-2 border-[var(--success)]/60 bg-[var(--bg-surface)] p-3">
+            <div class="mb-1.5 flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--success)]">STACK · s2 (Chủ sở hữu mới)</span>
+              <span class="rounded bg-[var(--success-soft)] px-1.5 py-0.5 text-[10px] text-[var(--success)]">
+                Active
+              </span>
+            </div>
+            <div class="font-mono text-xs text-[var(--text-primary)]">
+              <strong class="text-[var(--accent)]">ptr</strong>: 0x7f01 · len: 5 · capacity: 5
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center font-mono text-sm font-bold text-[var(--success)]">
+          <span class="hidden md:inline">─── s2.ptr ──▶</span>
+          <span class="md:hidden">↓ chỉ s2 trỏ tới Heap ↓</span>
+        </div>
+
+        <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/50 p-3.5">
+          <div class="mb-2 flex items-center justify-between text-xs font-bold">
+            <span class="text-[var(--accent)]">HEAP · Chỉ giải phóng 1 lần</span>
+            <span class="font-mono text-[11px] text-[var(--text-muted)]">0x7f01</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5 font-mono text-xs">
+            {helloBytes.map((ch, idx) => (
+              <div class="flex flex-col items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] py-2">
+                <span class="text-[10px] text-[var(--text-muted)]">[{idx}]</span>
+                <span class="mt-0.5 text-sm font-bold text-[var(--text-primary)]">'{ch}'</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'clone' && (
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto_1fr] md:items-center">
+          <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3">
+            <div class="text-xs font-bold text-[var(--info)]">STACK · s1 (Hợp lệ)</div>
+            <div class="mt-1 font-mono text-xs">ptr: 0x7f01 · len: 5 · cap: 5</div>
+          </div>
+          <div class="text-center font-mono text-xs font-bold text-[var(--info)]">──▶</div>
+          <div class="rounded-xl border border-[var(--info)]/35 bg-[var(--info-soft)] p-3">
+            <div class="mb-1.5 text-xs font-bold text-[var(--info)]">HEAP #1 (0x7f01)</div>
+            <div class="grid grid-cols-5 gap-1 font-mono text-xs text-center">
+              {helloBytes.map((ch) => (
+                <span class="rounded bg-[var(--bg-page)] py-1 font-bold border border-[var(--border-subtle)]">'{ch}'</span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto_1fr] md:items-center">
+          <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3">
+            <div class="text-xs font-bold text-[var(--success)]">STACK · s2 = s1.clone() (Hợp lệ)</div>
+            <div class="mt-1 font-mono text-xs">ptr: 0x8a40 · len: 5 · cap: 5</div>
+          </div>
+          <div class="text-center font-mono text-xs font-bold text-[var(--success)]">──▶</div>
+          <div class="rounded-xl border border-[var(--success)]/35 bg-[var(--success-soft)] p-3">
+            <div class="mb-1.5 text-xs font-bold text-[var(--success)]">HEAP #2 — Bản sao độc lập (0x8a40)</div>
+            <div class="grid grid-cols-5 gap-1 font-mono text-xs text-center">
+              {helloBytes.map((ch) => (
+                <span class="rounded bg-[var(--bg-page)] py-1 font-bold border border-[var(--border-subtle)]">'{ch}'</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'slice' && (
+      <div class="space-y-5">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5">
+            <div class="text-xs font-bold text-[var(--info)]">STACK · s: String (Chủ sở hữu)</div>
+            <div class="mt-1.5 font-mono text-xs space-y-0.5 text-[var(--text-primary)]">
+              <div>ptr: <strong>index 0</strong></div>
+              <div>len: <strong>11</strong> · capacity: <strong>11</strong></div>
+            </div>
+          </div>
+          <div class="rounded-xl border-2 border-[var(--accent)] bg-[var(--accent-soft)] p-3.5">
+            <div class="text-xs font-bold text-[var(--accent)]">STACK · world: &amp;str (Slice mượn)</div>
+            <div class="mt-1.5 font-mono text-xs space-y-0.5 text-[var(--text-primary)]">
+              <div>ptr: <strong>index 6</strong> (trỏ thẳng vào chữ 'w')</div>
+              <div>len: <strong>5</strong> (không có capacity, không sở hữu)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3.5">
+          <div class="mb-2 text-xs font-bold text-[var(--text-secondary)]">
+            HEAP · Vùng đệm của <code>s = "hello world"</code> (ô màu cam là lát cắt <code>&amp;s[6..11]</code>)
+          </div>
+          <div class="grid grid-cols-6 gap-1.5 sm:grid-cols-11 font-mono text-xs">
+            {helloWorldBytes.map((ch, idx) => {
+              const inSlice = idx >= 6 && idx <= 10;
+              return (
+                <div
+                  class:list={[
+                    'flex flex-col items-center rounded-lg border py-1.5',
+                    inSlice
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-primary)]',
+                  ]}
+                >
+                  <span class="text-[10px] opacity-75">{idx}</span>
+                  <span class="mt-0.5 font-bold">{ch === ' ' ? '␣' : ch}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+
+  {caption && (
+    <figcaption class="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/70 px-4 py-2.5 text-xs text-[var(--text-secondary)]">
+      {caption}
+    </figcaption>
+  )}
+</figure>

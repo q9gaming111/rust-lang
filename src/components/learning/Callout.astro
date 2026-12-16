@@ -1,0 +1,64 @@
+---
+export type CalloutType = 'concept' | 'tip' | 'warning' | 'compare' | 'note' | 'danger';
+
+interface Props {
+  type?: CalloutType;
+  title?: string;
+}
+
+const { type = 'concept', title } = Astro.props;
+
+const normalizedType: 'concept' | 'tip' | 'warning' | 'compare' =
+  type === 'note' ? 'concept' : type === 'danger' ? 'warning' : type;
+
+const STYLES = {
+  concept: {
+    defaultTitle: 'Khái niệm cốt lõi',
+    icon: '◆',
+    border: 'border-[var(--info)]/40',
+    bg: 'bg-[var(--info-soft)]',
+    accent: 'text-[var(--info)]',
+  },
+  tip: {
+    defaultTitle: 'Mẹo & Thực hành tốt',
+    icon: '✦',
+    border: 'border-[var(--success)]/40',
+    bg: 'bg-[var(--success-soft)]',
+    accent: 'text-[var(--success)]',
+  },
+  warning: {
+    defaultTitle: 'Cảnh báo & Bẫy hay gặp',
+    icon: '⚠',
+    border: 'border-[var(--warning)]/45',
+    bg: 'bg-[var(--warning-soft)]',
+    accent: 'text-[var(--warning)]',
+  },
+  compare: {
+    defaultTitle: 'Liên hệ với JS / Python / C++ / Go',
+    icon: '⇄',
+    border: 'border-[var(--compare)]/40',
+    bg: 'bg-[var(--compare-soft)]',
+    accent: 'text-[var(--compare)]',
+  },
+} as const;
+
+const style = STYLES[normalizedType];
+const heading = title ?? style.defaultTitle;
+---
+
+<aside
+  data-callout={normalizedType}
+  class:list={[
+    'my-6 rounded-xl border-l-4 border px-4 py-3.5 text-[0.95em] leading-relaxed',
+    style.border,
+    style.bg,
+  ]}
+>
+  <div class:list={['mb-1.5 flex items-center gap-2 text-sm font-bold', style.accent]}>
+    <span aria-hidden="true" class="text-base leading-none">{style.icon}</span>
+    <span>{heading}</span>
+  </div>
+  <div class="text-[var(--text-primary)] [&>p:last-child]:mb-0">
+    <slot />
+  </div>
+</aside>

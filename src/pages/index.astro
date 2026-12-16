@@ -1,15 +1,151 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import TopHeader from '@/components/navigation/TopHeader.astro';
+import DashboardProgress from '@/components/learning/DashboardProgress.tsx';
+import { ALL_BOOK_PAGES, getBookPath } from '@/data/book-structure';
+
+const totalPages = ALL_BOOK_PAGES.length;
+const completedAuthorsCount = ALL_BOOK_PAGES.filter((p) => p.isComplete).length;
 ---
 
-<BaseLayout title="Trang Tài liệu & Học Rust Tiếng Việt">
-  <main class="mx-auto max-w-4xl px-6 py-16">
-    <div class="prose-rust">
-      <h1>Học Lập trình Rust Tiếng Việt (Rust 2024 Edition)</h1>
-      <p>
-        Khung nền tảng Astro 5, Typography tiếng Việt (<code>Be Vietnam Pro</code> + <code>JetBrains Mono</code>)
-        và hệ thống 4 bảng màu dịu mắt đã sẵn sàng.
-      </p>
-    </div>
+<BaseLayout title="Trang Tài liệu & Học Lập trình Rust Tiếng Việt (Edition 2024)">
+  <TopHeader showMobileMenuButton={false} />
+
+  <main class="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 lg:px-8">
+    <!-- Hero Section -->
+    <section class="relative overflow-hidden rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-10 sm:px-10 sm:py-12 mb-10">
+      <div class="max-w-3xl">
+        <div class="inline-flex flex-wrap items-center gap-2 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+          <span>The Rust Programming Language · Rust 2024 Edition</span>
+          <span>·</span>
+          <span>Bản Tiếng Việt Hiện Đại</span>
+        </div>
+
+        <h1 class="mt-4 text-3xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-4xl lg:text-5xl leading-[1.18]">
+          Học Lập trình <span class="text-[var(--accent)]">Rust</span> bằng Tiếng Việt — Dễ hiểu, Dịu mắt &amp; Thực hành ngay
+        </h1>
+
+        <p class="mt-4 text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg max-w-2xl">
+          Giữ nguyên 100% khung kiến thức chuẩn của <em>The Rust Book</em> ({totalPages} bài học qua 21 chương và 7 phụ lục),
+          kết hợp bố cục 3 cột hiện đại, 4 bảng màu dịu mắt, chạy thử mã Rust trực tiếp trên trang, sơ đồ bộ nhớ Stack/Heap và trắc nghiệm ôn tập.
+        </p>
+
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <a
+            href={getBookPath('ch01-00-getting-started')}
+            data-testid="hero-start-ch1"
+            class="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--accent-hover)]"
+          >
+            <span>Bắt đầu từ Chương 1</span>
+            <span aria-hidden="true">→</span>
+          </a>
+          <a
+            href={getBookPath('foreword')}
+            class="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-5 py-3 text-sm font-bold text-[var(--text-primary)] transition hover:border-[var(--accent)]"
+          >
+            <span>Đọc Lời nói đầu</span>
+          </a>
+          <a
+            href={getBookPath('ch04-01-what-is-ownership')}
+            class="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-page)] px-4 py-3 text-sm font-semibold text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            <span>Khám phá Chương 4: Ownership</span>
+          </a>
+        </div>
+
+        <!-- Quick Feature Highlights -->
+        <div class="mt-7 flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-[var(--text-muted)]">
+          <span>✓ {completedAuthorsCount} bài cốt lõi biên soạn tiếng Việt chuyên sâu</span>
+          <span>✓ Chạy &amp; sửa code trực tiếp qua Rust Playground (2024)</span>
+          <span>✓ Tìm kiếm tiếng Việt không dấu (phím <kbd class="rounded border border-[var(--border-strong)] bg-[var(--bg-page)] px-1">/</kbd>)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dynamic Dashboard: Continue Learning, Progress, 5 Tracks & Glossary -->
+    <DashboardProgress client:load />
+
+    <!-- Quick Reference Shortcuts (Appendix A, B & Print) -->
+    <section
+      aria-label="Tra cứu nhanh Phụ lục"
+      data-testid="quick-reference-section"
+      class="mt-12"
+    >
+      <h2 class="mb-4 text-xl font-extrabold text-[var(--text-primary)]">
+        Tra cứu nhanh khi viết code Rust
+      </h2>
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <a
+          href={getBookPath('appendix-01-keywords')}
+          data-testid="shortcut-appendix-a"
+          class="surface-card group rounded-2xl p-5 no-underline transition hover:border-[var(--accent)]"
+        >
+          <div class="flex items-center justify-between">
+            <span class="rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--accent)]">
+              Phụ lục A
+            </span>
+            <span class="text-sm text-[var(--text-muted)] group-hover:text-[var(--accent)]">→</span>
+          </div>
+          <h3 class="mt-3 text-base font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+            Từ khóa Rust (Keywords)
+          </h3>
+          <p class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+            Bảng lọc nhanh toàn bộ từ khóa đang dùng, từ khóa dự trữ và Raw Identifiers (<code>r#</code>) trong Rust 2024.
+          </p>
+        </a>
+
+        <a
+          href={getBookPath('appendix-02-operators')}
+          data-testid="shortcut-appendix-b"
+          class="surface-card group rounded-2xl p-5 no-underline transition hover:border-[var(--accent)]"
+        >
+          <div class="flex items-center justify-between">
+            <span class="rounded-lg bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--accent)]">
+              Phụ lục B
+            </span>
+            <span class="text-sm text-[var(--text-muted)] group-hover:text-[var(--accent)]">→</span>
+          </div>
+          <h3 class="mt-3 text-base font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+            Toán tử &amp; Ký hiệu (Operators)
+          </h3>
+          <p class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+            Tra cứu tức thì ý nghĩa của <code>?</code>, <code>..=</code>, <code>=&gt;</code>, <code>::</code>, <code>'a</code>, <code>#[...]</code> kèm ví dụ ngắn.
+          </p>
+        </a>
+
+        <a
+          href="#tu-dien-thuat-ngu"
+          class="surface-card group rounded-2xl p-5 no-underline transition hover:border-[var(--accent)]"
+        >
+          <div class="flex items-center justify-between">
+            <span class="rounded-lg bg-[var(--info-soft)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--info)]">
+              Glossary
+            </span>
+            <span class="text-sm text-[var(--text-muted)] group-hover:text-[var(--accent)]">↑</span>
+          </div>
+          <h3 class="mt-3 text-base font-extrabold text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+            Từ điển Thuật ngữ Anh – Việt
+          </h3>
+          <p class="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+            30 thuật ngữ cốt lõi (Ownership, Borrowing, Lifetime, Trait, Crate...) giúp đọc hiểu thông báo lỗi <code>rustc</code> dễ dàng.
+          </p>
+        </a>
+      </div>
+    </section>
+
+    <footer class="mt-14 border-t border-[var(--border-subtle)] pt-6 text-center text-xs text-[var(--text-muted)]">
+      Nội dung tham chiếu chuẩn theo{' '}
+      <a
+        href="https://doc.rust-lang.org/book/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-[var(--accent)] hover:underline"
+      >
+        The Rust Programming Language (Rust 2024 Edition)
+      </a>
+      {' '}· Phím tắt: <kbd class="rounded border border-[var(--border-strong)] px-1">/</kbd> Tìm kiếm ·{' '}
+      <kbd class="rounded border border-[var(--border-strong)] px-1">?</kbd> Hướng dẫn phím tắt ·{' '}
+      <a href="/print" class="text-[var(--accent)] hover:underline">Bản in (/print)</a>
+    </footer>
   </main>
 </BaseLayout>

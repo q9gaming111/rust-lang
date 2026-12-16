@@ -1,0 +1,57 @@
+---
+import { getCollection, render } from 'astro:content';
+import BookReaderLayout from '@/layouts/BookReaderLayout.astro';
+import ProgressToggle from '@/components/learning/ProgressToggle.tsx';
+import { getPageBySlug } from '@/data/book-structure';
+import glossaryData from '@/data/glossary.json';
+import type { PageTerm } from '@/components/navigation/OnThisPage.astro';
+
+const GLOSSARY_MAP = new Map<string, PageTerm>(
+  (glossaryData as PageTerm[]).map((item) => [item.id, item])
+);
+
+export async function getStaticPaths() {
+  const entries = await getCollection('book');
+  return entries.map((entry) => ({
+    params: { slug: entry.id },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+
+const structuredPage = getPageBySlug(entry.id) ?? {
+  slug: entry.id,
+  number: entry.data.chapterNumber,
+  title: entry.data.title,
+  originalTitle: entry.data.originalTitle ?? entry.data.title,
+  chapterSlug: entry.id,
+  track: entry.data.track,
+  isComplete: entry.data.status === 'complete',
+  isSection: entry.data.chapterNumber.includes('.'),
+  estimatedMinutes: entry.data.estimatedMinutes,
+  summary: entry.data.summary,
+  keywords: [],
+};
+
+const resolvedTerms: PageTerm[] = (entry.data.terms ?? [])
+  .map((id) => GLOSSARY_MAP.get(id))
+  .filter((t): t is PageTerm => Boolean(t));
+---
+
+<BookReaderLayout
+  page={structuredPage}
+  headings={headings}
+  terms={resolvedTerms}
+  estimatedMinutes={entry.data.estimatedMinutes}
+  status={entry.data.status}
+>
+  <Content />
+  <ProgressToggle
+    slot="lesson-footer"
+    client:load
+    slug={structuredPage.slug}
+    lessonTitle={structuredPage.title}
+  />
+</BookReaderLayout>
