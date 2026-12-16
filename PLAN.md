@@ -167,7 +167,7 @@
 
 ---
 
-### [ ] Task `QA-2`: Kiểm thử Hồi quy, Đánh giá Độ Tương phản Màu sắc Playground trên 4 Themes & E2E
+### [x] Task `QA-2`: Kiểm thử Hồi quy, Đánh giá Độ Tương phản Màu sắc Playground trên 4 Themes & E2E
 - **Phụ trách**: `QC/QA`
 - **Phạm vi file**: `tests/e2e/interactive-lessons.spec.ts` (hoặc file spec E2E bổ sung trong `tests/e2e/`) và cập nhật `[x] Task QA-2` trong `PLAN.md`.
 - **Yêu cầu kiểm thử nghiệm thu**:

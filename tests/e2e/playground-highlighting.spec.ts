@@ -514,4 +514,168 @@ test.describe('Playground 4-Theme Syntax Highlighting, Editor Alignment & rustc 
     await expect(listing41.getByTestId('rust-output-stderr')).toBeVisible();
     await assertNoOverflow('edit mode + rustc stderr output open');
   });
+
+  test('Prose isolation preserves filename pill vs inline code and all Playground UI controls meet WCAG AA across 4 themes', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async () => {} },
+      });
+    });
+
+    let mockMode: 'success' | 'danger' | 'network' = 'success';
+    await page.route('https://play.rust-lang.org/execute', async (route) => {
+      if (mockMode === 'network') {
+        await route.abort('failed');
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          mockMode === 'success'
+            ? { success: true, stdout: 'Hello, world!\n', stderr: 'warning: unused\n' }
+            : { success: false, stdout: '', stderr: 'error[E0382]: borrow of moved value\n' }
+        ),
+      });
+    });
+
+    // Verify filename <code> pill isolation vs regular .prose-rust inline <code> on Ch.1.2
+    await page.goto('/book/ch01-02-hello-world');
+    await page.waitForLoadState('networkidle');
+
+    const isolation = await page.evaluate(() => {
+      const resolveVar = (name: string, prop: 'color' | 'backgroundColor') => {
+        const probe = document.createElement('span');
+        probe.style[prop] = `var(${name})`;
+        document.body.appendChild(probe);
+        const value = window.getComputedStyle(probe)[prop];
+        probe.remove();
+        return value;
+      };
+      const filenameCode = document.querySelector(
+        '[data-testid="rust-code-block"] [data-testid="rust-code-header"] code'
+      ) as HTMLElement;
+      const proseCode = document.querySelector('.prose-rust > p > code') as HTMLElement;
+      const fStyle = window.getComputedStyle(filenameCode);
+      const pStyle = window.getComputedStyle(proseCode);
+      return {
+        expectedTextSecondary: resolveVar('--text-secondary', 'color'),
+        expectedPgCodeBg: resolveVar('--pg-code-bg', 'backgroundColor'),
+        expectedAccent: resolveVar('--accent', 'color'),
+        expectedBgSurface: resolveVar('--bg-surface', 'backgroundColor'),
+        filenameColor: fStyle.color,
+        filenameBg: fStyle.backgroundColor,
+        proseColor: pStyle.color,
+        proseBg: pStyle.backgroundColor,
+      };
+    });
+
+    expect(isolation.filenameColor).toBe(isolation.expectedTextSecondary);
+    expect(isolation.filenameBg).toBe(isolation.expectedPgCodeBg);
+    expect(isolation.proseColor).toBe(isolation.expectedAccent);
+    expect(isolation.proseBg).toBe(isolation.expectedBgSurface);
+
+    // Verify BUG-2 stdout/stderr border & bg and BUG-3 WCAG AA contrast on Ch.4.1 across all 4 themes
+    await page.goto('/book/ch04-01-what-is-ownership');
+    await page.waitForLoadState('networkidle');
+
+    const listing41 = page.getByTestId('rust-code-block').first();
+    await listing41.getByTestId('toggle-hidden-lines').click();
+    await expect(listing41.locator('.pg-line-hidden-context')).toHaveCount(2);
+
+    for (const themeId of THEMES) {
+      await selectTheme(page, themeId);
+
+      // Trigger success output & copy state
+      mockMode = 'success';
+      await listing41.getByTestId('run-rust-code').click();
+      await expect(listing41.getByTestId('rust-output-stdout')).toBeVisible();
+      await listing41.getByTestId('copy-code').click();
+      await expect(listing41.getByTestId('copy-code')).toHaveClass(/pg-copy-ok-text/);
+      // Wait for Tailwind 150ms color transition to settle before reading computed RGB
+      await page.waitForTimeout(200);
+
+      const metrics = await listing41.evaluate((fig) => {
+        type RGBA = [number, number, number, number];
+        const parseRgba = (raw: string): RGBA => {
+          const m = raw.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/);
+          if (!m) throw new Error(`Cannot parse color: ${raw}`);
+          return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1];
+        };
+        const composite = (fg: RGBA, bg: RGBA): RGBA => [
+          fg[0] * fg[3] + bg[0] * (1 - fg[3]),
+          fg[1] * fg[3] + bg[1] * (1 - fg[3]),
+          fg[2] * fg[3] + bg[2] * (1 - fg[3]),
+          1,
+        ];
+        const lum = ([r, g, b]: RGBA) => {
+          const [rs, gs, bs] = [r, g, b].map((c) => {
+            const s = c / 255;
+            return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+          });
+          return 0.2126 * rs + 0.7152 * gs + 0.0722 * bs;
+        };
+        const effectiveBg = (el: Element): RGBA => {
+          const layers: RGBA[] = [];
+          let cur: Element | null = el;
+          while (cur) {
+            const bg = parseRgba(window.getComputedStyle(cur).backgroundColor);
+            if (bg[3] > 0) layers.push(bg);
+            if (bg[3] >= 1) break;
+            cur = cur.parentElement;
+          }
+          let acc: RGBA = [255, 255, 255, 1];
+          for (let i = layers.length - 1; i >= 0; i--) acc = composite(layers[i], acc);
+          return acc;
+        };
+        const contrast = (el: Element) => {
+          const cs = window.getComputedStyle(el);
+          const bg = effectiveBg(el);
+          const fg = parseRgba(cs.color);
+          let op = 1;
+          let cur: Element | null = el;
+          while (cur) {
+            op *= Number(window.getComputedStyle(cur).opacity);
+            cur = cur.parentElement;
+          }
+          const resolvedFg = composite([fg[0], fg[1], fg[2], fg[3] * op], bg);
+          const l1 = lum(resolvedFg);
+          const l2 = lum(bg);
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        };
+
+        const hiddenLine = fig.querySelector('.pg-line-hidden-context')!;
+        const hiddenNum = hiddenLine.querySelector('.pg-line-num')!;
+        const hiddenKw = hiddenLine.querySelector('.tok-kw')!;
+        const copyBtn = fig.querySelector('[data-testid="copy-code"]')!;
+        const statusBadge = fig.querySelector('[data-testid="rust-output-status"]')!;
+        const openLink = fig.querySelector('[data-testid="rust-code-output"] a')!;
+        const stdoutPre = fig.querySelector('[data-testid="rust-output-stdout"]')!;
+        const stderrPre = fig.querySelector('[data-testid="rust-output-stderr"]')!;
+
+        return {
+          hiddenOpacity: Number(window.getComputedStyle(hiddenLine).opacity),
+          hiddenNumRatio: contrast(hiddenNum),
+          hiddenKwRatio: contrast(hiddenKw),
+          copyOkRatio: contrast(copyBtn),
+          successBadgeRatio: contrast(statusBadge),
+          mutedConsoleRatio: contrast(openLink),
+          stdoutBorderLeft: window.getComputedStyle(stdoutPre).borderLeftWidth,
+          stderrBorderLeft: window.getComputedStyle(stderrPre).borderLeftWidth,
+        };
+      });
+
+      expect(metrics.hiddenOpacity, `[${themeId}] hidden context opacity`).toBe(1);
+      expect(metrics.hiddenNumRatio, `[${themeId}] hidden gutter contrast`).toBeGreaterThanOrEqual(4.5);
+      expect(metrics.hiddenKwRatio, `[${themeId}] hidden keyword contrast`).toBeGreaterThanOrEqual(4.5);
+      expect(metrics.copyOkRatio, `[${themeId}] Copy OK contrast`).toBeGreaterThanOrEqual(4.5);
+      expect(metrics.successBadgeRatio, `[${themeId}] console success badge contrast`).toBeGreaterThanOrEqual(4.5);
+      expect(metrics.mutedConsoleRatio, `[${themeId}] console muted link contrast`).toBeGreaterThanOrEqual(4.5);
+      expect(metrics.stdoutBorderLeft, `[${themeId}] stdout borderLeftWidth`).toBe('3px');
+      expect(metrics.stderrBorderLeft, `[${themeId}] stderr borderLeftWidth`).toBe('3px');
+    }
+  });
 });
