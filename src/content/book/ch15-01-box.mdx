@@ -5,28 +5,135 @@ chapterNumber: "15.1"
 track: "performance"
 estimatedMinutes: 10
 summary: "Cấp phát trên Heap với Box<T> và xây dựng kiểu dữ liệu đệ quy (Cons List) có kích thước xác định lúc biên dịch."
-status: "draft"
-terms: ["heap", "smart-pointer"]
+status: "complete"
+terms: ["smart-pointer","heap","stack","ownership","drop"]
 officialSlug: "ch15-01-box"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch15-01-box.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Using Box&lt;T&gt; to Point to Data on the Heap ↗</a>.
+`Box<T>` là một <Term client:load id="smart-pointer">smart pointer</Term> có quyền sở hữu độc nhất. Với dữ liệu có kích thước khác 0, box giữ vùng cấp phát cho dữ liệu trên <Term client:load id="heap">heap</Term>. Di chuyển box chuyển quyền sở hữu của vùng đó.
+
+## Lưu dữ liệu trên heap bằng Box
+
+Với số nguyên nhỏ, đưa dữ liệu lên heap chủ yếu để minh họa. Box hữu ích hơn khi cần chuyển một cấu trúc lớn mà không sao chép toàn bộ dữ liệu, lưu một kiểu chưa biết kích thước ở thời điểm dùng (như trait object), hoặc chứa một kiểu đệ quy.
+
+<RustCodeBlock client:load
+  listing="Listing 15-1"
+  code={`fn main() {
+    let b = Box::new(5);
+    assert_eq!(*b, 5);
+    println!("b = {b}");
+}`}
+/>
+
+Box rời scope thì gọi Drop cho dữ liệu rồi giải phóng vùng cấp phát tương ứng. Biến box tự nó có thể nằm trên stack, trong một kiểu sở hữu khác hoặc được tối ưu khỏi vị trí lưu vật lý; mô hình stack–heap chỉ minh họa cách truy cập gián tiếp.
+
+<Callout type="tip" title="Box cho quyền sở hữu và gián tiếp">
+  Cần chia sẻ quyền sở hữu thì xem Rc hoặc Arc. Box một mình chuyển quyền sở hữu, nên việc gán box cho biến mới làm biến cũ không còn quyền dùng vùng đó.
 </Callout>
 
-## Mục tiêu bài học
+## Hỗ trợ kiểu đệ quy bằng Box
 
-Cấp phát trên Heap với Box&lt;T&gt; và xây dựng kiểu dữ liệu đệ quy (Cons List) có kích thước xác định lúc biên dịch.
+### Danh sách Cons
 
-## Nội dung trọng tâm sẽ nắm vững
+Danh sách biểu diễn mỗi nút bằng một số và phần đuôi, hoặc kết thúc bằng `Nil`. Nếu trường đuôi chứa `List` trực tiếp, kiểu sẽ đòi lồng thêm một `List` trong mọi nút Cons.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `box`, `heap`, `recursive type`, `cons list`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<RustCodeBlock client:load
+  listing="Listing 15-2"
+  status="does_not_compile"
+  code={`enum List {
+    Cons(i32, List),
+    Nil,
+}
 
-## Tài liệu gốc để đối chiếu ngay
+fn main() {}`}
+/>
 
-- Trang chính thức của mục này: [Using Box&lt;T&gt; to Point to Data on the Heap — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch15-01-box.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Listing 15-3"
+  status="does_not_compile"
+  code={`enum List {
+    Cons(i32, List),
+    Nil,
+}
+
+fn main() {
+    use List::{Cons, Nil};
+    let _list = Cons(1, Cons(2, Cons(3, Nil)));
+}`}
+/>
+
+### Tính kích thước kiểu không đệ quy
+
+Với enum thông thường, compiler xác định bố cục đủ cho các biến thể, bao gồm dữ liệu của biến thể, căn chỉnh và cách phân biệt chúng. Đầu vào đệ quy trực tiếp trong `Cons` làm bài toán kích thước không có điểm dừng, dù từng giá trị cụ thể có thể kết thúc ở `Nil`.
+
+<RustCodeBlock client:load
+  listing="Listing 15-4: gợi ý của rustc"
+  language="text"
+  runnable={false}
+  code={`E0072: recursive type has infinite size
+help: insert some indirection, such as a Box, Rc, or reference`}
+/>
+
+### Tạo kích thước hữu hạn bằng Box
+
+Dùng `Box<List>` cho đuôi: kích thước của trường con trỏ không phụ thuộc chiều dài của danh sách. Từng nút tiếp theo được lấy qua phép truy cập gián tiếp. Giữ bản thân enum của ví dụ nhỏ để dễ minh họa; ứng dụng lưu danh sách số liên tiếp thường bắt đầu với Vec để tận dụng truy cập liền kề.
+
+<RustCodeBlock client:load
+  listing="Listing 15-5"
+  code={`enum List {
+    Cons(i32, Box<List>),
+    Nil,
+}
+impl List {
+    fn sum(&self) -> i32 {
+        match self {
+            Self::Cons(value, rest) => value + rest.sum(),
+            Self::Nil => 0,
+        }
+    }
+}
+fn main() {
+    use List::{Cons, Nil};
+    let list = Cons(1, Box::new(Cons(2, Box::new(Cons(3, Box::new(Nil))))));
+    assert_eq!(list.sum(), 6);
+}`}
+/>
+
+<MemoryDiagram variant="box-cons" caption="Gián tiếp qua Box giữ kích thước của mỗi nút hữu hạn, dù có thể nối bao nhiêu nút tùy dữ liệu." />
+
+<Callout type="compare" title="Danh sách không yêu cầu một khối liên tiếp">
+  Nút Cons và phần đuôi có thể được cấp phát riêng. Vec phù hợp khi muốn truy cập theo chỉ số hoặc duyệt dữ liệu lưu liên tiếp.
+</Callout>
+
+**Thử đổi kiểu phần đuôi**. Bỏ Box trong khai báo và chạy lại Listing 15-5 để đối chiếu lỗi ở cấp kiểu. Khôi phục Box rồi thay danh sách bằng Nil: `sum` phải trả 0 mà không cần tạo nút Cons.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Khi nào Box giải quyết lỗi kích thước vô hạn?",
+      options: ["Khi trường đệ quy được đưa qua Box.","Khi chỉ khởi tạo Nil.","Khi tăng kích thước stack."],
+      correctIndex: 0,
+      explanation: "Gián tiếp ngắt chuỗi tính kích thước."
+    },
+    {
+      question: "Di chuyển Box chuyển gì?",
+      options: ["Tự clone dữ liệu trong heap.","Quyền sở hữu dữ liệu được bọc.","Quyền sở hữu thành chia sẻ tự động."],
+      correctIndex: 1,
+      explanation: "Box là chủ duy nhất của vùng cấp phát."
+    },
+    {
+      question: "Khi nào Box giải phóng tài nguyên?",
+      options: ["Khi hết lần đọc đầu tiên.","Chỉ khi tự gọi free.","Khi Box bị drop."],
+      correctIndex: 2,
+      explanation: "Box dọn dữ liệu và vùng nhớ theo RAII."
+    }
+  ]}
+/>
+
+Tiếp theo, [giải tham chiếu qua Deref](/book/ch15-02-deref).

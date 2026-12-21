@@ -5,28 +5,206 @@ chapterNumber: "20.2"
 track: "advanced"
 estimatedMinutes: 12
 summary: "Associated types, nạp chồng toán tử mặc định, cú pháp đầy đủ phân định hàm trùng tên, supertraits và newtype pattern."
-status: "draft"
-terms: ["trait", "pattern-matching"]
+status: "complete"
+terms: ["associated-type","trait","newtype","generics","method","smart-pointer"]
 officialSlug: "ch20-02-advanced-traits"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch20-02-advanced-traits.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Advanced Traits ↗</a>.
+Các tính năng của trait nâng cao cho phép nêu hợp đồng gắn chặt kiểu đầu ra với kiểu triển khai, cung cấp tham số mặc định và phân định những phương thức trùng tên.
+
+Một <Term client:load id="trait">trait</Term> có thể mô tả kiểu đầu ra và yêu cầu trait khác. Khi vướng quy tắc orphan ở kiểu nước ngoài, một newtype nội bộ có thể bọc giá trị như <Term client:load id="smart-pointer">con trỏ thông minh</Term> rồi tự cung cấp giao diện phù hợp.
+
+## Kiểu liên kết trong trait
+
+### Associated types và tham số kiểu tổng quát
+
+<Term client:load id="associated-type">Kiểu liên kết</Term> như Iterator::Item được lựa chọn trong impl. Với cùng một kiểu triển khai Iterator, mỗi cách gọi next có cùng Item. Trait generic có thể có vài impl cho cùng kiểu nhưng tham số khác nhau, nếu các impl không chồng lấn.
+
+<RustCodeBlock client:load
+  listing="Listing 20-12 và 20-13"
+  code={`struct Counter(u8);
+impl Iterator for Counter {
+    type Item = u8;
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.0 == 0 { None } else { self.0 -= 1; Some(self.0) }
+    }
+}
+trait ReadAs<T> { fn read_as(&self) -> T; }
+impl ReadAs<u8> for Counter { fn read_as(&self) -> u8 { self.0 } }
+impl ReadAs<String> for Counter { fn read_as(&self) -> String { self.0.to_string() } }
+fn main() {
+    let mut counter = Counter(3);
+    let label: String = counter.read_as();
+    assert_eq!(label, "3");
+    assert_eq!(counter.next(), Some(2));
+}`}
+/>
+
+<Callout type="concept" title="Chọn associated type hay generic trên trait">
+  Chọn associated type khi mỗi impl gắn một đầu ra cố định như `Iterator::Item` hoặc `Future::Output`. Dùng generic nếu cùng một kiểu cần nhiều impl, ví dụ `From<T>` theo nhiều kiểu nguồn hoặc `Add<Rhs>` theo toán hạng phải.
 </Callout>
 
-## Mục tiêu bài học
+## Tham số kiểu mặc định và nạp chồng toán tử
 
-Associated types, nạp chồng toán tử mặc định, cú pháp đầy đủ phân định hàm trùng tên, supertraits và newtype pattern.
+`Add<Rhs = Self>` mặc định nhận vế phải cùng kiểu. Chọn kiểu Rhs khác khi muốn đón dữ liệu từ đơn vị khác. `Output` quyết định kiểu kết quả cho từng impl.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 20-14 và 20-15"
+  filename="src/main.rs"
+  code={`use std::ops::Add;
+#[derive(Debug, PartialEq, Eq)]
+struct Point { x: i32, y: i32 }
+impl Add for Point {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {
+        Self { x: self.x + rhs.x, y: self.y + rhs.y }
+    }
+}
+#[derive(Debug, PartialEq, Eq)]
+struct Millimeters(u64);
+struct Meters(u32);
+impl Add<Meters> for Millimeters {
+    type Output = Self;
+    fn add(self, rhs: Meters) -> Self {
+        Millimeters(self.0 + u64::from(rhs.0) * 1000)
+    }
+}
+fn main() {
+    assert_eq!(Point { x: 1, y: 2 } + Point { x: 3, y: 4 }, Point { x: 4, y: 6 });
+    assert_eq!(Millimeters(7) + Meters(2), Millimeters(2007));
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `associated types`, `supertraits`, `newtype`, `operator overloading`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Impl thứ hai không tự tạo phép cộng với thứ tự đảo. Khi API cần cả hai thứ tự, cung cấp impl phù hợp hoặc thiết kế chuyển đổi tường minh. Giữ ý nghĩa của dấu cộng dễ đoán và xem xét miền giá trị của số nguyên trong mã thật.
 
-## Tài liệu gốc để đối chiếu ngay
+## Phân định phương thức trùng tên
 
-- Trang chính thức của mục này: [Advanced Traits — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch20-02-advanced-traits.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+### Khi có receiver
+
+Kiểu có thể có phương thức nội tại và nhiều trait cùng tên. `Trait::method(&value)` chọn trait khi compiler suy ra được kiểu triển khai từ receiver.
+
+<RustCodeBlock client:load
+  listing="Listing 20-16, 20-17 và 20-18"
+  filename="src/main.rs"
+  code={`trait Pilot { fn fly(&self) -> &str; }
+trait Wizard { fn fly(&self) -> &str; }
+struct Human;
+impl Human { fn fly(&self) -> &str { "vẫy tay" } }
+impl Pilot for Human { fn fly(&self) -> &str { "lái máy bay" } }
+impl Wizard for Human { fn fly(&self) -> &str { "dùng phép" } }
+fn main() {
+    let person = Human;
+    assert_eq!(person.fly(), "vẫy tay");
+    assert_eq!(Pilot::fly(&person), "lái máy bay");
+    assert_eq!(Wizard::fly(&person), "dùng phép");
+}`}
+/>
+
+### Associated function không có self
+
+Không có đối số receiver thì kiểu triển khai có thể chưa biết. `<Type as Trait>::function()` cung cấp cả kiểu lẫn trait.
+
+<RustCodeBlock client:load
+  listing="Listing 20-20"
+  status="does_not_compile"
+  code={`trait Animal { fn baby_name() -> String; }
+struct Dog;
+impl Animal for Dog { fn baby_name() -> String { "chó con".into() } }
+fn main() {
+    println!("{}", Animal::baby_name());
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 20-19 và 20-21"
+  code={`trait Animal { fn baby_name() -> String; }
+struct Dog;
+impl Dog { fn baby_name() -> String { "Spot".into() } }
+impl Animal for Dog { fn baby_name() -> String { "chó con".into() } }
+fn main() {
+    assert_eq!(Dog::baby_name(), "Spot");
+    assert_eq!(<Dog as Animal>::baby_name(), "chó con");
+}`}
+/>
+
+## Supertrait
+
+`OutlinePrint: Display` yêu cầu kiểu triển khai OutlinePrint cũng có Display. Phương thức mặc định được dùng quyền đó để lấy chuỗi hiển thị rồi vẽ viền.
+
+<RustCodeBlock client:load
+  listing="Listing 20-22"
+  code={`use std::fmt::{self, Display};
+trait OutlinePrint: Display {
+    fn outline(&self) -> String {
+        let text = self.to_string();
+        let line = "*".repeat(text.chars().count() + 4);
+        format!("{line}\\n* {text} *\\n{line}")
+    }
+}
+struct Point(i32, i32);
+impl Display for Point {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "({}, {})", self.0, self.1)
+    }
+}
+impl OutlinePrint for Point {}
+fn main() { assert_eq!(Point(1, 2).outline(), "**********\\n* (1, 2) *\\n**********"); }`}
+/>
+
+## Dùng newtype để triển khai trait ngoại lai
+
+Quy tắc orphan không cho crate ứng dụng triển khai Display trực tiếp cho Vec. Bọc nó trong <Term client:load id="newtype">newtype</Term> do mình sở hữu rồi triển khai trait trên kiểu bọc. Quy tắc vẫn giữ nguyên, vì impl có một kiểu địa phương.
+
+<RustCodeBlock client:load
+  listing="Listing 20-23"
+  filename="src/main.rs"
+  code={`use std::fmt::{self, Display};
+struct Wrapper(Vec<String>);
+impl Display for Wrapper {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "[{}]", self.0.join(", "))
+    }
+}
+fn main() {
+    let value = Wrapper(vec!["Rust".into(), "Cargo".into()]);
+    assert_eq!(value.to_string(), "[Rust, Cargo]");
+}`}
+/>
+
+<Callout type="concept" title="Newtype không cần lớp lưu trữ gián tiếp">
+  Chỉ triển khai API cần thiết. Deref tự động có thể làm lộ nhiều hành vi của kiểu được bọc hơn điều bạn muốn cam kết.
+</Callout>
+
+<Callout type="tip" title="Phân định ngay ở nơi gọi">
+  Khi hai trait trùng tên, cú pháp đầy đủ giúp người đọc biết quyết định nào được chọn mà không phải tìm hết các impl trong file.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao Iterator dùng associated type Item?",
+      options: ["Một impl cho một kiểu iterator cố định kiểu Item.","Để nơi gọi chọn Item khác trong mỗi lần next.","Iterator không được có method có tham số kiểu."],
+      correctIndex: 0,
+      explanation: "Generic trên trait có thể cho nhiều impl theo tham số; Item gắn kiểu đầu ra với impl."
+    },
+    {
+      question: "Cách gọi baby_name của Animal trên Dog khi phương thức không có self?",
+      options: ["Dog::baby_name() luôn gọi impl trait.","<Dog as Animal>::baby_name()","Animal::baby_name() tự suy ra Dog."],
+      correctIndex: 1,
+      explanation: "Cú pháp đầy đủ chọn rõ kiểu triển khai và trait, không cần tự suy từ receiver."
+    },
+    {
+      question: "Newtype Wrapper(Vec<String>) giải quyết giới hạn nào?",
+      options: ["Wrapper sửa impl của Vec trong thư viện chuẩn.","type Wrapper = Vec<String> cũng tạo kiểu địa phương.","Wrapper là kiểu địa phương, cho phép tự impl một trait ngoại lai như Display."],
+      correctIndex: 2,
+      explanation: "Orphan rule xét kiểu mới do crate này định nghĩa, khác với Vec bọc bên trong."
+    }
+  ]}
+/>
+
+Tiếp theo, [tách an toàn kiểu và kích thước trong thiết kế API](/book/ch20-03-advanced-types).

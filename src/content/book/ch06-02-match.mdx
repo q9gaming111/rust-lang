@@ -4,29 +4,211 @@ originalTitle: "The match Control Flow Construct"
 chapterNumber: "6.2"
 track: "core"
 estimatedMinutes: 10
-summary: "Khớp mẫu vét cạn với match, trích xuất giá trị từ biến thể Enum và dùng nhánh bắt tất cả (_) hoặc tên biến."
-status: "draft"
-terms: ["enum", "pattern-matching"]
+summary: "Khớp mẫu vét cạn với match, trích xuất giá trị từ biến thể Enum, xử lý Option<T> và dùng nhánh bắt tất cả (other hoặc _)."
+status: "complete"
+terms: ["enum", "pattern-matching", "option", "expression"]
 officialSlug: "ch06-02-match"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch06-02-match.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — The match Control Flow Construct ↗</a>.
+Rust sở hữu cấu trúc điều khiển luồng cực mạnh mang tên `match`, cho phép so sánh một giá trị với hàng loạt **mẫu (patterns)** và thực thi mã tương ứng với mẫu đầu tiên khớp. Sức mạnh của <Term client:load id="pattern-matching">`match`</Term> đến từ khả năng biểu đạt linh hoạt của mẫu và sự bảo đảm của trình biên dịch rằng **mọi tình huống có thể xảy ra đều đã được xử lý**.
+
+## Biểu thức `match` hoạt động như thế nào?
+
+Hãy hình dung `match` như một **máy phân loại tiền xu**: đồng xu trượt dọc máng và rơi vào **khe đầu tiên vừa khít với nó**. Tương tự, `match` đối chiếu giá trị đầu vào từ trên xuống dưới qua từng **nhánh (arm)** dạng `mẫu => biểu_thức,`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 6-3"
+  caption="Định nghĩa enum Coin và biểu thức match quy đổi từng loại đồng xu Mỹ ra cent"
+  code={`#[allow(dead_code)]
+enum Coin { Penny, Nickel, Dime, Quarter }
+
+fn value_in_cents(coin: Coin) -> u8 {
+    match coin {
+        Coin::Penny => {
+            println!("Đồng xu may mắn!");
+            1
+        }
+        Coin::Nickel => 5,
+        Coin::Dime => 10,
+        Coin::Quarter => 25,
+    }
+}
+
+fn main() {
+    println!("Penny: {} cent", value_in_cents(Coin::Penny));
+    println!("Quarter: {} cent", value_in_cents(Coin::Quarter));
+}`}
+/>
+
+So với `if`, `match` khác ở ba điểm cốt lõi: điều kiện của `if` phải là `bool`, còn đầu vào `match` có thể là **bất kỳ kiểu dữ liệu nào**; `match` là một <Term client:load id="expression">biểu thức (expression)</Term> nên mọi nhánh phải trả về **cùng một kiểu**; và nếu thân nhánh có nhiều dòng lệnh (như `Coin::Penny`), ta bọc trong `{ ... }` với dấu phẩy theo sau là tùy chọn.
+
+## Các mẫu gắn kết giá trị (Patterns That Bind to Values)
+
+Nhánh `match` còn có thể **trích xuất trực tiếp dữ liệu đính kèm** trong biến thể <Term client:load id="enum">`enum`</Term>. Từ 1999 đến 2008, Mỹ phát hành đồng `Quarter` in hình riêng cho từng bang — ta gắn `UsState` vào `Coin::Quarter(UsState)` và bóc tách biến `state` ngay tại mẫu khớp:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 6-4"
+  caption="Trích xuất giá trị UsState bên trong Coin::Quarter(state) ngay tại nhánh match"
+  code={`#[derive(Debug)]
+#[allow(dead_code)]
+enum UsState { Alabama, Alaska }
+
+#[allow(dead_code)]
+enum Coin { Penny, Nickel, Dime, Quarter(UsState) }
+
+fn value_in_cents(coin: Coin) -> u8 {
+    match coin {
+        Coin::Penny => 1,
+        Coin::Nickel => 5,
+        Coin::Dime => 10,
+        Coin::Quarter(state) => {
+            println!("Đồng Quarter phát hành tại bang {state:?}!");
+            25
+        }
+    }
+}
+
+fn main() {
+    println!("Tổng: {} cent", value_in_cents(Coin::Quarter(UsState::Alaska)));
+}`}
+/>
+
+Khi truyền `Coin::Quarter(UsState::Alaska)`, chương trình bỏ qua ba nhánh đầu và khớp vào `Coin::Quarter(state)`, đồng thời gắn kết (*bind*) biến `state` với `UsState::Alaska` để dùng trong thân nhánh.
+
+## Khớp mẫu với `Option<T>`
+
+Kết hợp `match` và <Term client:load id="option">`Option<T>`</Term> là mẫu hình (*idiom*) nền tảng để lấy giá trị `T` ra xử lý an toàn. Hàm `plus_one` dưới đây cộng thêm `1` nếu có giá trị `Some(i)` và giữ nguyên `None` nếu rỗng:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 6-5"
+  caption="Dùng match trích xuất an toàn giá trị i từ Option<i32> và xử lý rõ cả hai nhánh Some và None"
+  code={`fn plus_one(x: Option<i32>) -> Option<i32> {
+    match x {
+        None => None,
+        Some(i) => Some(i + 1),
+    }
+}
+
+fn main() {
+    let five = Some(5);
+    let six = plus_one(five);
+    let none = plus_one(None);
+    println!("five = {five:?}, six = {six:?}, none = {none:?}");
+}`}
+/>
+
+## Tính vét cạn của `match` (Matches Are Exhaustive)
+
+Điểm khiến `match` trở thành lá chắn chống bug cực mạnh là **tính vét cạn (exhaustiveness)**: các nhánh bắt buộc phải bao phủ **100% mọi khả năng hợp lệ** của kiểu đầu vào. Nếu bỏ quên nhánh `None`, `rustc` lập tức chặn biên dịch:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 6-6"
+  status="does_not_compile"
+  caption="Thiếu nhánh None gây lỗi biên dịch E0004: non-exhaustive patterns"
+  code={`fn plus_one(x: Option<i32>) -> Option<i32> {
+    match x {
+        Some(i) => Some(i + 1),
+    }
+}
+
+fn main() {
+    let _ = plus_one(Some(5));
+}`}
+/>
+
+Khi bạn thêm một biến thể vào `enum`, `rustc` báo lỗi ở những biểu thức `match` chưa bao phủ biến thể mới. Một nhánh bắt tất cả sẽ bao phủ cả biến thể mới, nên hãy liệt kê từng biến thể khi bạn muốn trình biên dịch nhắc cập nhật logic xử lý.
+
+<Callout type="compare" title="match khác gì với switch-case trong C / Java / JavaScript?">
+  <ul>
+    <li><strong>Không có fall-through ngầm:</strong> Chỉ nhánh khớp đầu tiên chạy, không cần <code>break</code> nên không sợ bug quên <code>break</code>.</li>
+    <li><strong>Là biểu thức trả về giá trị:</strong> Gán thẳng kết quả <code>let val = match ...;</code>.</li>
+    <li><strong>Bóc tách dữ liệu &amp; kiểm tra vét cạn:</strong> Khớp sâu vào cấu trúc dữ liệu và ép xử lý đủ 100% trường hợp lúc biên dịch.</li>
+  </ul>
 </Callout>
 
-## Mục tiêu bài học
+## Nhánh bắt tất cả (Catch-All Patterns) và ký tự giữ chỗ `_`
 
-Khớp mẫu vét cạn với match, trích xuất giá trị từ biến thể Enum và dùng nhánh bắt tất cả (_) hoặc tên biến.
+Với kiểu có nhiều giá trị khả dĩ (như `u8`), ta xử lý riêng vài giá trị đặc biệt và gom phần còn lại vào **nhánh bắt tất cả (catch-all arm)**: dùng tên biến (như `other`) khi **cần dùng giá trị còn lại**, dùng **`_`** khi **không quan tâm giá trị** (tránh cảnh báo *unused variable*), và dùng **`_ => ()`** (*unit tuple*) khi **không muốn làm gì cả**:
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock
+  client:load
+  listing="Listing 6-7 và 6-8"
+  caption="Ba dạng nhánh catch-all với trò chơi xúc xắc: dùng giá trị (other), bỏ qua (_), và không làm gì (_ => ())"
+  code={`fn add_fancy_hat() { println!("Nhận mũ mới!"); }
+fn remove_fancy_hat() { println!("Mất mũ!"); }
+fn move_player(spaces: u8) { println!("Di chuyển {spaces} ô."); }
+fn reroll() { println!("Gieo lại xúc xắc!"); }
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `match`, `khop mau`, `exhaustive`, `catch-all`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+fn main() {
+    let dice_roll = 9;
+    match dice_roll {
+        3 => add_fancy_hat(),
+        7 => remove_fancy_hat(),
+        other => move_player(other), // Cần dùng giá trị còn lại
+    }
+    match dice_roll {
+        3 => add_fancy_hat(),
+        7 => remove_fancy_hat(),
+        _ => reroll(), // Bỏ qua giá trị, thực hiện hành động khác
+    }
+    match dice_roll {
+        3 => add_fancy_hat(),
+        7 => remove_fancy_hat(),
+        _ => (), // Không làm gì cả
+    }
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+<Callout type="tip" title="Luôn đặt nhánh bắt tất cả (other hoặc _) ở cuối cùng">
+  <p>
+    Vì <code>match</code> khớp theo thứ tự từ trên xuống, đặt <code>other</code> hay <code>_</code> trước nhánh <code>7</code> sẽ nuốt hết mọi giá trị và khiến các nhánh phía sau trở thành mã chết (cảnh báo <em>unreachable pattern</em>).
+  </p>
+</Callout>
 
-- Trang chính thức của mục này: [The match Control Flow Construct — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch06-02-match.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Khi chỉ quan tâm đúng **một** mẫu duy nhất, viết `_ => ()` khá dài dòng. Ở bài tiếp theo, ta sẽ học hai cú pháp rút gọn hiện đại: **[6.3 Điều khiển gọn với `if let` và `let...else`](/book/ch06-03-if-let)**!
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 6.2 (Luồng điều khiển match)"
+  questions={[
+    {
+      question: "Điều gì xảy ra nếu một biểu thức `match` trên `Option<i32>` chỉ xử lý nhánh `Some(x)` mà bỏ qua nhánh `None`?",
+      options: [
+        "Chương trình tự động trả về `0` khi gặp `None`",
+        "Biên dịch thành công nhưng `panic!` lúc chạy nếu gặp `None`",
+        "Không biên dịch được vì `match` bắt buộc phải vét cạn (exhaustive) mọi trường hợp"
+      ],
+      correctIndex: 2,
+      explanation: "Tính vét cạn của `match` được kiểm tra ngay lúc biên dịch: bỏ sót `None` sẽ gây lỗi `E0004: non-exhaustive patterns`."
+    },
+    {
+      question: "Sự khác nhau giữa nhánh bắt tất cả `other => ...` và `_ => ...` trong `match` là gì?",
+      options: [
+        "`other` chỉ khớp số nguyên, còn `_` khớp mọi kiểu dữ liệu",
+        "`other` gắn kết giá trị vào biến `other` để dùng trong thân nhánh, còn `_` bỏ qua giá trị và không tạo biến ràng buộc",
+        "`_` có thể đặt ở đầu khối `match` mà không ảnh hưởng các nhánh sau"
+      ],
+      correctIndex: 1,
+      explanation: "Cả hai đều bắt mọi trường hợp còn lại và phải đặt cuối cùng; dùng `other` khi cần dùng giá trị khớp được, dùng `_` khi muốn bỏ qua mà không sinh cảnh báo biến thừa."
+    },
+    {
+      question: "Nhánh `_ => ()` ở cuối một biểu thức `match` có ý nghĩa gì?",
+      options: [
+        "Với mọi trường hợp còn lại, không thực hiện hành động nào và trả về giá trị unit `()`",
+        "Dừng ngay chương trình với mã thoát 0",
+        "Chạy lại nhánh liền trước thêm một lần nữa"
+      ],
+      correctIndex: 0,
+      explanation: "Unit `()` biểu diễn 'không làm gì / không có giá trị trả về', thỏa mãn yêu cầu vét cạn của `match` khi các nhánh khác cũng trả về `()`."
+    }
+  ]}
+/>

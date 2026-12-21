@@ -4,29 +4,200 @@ originalTitle: "Defining an Enum"
 chapterNumber: "6.1"
 track: "core"
 estimatedMinutes: 9
-summary: "Khai báo Enum kèm dữ liệu riêng cho từng biến thể và hiểu cách Option<T> thay thế hoàn toàn giá trị null."
-status: "draft"
-terms: ["enum", "option"]
+summary: "Khai báo Enum kèm dữ liệu riêng cho từng biến thể, hiểu bố cục bộ nhớ Tagged Union và cách Option<T> thay thế hoàn toàn giá trị null."
+status: "complete"
+terms: ["enum", "option", "struct", "method", "ownership"]
 officialSlug: "ch06-01-defining-an-enum"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Defining an Enum ↗</a>.
+Nếu <Term client:load id="struct">Struct</Term> gom các trường dữ liệu luôn xuất hiện cùng nhau (quan hệ **VÀ**), thì <Term client:load id="enum">Enum</Term> cho phép bạn định nghĩa một kiểu dữ liệu bằng cách liệt kê tất cả các **biến thể (variants)** có thể có của nó (quan hệ **HOẶC**).
+
+## Định nghĩa Enum và Giá trị biến thể (Enum Values)
+
+Xét bài toán xử lý địa chỉ IP: hiện nay chỉ tồn tại hai chuẩn là **IPv4** và **IPv6**. Một địa chỉ IP chỉ có thể thuộc một trong hai loại này, không bao giờ là cả hai cùng lúc — đó là tình huống lý tưởng cho `enum`:
+
+```rust
+enum IpAddrKind {
+    V4,
+    V6,
+}
+
+let four = IpAddrKind::V4;
+let six = IpAddrKind::V6;
+```
+
+Cả `IpAddrKind::V4` và `IpAddrKind::V6` đều nằm dưới không gian tên của `IpAddrKind` (ngăn cách bởi `::`) và **có cùng một kiểu dữ liệu là `IpAddrKind`**. Nhờ vậy, bạn có thể viết duy nhất một hàm `fn route(ip_kind: IpAddrKind)` chấp nhận được cả hai biến thể.
+
+## Đính kèm dữ liệu trực tiếp vào từng biến thể
+
+Nếu chỉ dừng ở `IpAddrKind`, ta mới biểu diễn được *loại* IP chứ chưa lưu được *địa chỉ* thực tế. Thay vì phải bọc thêm một `struct` bên ngoài (vốn dài dòng và dễ rời rạc), Rust cho phép **đính kèm dữ liệu trực tiếp vào ngay từng biến thể của Enum** — thậm chí mỗi biến thể có thể mang **kiểu và số lượng dữ liệu hoàn toàn khác nhau**!
+
+Trong ví dụ này, ta lưu địa chỉ IPv4 bằng bốn số `u8` trong khoảng `0..=255` và lưu dạng văn bản của địa chỉ IPv6 bằng `String`.
+
+<RustCodeBlock
+  client:load
+  listing="Listing 6-1"
+  caption="Mỗi biến thể của IpAddr đính kèm cấu trúc dữ liệu riêng: bốn số u8 cho V4 và một String cho V6"
+  code={`#[derive(Debug)]
+#[allow(dead_code)]
+enum IpAddr {
+    V4(u8, u8, u8, u8),
+    V6(String),
+}
+
+fn main() {
+    let home = IpAddr::V4(127, 0, 0, 1);
+    let loopback = IpAddr::V6(String::from("::1"));
+
+    println!("Địa chỉ nội bộ: {home:?}");
+    println!("Địa chỉ loopback: {loopback:?}");
+}`}
+/>
+
+Một điểm tinh tế của thiết kế này: tên mỗi biến thể (như `IpAddr::V4` hay `IpAddr::V6`) tự động trở thành một **hàm khởi tạo (constructor function)** nhận các đối số và trả về thực thể `IpAddr`. Thậm chí, bạn có thể nhúng cả một `struct` hoặc một `enum` khác vào bên trong biến thể — thư viện chuẩn `std::net::IpAddr` cũng thiết kế chính xác theo cách đó với `V4(Ipv4Addr)` và `V6(Ipv6Addr)`.
+
+Hãy xem một ví dụ giàu sức biểu đạt hơn là `enum Message` mô tả các thông điệp trong một ứng dụng đồ họa:
+
+- `Quit`: không đính kèm dữ liệu (giống *unit-like struct*).
+- `Move { x: i32, y: i32 }`: chứa các trường đặt tên rõ ràng (giống *struct* ẩn danh).
+- `Write(String)`: chứa một chuỗi `String` sở hữu trên Heap (giống *tuple struct* 1 phần tử).
+- `ChangeColor(i32, i32, i32)`: chứa bộ ba giá trị RGB (giống *tuple struct* 3 phần tử).
+
+Nếu dùng 4 `struct` riêng biệt (`QuitMessage`, `MoveMessage`, `WriteMessage`, `ChangeColorMessage`), chúng là 4 kiểu khác nhau nên bạn không thể viết một hàm đơn giản nhận mọi loại thông điệp. Gom tất cả vào một `enum Message` giải quyết gọn gàng vấn đề đó.
+
+## Định nghĩa phương thức trên Enum bằng `impl`
+
+Tương tự như `struct`, bạn hoàn toàn có thể gắn <Term client:load id="method">phương thức (method)</Term> lên `enum` thông qua khối `impl`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 6-2"
+  caption="Enum Message gom 4 hình dạng dữ liệu khác nhau vào cùng một kiểu và định nghĩa phương thức qua impl"
+  code={`#[derive(Debug)]
+#[allow(dead_code)]
+enum Message {
+    Quit,
+    Move { x: i32, y: i32 },
+    Write(String),
+    ChangeColor(i32, i32, i32),
+}
+
+impl Message {
+    fn call(&self) {
+        println!("Đang xử lý thông điệp: {self:?}");
+    }
+}
+
+fn main() {
+    let m1 = Message::Write(String::from("Xin chào Rust!"));
+    let m2 = Message::Move { x: 10, y: 25 };
+    m1.call();
+    m2.call();
+}`}
+/>
+
+Ta có thể hình dung `enum` như một **tagged union (hợp có gắn thẻ)**. Mỗi giá trị chứa dữ liệu của biến thể đang giữ (*payload*) và có một giá trị phân biệt biến thể (*discriminant*). Các giá trị cùng kiểu `enum` có cùng kích thước. Sơ đồ minh họa một bố cục với thẻ riêng và vùng dữ liệu đủ chỗ cho biến thể lớn nhất. Bố cục thực tế có thể dùng thêm byte đệm để căn chỉnh hoặc mã hóa thẻ ngay trong vùng dữ liệu.
+
+<MemoryDiagram
+  variant="enum-tagged-union"
+  caption="Mọi giá trị của Message đều chiếm cùng một kích thước cố định trên Stack; riêng Option<&T> được tối ưu Niche để không tốn thêm byte nào cho tag."
+/>
+
+<Callout type="concept" title="Tối ưu bộ nhớ thông minh: Null Pointer Optimization (Niche)">
+  <p>
+    Với kiểu <code>T</code> có kích thước xác định, Rust có thể tận dụng biểu diễn con trỏ null vốn dành trống trong <code>&amp;T</code> và <code>Box&lt;T&gt;</code> để mã hóa <code>None</code>. Đây là <strong>Null Pointer Optimization</strong>. Ví dụ, <code>Option&lt;&amp;u32&gt;</code> có cùng kích thước với <code>&amp;u32</code>, thường là 8 byte trên hệ 64 bit.
+  </p>
 </Callout>
 
-## Mục tiêu bài học
+## Kiểu `Option<T>` và lý do Rust không có giá trị `null`
 
-Khai báo Enum kèm dữ liệu riêng cho từng biến thể và hiểu cách Option&lt;T&gt; thay thế hoàn toàn giá trị null.
+Một trong những quyết định thiết kế nổi tiếng nhất của Rust là **không có giá trị `null`**. Tony Hoare — người phát minh ra `null` năm 1965 — từng gọi đó là *"sai lầm tỷ đô"* (*The Billion-Dollar Mistake*), bởi khi mọi biến đều có thể âm thầm mang giá trị `null`, chỉ cần quên kiểm tra một chỗ là chương trình sập ngay lúc chạy (`NullPointerException`, `TypeError: Cannot read properties of null`, hay `Segmentation Fault`).
 
-## Nội dung trọng tâm sẽ nắm vững
+Thay vì xóa bỏ khái niệm "có thể vắng giá trị", Rust mã hóa nó trực tiếp vào hệ thống kiểu thông qua `enum` chuẩn <Term client:load id="option">`Option<T>`</Term>:
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `enum`, `option`, `some`, `none`, `null`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+```rust
+enum Option<T> {
+    None,
+    Some(T),
+}
+```
 
-## Tài liệu gốc để đối chiếu ngay
+`Option<T>` hữu ích đến mức thư viện chuẩn đưa sẵn nó cùng hai biến thể `Some` và `None` vào *prelude* — bạn dùng thẳng `Some(5)` và `None` mà không cần viết `Option::Some(5)`. Ký hiệu `<T>` là tham số kiểu tổng quát (*generic*, học kỹ ở Chương 10), cho phép `Some` bọc bất kỳ kiểu dữ liệu nào:
 
-- Trang chính thức của mục này: [Defining an Enum — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock
+  client:load
+  caption="Rust tự suy luận kiểu T khi dùng Some(...), nhưng bắt buộc chú thích kiểu khi gán trực tiếp None"
+  code={`fn main() {
+    let some_number = Some(5);        // Option<i32>
+    let some_char = Some('ệ');        // Option<char>
+    let absent_number: Option<i32> = None; // Phải ghi rõ kiểu vì None không đủ thông tin
+
+    println!("{some_number:?}, {some_char:?}, {absent_number:?}");
+}`}
+/>
+
+Sức mạnh thực sự của `Option<T>` nằm ở chỗ: **`i8` và `Option<i8>` là hai kiểu hoàn toàn khác nhau**. Nếu bạn có một biến kiểu `i8`, trình biên dịch **đảm bảo 100% nó luôn chứa một số hợp lệ và không bao giờ rỗng**. Ngược lại, nếu một biến có kiểu `Option<i8>`, bạn không thể dùng trực tiếp như `i8` mà phải giải nén và xử lý rõ trường hợp `None`:
+
+<RustCodeBlock
+  client:load
+  status="does_not_compile"
+  caption="Trình biên dịch từ chối phép cộng i8 với Option<i8> để ngăn lỗi truy cập giá trị rỗng lúc chạy"
+  code={`fn main() {
+    let x: i8 = 5;
+    let y: Option<i8> = Some(5);
+
+    let sum = x + y; // LỖI E0277: không thể cộng Option<i8> vào i8!
+    println!("{sum}");
+}`}
+/>
+
+<Callout type="compare" title="Option&lt;T&gt; khác gì với null / undefined / None trong JS, Java, Python?">
+  <p>
+    Trong Java, C++ hay JavaScript, giá trị rỗng <code>null</code> có thể len lỏi vào gần như mọi tham chiếu, và lập trình viên chỉ phát hiện lỗi khi chương trình đang chạy trên máy khách. Trong Rust, sự tồn tại hay vắng mặt của dữ liệu trở thành một phần của <strong>chữ ký kiểu (type signature)</strong>: mọi giá trị không bọc <code>Option&lt;T&gt;</code> đều chắc chắn tồn tại, còn khi có bọc <code>Option&lt;T&gt;</code>, trình biên dịch bắt buộc bạn phải xử lý nhánh <code>None</code> trước khi lấy giá trị bên trong.
+  </p>
+</Callout>
+
+Nhưng làm thế nào để kiểm tra một `Option<T>` hay một `enum` đang giữ biến thể nào và trích xuất giá trị bên trong một cách an toàn, không bỏ sót bất kỳ trường hợp nào? Câu trả lời nằm ngay ở bài tiếp theo: **[6.2 Luồng điều khiển `match`](/book/ch06-02-match)**!
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 6.1 (Định nghĩa Enum & Option)"
+  questions={[
+    {
+      question: "Vì sao dòng `let x = None;` (không có ngữ cảnh sử dụng phía sau) không biên dịch được trong Rust?",
+      options: [
+        "Vì `None` là từ khóa riêng phải import thủ công bằng `use std::option::Option::None;`",
+        "Vì `Option<T>` là kiểu tổng quát và chỉ riêng `None` không đủ thông tin để trình biên dịch suy luận kiểu `T`",
+        "Vì Rust không cho phép gán `None` cho biến bất biến"
+      ],
+      correctIndex: 1,
+      explanation: "Khi viết `Some(5)`, trình biên dịch nhìn thấy số `5` nên suy ra `Option<i32>`. Nhưng với chỉ mình `None`, không có giá trị mẫu nào để đoán `T`, nên bạn phải chú thích tường minh như `let x: Option<i32> = None;`."
+    },
+    {
+      question: "Đoạn mã `let a: i8 = 5; let b: Option<i8> = Some(5); let c = a + b;` sẽ cho kết quả gì?",
+      options: [
+        "Biên dịch thành công và `c` có giá trị `10`",
+        "Biên dịch thành công và `c` có giá trị `Some(10)`",
+        "Lỗi biên dịch vì `i8` và `Option<i8>` là hai kiểu khác nhau, phải trích xuất giá trị bên trong trước khi cộng"
+      ],
+      correctIndex: 2,
+      explanation: "Rust cố ý coi `T` và `Option<T>` là hai kiểu tách biệt để buộc bạn phải xử lý trường hợp `None` trước khi thao tác trên giá trị `T`, qua đó loại bỏ lỗi null ngay từ lúc biên dịch."
+    },
+    {
+      question: "Phát biểu nào ĐÚNG về các biến thể trong cùng một `enum` của Rust?",
+      options: [
+        "Mọi biến thể trong cùng một `enum` bắt buộc phải đính kèm cùng một kiểu dữ liệu",
+        "Mỗi biến thể có thể đính kèm kiểu và số lượng dữ liệu hoàn toàn khác nhau (không dữ liệu, tuple, hoặc struct ẩn danh), nhưng đều thuộc cùng một kiểu `enum`",
+        "Không thể định nghĩa khối `impl` hay phương thức trên `enum`, chỉ làm được với `struct`"
+      ],
+      correctIndex: 1,
+      explanation: "Giống như `enum Message`, mỗi biến thể có thể có hình dạng dữ liệu hoàn toàn khác nhau nhưng tất cả vẫn cùng thuộc một kiểu `Message` và đều hỗ trợ định nghĩa phương thức qua `impl`."
+    }
+  ]}
+/>

@@ -5,28 +5,118 @@ chapterNumber: "12.2"
 track: "practical"
 estimatedMinutes: 6
 summary: "Đọc toàn bộ nội dung tệp văn bản với std::fs::read_to_string."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["cargo","result","panic","utf-8"]
 officialSlug: "ch12-02-reading-a-file"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch12-02-reading-a-file.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Reading a File ↗</a>.
+Tệp mẫu làm cho mọi bước của dự án có thể tái lập. Đặt tệp cạnh `Cargo.toml` rồi chạy lệnh từ thư mục dự án để đường dẫn tương đối trỏ đúng vị trí.
+
+## Tạo tệp dữ liệu mẫu poem.txt
+
+Dán tám dòng từ bài thơ của Emily Dickinson, giữ dòng trắng giữa hai khổ. Ta sẽ dùng `frog` để thử một kết quả, `body` để thử nhiều kết quả và một chuỗi không có trong bài thơ để thử không có kết quả.
+
+<RustCodeBlock client:load
+  listing="Listing 12-3: Emily Dickinson"
+  filename="poem.txt"
+  language="text"
+  runnable={false}
+  code={`I'm nobody! Who are you?
+Are you nobody, too?
+Then there's a pair of us — don't tell!
+They'd banish us, you know.
+
+How dreary to be somebody!
+How public, like a frog
+To tell your name the livelong day
+To an admiring bog!`}
+/>
+
+## Đọc toàn bộ tệp với fs::read_to_string
+
+`std::fs::read_to_string` mở tệp, đọc toàn bộ và chuyển nội dung thành `String`. Kiểu trả về <Term client:load id="result">Result</Term> chứa lỗi I/O nếu đường dẫn thiếu, quyền đọc không phù hợp hoặc dữ liệu không phải <Term client:load id="utf-8">UTF-8</Term> hợp lệ.
+
+<RustCodeBlock client:load
+  listing="Listing 12-4"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{env, fs};
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let query = &args[1];
+    let file_path = &args[2];
+    println!("Searching for {query}");
+    println!("In file {file_path}");
+    let contents = fs::read_to_string(file_path).expect("Should have been able to read the file");
+    println!("With text:\n{contents}");
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Chạy nguyên mẫu với tệp mẫu"
+  language="bash"
+  runnable={false}
+  code={`cargo run -- the poem.txt`}
+/>
+
+In toàn bộ tệp chỉ để kiểm tra bước I/O. Truy vấn đã được nhận nhưng chưa lọc dòng. `expect` cho thông báo dễ nhận diện trong giai đoạn thử, song thiếu tệp là tình huống bình thường nên cuối cùng cần xử lý bằng `Result`.
+
+<Callout type="tip" title="Đường dẫn tương đối theo thư mục làm việc">
+  poem.txt được tìm từ thư mục tiến trình đang chạy. Khi thấy lỗi NotFound, kiểm tra vị trí terminal và tên tệp trước khi thay mã nguồn.
 </Callout>
 
-## Mục tiêu bài học
+## Nhận diện bốn hạn chế của nguyên mẫu
 
-Đọc toàn bộ nội dung tệp văn bản với std::fs::read_to_string.
+1. `main` vừa đọc tham số vừa thực hiện I/O.
+2. Truy vấn và đường dẫn là một cặp cấu hình nhưng đang là biến rời.
+3. `expect` dùng một thông báo chung cho nhiều lỗi tệp.
+4. Thiếu tham số gây truy cập vượt biên với thông báo dành cho tác giả mã, ít hữu ích với người dùng.
 
-## Nội dung trọng tâm sẽ nắm vững
+<Callout type="warning" title="Cân nhắc kích thước dữ liệu">
+  Đọc cả tệp là lựa chọn rõ ràng cho dự án nhỏ. Với tệp lớn, có thể chuyển sang BufRead để đọc từng dòng và giữ ít dữ liệu trong bộ nhớ hơn.
+</Callout>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `fs::read_to_string`, `doc file`, `file io`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+**Thử ba đầu vào khác nhau**
 
-## Tài liệu gốc để đối chiếu ngay
+Bắt đầu từ cùng binary đã build để lỗi biên dịch không lẫn vào kết quả. Với tệp mẫu, đọc stdout và xác nhận có cả hai khổ thơ. Với `missing.txt`, liên hệ thông báo `expect` với đường dẫn. Với tệp rỗng hợp lệ, thao tác đọc vẫn thành công và chỉ in lời dẫn.
 
-- Trang chính thức của mục này: [Reading a File — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch12-02-reading-a-file.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+| Đầu vào | Kết quả đọc dự kiến |
+| --- | --- |
+| `poem.txt` | `Ok`, nội dung đi theo thứ tự trong tệp |
+| `missing.txt` | `Err`, nguyên mẫu panic qua `expect` |
+| Tệp rỗng | `Ok` chứa chuỗi rỗng |
+
+Khi đọc thành công, `contents` sở hữu vùng nhớ chứa văn bản. Sau này, hàm `search` sẽ trả các lát cắt mượn từ vùng đó. Vì vậy giữ `contents` sống đến sau lần in kết quả cuối cùng là một phần của thiết kế.
+
+**Tách lỗi đường dẫn khỏi lỗi nội dung**
+
+Nếu truyền tên một tệp tồn tại nhưng tệp chứa byte không hợp lệ, ta nhận lỗi đọc UTF-8. Sửa tên đường dẫn sẽ không giúp. Nếu mục tiêu là tìm kiếm dữ liệu byte thay cho văn bản, chọn `fs::read` để lấy `Vec<u8>` và xác định phép so sánh byte riêng.
+
+Một cách kiểm tra thủ công là lần lượt sao lưu nội dung mẫu, thử văn bản có ký tự tiếng Việt, rồi chạy lại bằng đường dẫn sai. Khi dữ liệu là UTF-8 hợp lệ, chương trình giữ nguyên các ký tự. Khi đường dẫn sai, chương trình dừng ở bước đọc, trước khi có chuỗi để in.
+
+Ở bước refactor, giữ nguyên lệnh chạy và tệp mẫu. Như vậy thay đổi bạn quan sát được đến từ cách tổ chức mã và lỗi, thay vì từ thay đổi dữ liệu đầu vào.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "read_to_string trả về kiểu gì?",
+      options: ["Result<String, io::Error>.","Vec<u8>.","Option<&str>."],
+      correctIndex: 0,
+      explanation: "Có thể lấy nội dung khi Ok hoặc chẩn đoán nguyên nhân đọc lỗi khi Err."
+    },
+    {
+      question: "Chạy không truyền đối số sẽ lỗi ở đâu?",
+      options: ["Ở File::open sau khi đọc đủ đối số.","Ở phép truy cập args[1] trước khi mở tệp.","Không lỗi vì Cargo tự cấp tham số."],
+      correctIndex: 1,
+      explanation: "Cần kiểm tra số lượng trước khi truy cập chỉ số."
+    }
+  ]}
+/>
+
+Sang [bài 12.3](/book/ch12-03-improving-error-handling-and-modularity), ta tách trách nhiệm và chuyển lỗi về chỗ có thể giải thích cho người dùng.

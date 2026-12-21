@@ -5,28 +5,230 @@ chapterNumber: "21.1"
 track: "advanced"
 estimatedMinutes: 12
 summary: "Lắng nghe kết nối TCP bằng TcpListener, đọc yêu cầu HTTP và phản hồi trang HTML."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["result","iterator","slice","expression"]
 officialSlug: "ch21-01-single-threaded"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch21-01-single-threaded.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Building a Single-Threaded Web Server ↗</a>.
+Mục tiêu của bài là mở được hai địa chỉ trên máy bạn: `http://127.0.0.1:7878/` nhận HTML, còn địa chỉ với đường dẫn khác nhận 404. Tạo dự án bằng `cargo new hello`, sau đó thay `src/main.rs` theo từng bước. Khởi động lại `cargo run` sau mỗi lần sửa mã.
+
+## Khái quát nhanh về TCP và HTTP
+
+TCP chuyển một luồng byte có thứ tự. Nó không biết byte nào là đầu hay cuối yêu cầu. HTTP/1.1 quy định cách cả hai phía diễn giải byte thành phương thức, đường dẫn, header và nội dung. Ứng dụng chỉ nghe loopback, nên các yêu cầu thử đến từ cùng máy.
+
+## Lắng nghe kết nối TCP với TcpListener
+
+<RustCodeBlock client:load
+  listing="Listing 21-1 · Lắng nghe trên loopback"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{io, net::TcpListener};
+
+fn main() -> io::Result<()> {
+    let listener = TcpListener::bind("127.0.0.1:7878")?;
+    for stream in listener.incoming() {
+        let _stream = stream?;
+        println!("Connection established!");
+    }
+    Ok(())
+}`}
+/>
+
+`incoming()` tạo một <Term client:load id="iterator">iterator</Term> của <Term client:load id="result">Result</Term>. Mỗi phần tử là một lần thử nhận kết nối. `?` đưa lỗi hệ điều hành về `main` trong bài tập; khi nhận thành công, chương trình có một `TcpStream`. Trình duyệt có thể mở thêm kết nối hoặc tìm `/favicon.ico`, nên mỗi thông báo không nhất thiết ứng với một lần bấm.
+
+<Callout type="tip" title="Vì sao chọn cổng 7878?">
+  7878 gợi các phím T9 của R-U-S-T, thuộc khoảng cổng mà người dùng thông thường có thể bind. Dùng Ctrl+C để dừng vòng lặp ở các bước đầu.
 </Callout>
 
-## Mục tiêu bài học
+## Đọc yêu cầu HTTP
 
-Lắng nghe kết nối TCP bằng TcpListener, đọc yêu cầu HTTP và phản hồi trang HTML.
+Ở Listing 21-2, giữ hàm `main` ở Listing 21-1, cập nhật các import và thay thân vòng lặp thành `handle_connection(stream?)?;`. Các listing tiếp theo thay riêng hàm xử lý. Thêm `use std::io::Write;` khi gửi phản hồi, giữ các import cần cho các bước tiếp theo.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 21-2 · Đọc đến dòng trống"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::io;
+use std::net::{TcpListener, TcpStream};
+use std::io::{BufRead, BufReader, Read};
+use std::time::Duration;
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `tcplistener`, `http`, `single-threaded`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+fn handle_connection(stream: TcpStream) -> io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let reader = BufReader::new(&stream).take(8192);
+    let mut headers = Vec::new();
+    for line in reader.lines() {
+        let line = line?;
+        if line.is_empty() { break; }
+        headers.push(line);
+    }
+    println!("{headers:#?}");
+    Ok(())
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+`BufReader` gom thao tác đọc; `lines()` bỏ ký hiệu xuống dòng. Với dữ liệu đã đọc thành công, `take_while(|line| !line.is_empty())` thể hiện đúng cùng điều kiện dừng. Vòng lặp bên trên giữ đường trả lỗi I/O; `take(8192)` và timeout giới hạn lần đọc thử trên loopback.
 
-- Trang chính thức của mục này: [Building a Single-Threaded Web Server — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch21-01-single-threaded.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+## Nhìn kỹ cấu trúc một HTTP Request
+
+<Callout type="concept" title="Các phần của yêu cầu và phản hồi">
+  Request bắt đầu bằng `GET / HTTP/1.1`, rồi các header như `Host: localhost`. Response mở bằng `HTTP/1.1 200 OK`, rồi có thể có `Content-Length`. Sau các header, một dòng trống phân cách với body. Yêu cầu GET của bài không gửi body.
+</Callout>
+
+Mỗi dòng giao thức kết thúc bằng CRLF. Vì dòng cuối của header và dòng trống đều có CRLF, bạn sẽ thấy `\r\n\r\n` trên dây. Nếu muốn xem nguyên byte, lấy một <Term client:load id="slice">slice</Term> từ bộ đệm và xem theo hexadecimal.
+
+## Viết phản hồi HTTP
+
+<RustCodeBlock client:load
+  listing="Listing 21-3 · Phản hồi 200 trống"
+  filename="src/main.rs"
+  runnable={false}
+  code={`fn handle_connection(mut stream: TcpStream) -> io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let _ = BufReader::new(&stream).take(8192).lines().next().transpose()?;
+    stream.write_all(b"HTTP/1.1 200 OK\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n")
+}`}
+/>
+
+<Callout type="warning" title="Kết thúc header bằng CRLF và dòng trống">
+  `println!` ghi ra terminal và chỉ chèn ký hiệu xuống dòng của macro. Gửi byte lên socket với `Write::write_all`. Trong bài này `Content-Length` xác định số byte nội dung để trình duyệt biết khi nào phản hồi hoàn tất.
+</Callout>
+
+## Trả về trang HTML thực tế
+
+<RustCodeBlock client:load
+  listing="Listing 21-4 · Trang chủ"
+  filename="hello.html"
+  language="html"
+  runnable={false}
+  code={`<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Xin chào</title>
+<h1>Xin chào từ Rust!</h1>
+</html>`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 21-5 · Tính độ dài và trả HTML"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::fs;
+
+fn handle_connection(mut stream: TcpStream) -> io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let _ = BufReader::new(&stream).take(8192).lines().next().transpose()?;
+    let (status_line, filename) = ("HTTP/1.1 200 OK", "hello.html");
+    let contents = fs::read_to_string(filename)?;
+    let length = contents.len();
+    write!(stream, "{status_line}\\r\\nContent-Length: {length}\\r\\nContent-Type: text/html; charset=utf-8\\r\\nConnection: close\\r\\n\\r\\n{contents}")
+}`}
+/>
+
+Tạo tệp `hello.html` cạnh `Cargo.toml`. `String::len` đo số byte UTF-8, như yêu cầu của giao thức; các chữ có dấu cho thấy số byte có thể khác số ký tự. `write!` trên stream dùng trait `Write` để gửi định dạng và nội dung.
+
+## Xác thực yêu cầu và chọn phản hồi 200 hoặc 404
+
+Đầu tiên kiểm tra đúng `GET / HTTP/1.1` như ở Listing 21-6. Đường dẫn khác sẽ đến nhánh 404; Listing 21-7 cung cấp body của nhánh đó. Đặt cả hai tệp trong thư mục dự án để `fs::read_to_string` đọc theo đường dẫn tương đối.
+
+<RustCodeBlock client:load
+  listing="Listing 21-7 · Trang lỗi 404"
+  filename="404.html"
+  language="html"
+  runnable={false}
+  code={`<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<title>Không tìm thấy</title>
+<h1>404 — Không tìm thấy trang</h1>
+</html>`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 21-6 và 21-8 · Chọn 200 hoặc 404 trước khi tái cấu trúc"
+  filename="src/main.rs"
+  runnable={false}
+  code={`fn handle_connection(mut stream: TcpStream) -> io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let reader = BufReader::new(&stream).take(8192);
+    let request_line = reader.lines().next().transpose()?.unwrap_or_default();
+    if request_line == "GET / HTTP/1.1" {
+        let (status_line, filename) = ("HTTP/1.1 200 OK", "hello.html");
+        let contents = fs::read_to_string(filename)?;
+    let length = contents.len();
+    write!(stream, "{status_line}\\r\\nContent-Length: {length}\\r\\nContent-Type: text/html; charset=utf-8\\r\\nConnection: close\\r\\n\\r\\n{contents}")
+    } else {
+        let (status_line, filename) = ("HTTP/1.1 404 NOT FOUND", "404.html");
+        let contents = fs::read_to_string(filename)?;
+    let length = contents.len();
+    write!(stream, "{status_line}\\r\\nContent-Length: {length}\\r\\nContent-Type: text/html; charset=utf-8\\r\\nConnection: close\\r\\n\\r\\n{contents}")
+    }
+}`}
+/>
+
+## Tái cấu trúc để dùng chung đường gửi
+
+<RustCodeBlock client:load
+  listing="Listing 21-9 · Tái cấu trúc bộ chọn phản hồi"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::io;
+use std::net::{TcpListener, TcpStream};
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::time::Duration;
+
+fn main() -> io::Result<()> {
+    let listener = TcpListener::bind("127.0.0.1:7878")?;
+    for stream in listener.incoming().take(2) {
+        handle_connection(stream?)?;
+    }
+    Ok(())
+}
+
+fn handle_connection(mut stream: TcpStream) -> io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let reader = BufReader::new(&stream).take(8192);
+    let request_line = reader.lines().next().transpose()?.unwrap_or_default();
+    let (status_line, filename) = if request_line == "GET / HTTP/1.1" {
+        ("HTTP/1.1 200 OK", "hello.html")
+    } else {
+        ("HTTP/1.1 404 NOT FOUND", "404.html")
+    };
+    let contents = fs::read_to_string(filename)?;
+    let length = contents.len();
+    write!(stream, "{status_line}\\r\\nContent-Length: {length}\\r\\nContent-Type: text/html; charset=utf-8\\r\\nConnection: close\\r\\n\\r\\n{contents}")
+}`}
+/>
+
+Cả hai nhánh của <Term client:load id="expression">biểu thức</Term> `if` trả cùng kiểu tuple `(&str, &str)`. Tách tuple để chỉ đọc tệp và gửi dữ liệu một lần. Bản thử nhận tối đa hai kết nối. Thử riêng `curl.exe -i http://127.0.0.1:7878/` và `curl.exe -i http://127.0.0.1:7878/khong-co` để trình duyệt không dùng hết lượt bằng favicon.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao dừng đọc header ở dòng trống?",
+      options: ["Mọi yêu cầu chỉ có một dòng.","HTTP đánh dấu hết header bằng dòng trống; nếu đọc thêm, client có thể vẫn giữ socket mở.","Dòng trống là mã trạng thái."],
+      correctIndex: 1,
+      explanation: "Không cần chờ đóng socket để xác định ranh giới header."
+    },
+    {
+      question: "Vì sao đưa BufRead và Write vào scope?",
+      options: ["TcpListener được định nghĩa trong BufRead.","Để bật feature của Cargo.","Hai trait cung cấp phương thức lines và write_all cho các kiểu liên quan."],
+      correctIndex: 2,
+      explanation: "Rust chỉ tra các phương thức trait phù hợp khi trait hiện diện trong phạm vi sử dụng."
+    },
+    {
+      question: "Vì sao tách được (status_line, filename) từ if?",
+      options: ["if/else trả về tuple ở cả hai nhánh và let tách tuple bằng pattern.","Hai biến là static toàn cục.","Mỗi nhánh tự ghi biến ra một tệp."],
+      correctIndex: 0,
+      explanation: "Hai nhánh có kiểu giá trị tương thích, nên biểu thức có kết quả chung."
+    }
+  ]}
+/>
+
+Tiếp theo, [đưa công việc ra các worker](/book/ch21-02-multithreaded).

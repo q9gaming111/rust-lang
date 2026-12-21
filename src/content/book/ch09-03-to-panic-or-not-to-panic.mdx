@@ -4,29 +4,171 @@ originalTitle: "To panic! or Not to panic!"
 chapterNumber: "9.3"
 track: "practical"
 estimatedMinutes: 8
-summary: "Nguyên tắc thiết kế API đáng tin cậy: khi nào trả về Result, khi nào panic và cách dùng kiểu dữ liệu tùy chỉnh để kiểm tra ràng buộc."
-status: "draft"
-terms: ["result", "panic"]
+summary: "Chọn Result hay panic khi thiết kế API và dùng kiểu Guess để bảo vệ bất biến ngay từ lúc khởi tạo."
+status: "complete"
+terms: ["panic", "result", "enum", "module", "struct"]
 officialSlug: "ch09-03-to-panic-or-not-to-panic"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — To panic! or Not to panic! ↗</a>.
+Cùng một lỗi mở tệp có thể dẫn tới hai quyết định khác nhau. Trình soạn thảo có thể mời người dùng chọn tệp khác. Một công cụ dòng lệnh có thể báo đường dẫn lỗi rồi kết thúc tác vụ. Hàm mở tệp dùng chung cho cả hai có thể trả lỗi và để mỗi nơi gọi tự chọn.
+
+## Quy tắc mặc định là trả về `Result`
+
+Khi hàm có thể thất bại vì điều kiện dự kiến, hãy trả <Term client:load id="result">`Result&lt;T, E&gt;`</Term>. Kiểu lỗi có thể là một `enum` để nơi gọi phân biệt các tình huống cần phản ứng khác nhau, chẳng hạn tệp thiếu và quyền truy cập bị từ chối.
+
+Một <Term client:load id="panic">panic</Term> dừng luồng thực thi hiện tại. Nơi gọi mất cơ hội xử lý lỗi bằng nhánh `Err` thông thường, như thử lại, chọn giá trị mặc định hoặc bổ sung thông tin chẩn đoán.
+
+## Ví dụ minh họa, mã nguyên mẫu và kiểm thử
+
+Trong ví dụ minh họa, `unwrap()` có thể giữ phần mã ngắn để người đọc tập trung vào khái niệm đang học. Với mã nguyên mẫu, `expect(...)` ghi lại một giả định để bạn quay lại chọn cách xử lý khi triển khai đầy đủ. Chẳng hạn, nếu đường dẫn mẫu về sau trở thành tham số dòng lệnh, hãy trả lỗi có ngữ cảnh về đường dẫn đó.
+
+Trong kiểm thử, panic đánh dấu ca kiểm thử thất bại. Dùng `expect` khi bước chuẩn bị dữ liệu đáng lẽ thành công, rồi dùng `assert_eq!` để kiểm tra hành vi chính. Thông điệp ở bước chuẩn bị giúp phân biệt sự cố của dữ liệu mẫu với lỗi trong chức năng đang kiểm thử.
+
+## Khi bạn có nhiều thông tin hơn trình biên dịch
+
+Phương thức `parse` trả một `Result` vì chuỗi bất kỳ có thể sai định dạng. Với địa chỉ loopback viết cố định dưới đây, ta có thể kiểm tra tính hợp lệ ngay khi đọc mã và ghi lại lý do dùng `expect`.
+
+<RustCodeBlock
+  client:load
+  caption="Ghi rõ giả định về địa chỉ IP cố định"
+  code={`use std::net::IpAddr;
+
+fn main() {
+    let home: IpAddr = "127.0.0.1"
+        .parse()
+        .expect("Địa chỉ loopback viết cố định phải hợp lệ");
+    println!("Địa chỉ loopback: {home}");
+}`}
+/>
+
+Nếu một thay đổi sau này đưa địa chỉ từ tệp cấu hình vào `parse`, điều kiện trong thông điệp `expect` không còn đúng. Khi đó, hàm đọc cấu hình nên trả lỗi phân tích để ứng dụng có thể báo chính xác mục cần sửa.
+
+## Nguyên tắc hướng dẫn xử lý lỗi
+
+Một bất biến là điều kiện luôn phải đúng đối với các giá trị hoặc trạng thái hợp lệ của API. Hãy cân nhắc panic khi mã phát hiện trạng thái bất ngờ vi phạm hợp đồng, mã phía sau phụ thuộc vào giả định đó và tiếp tục có thể gây hại. Kiểm tra giới hạn của phép lập chỉ mục là một ví dụ vì `v[index]` chỉ có nghĩa khi phần tử tồn tại.
+
+Nếu người dùng có thể thường xuyên gửi chỉ số ngoài phạm vi, hãy dùng `v.get(index)` tại ranh giới nhập liệu để xử lý `None`. Nếu dữ liệu đã qua bước kiểm tra mà vẫn vi phạm bất biến, hãy tìm chỗ đã tạo hoặc sửa trạng thái sai.
+
+<Callout type="concept" title="Chọn cách báo lỗi theo hợp đồng của API">
+  <ul>
+    <li>Dữ liệu nhập sai, tệp thiếu hoặc lỗi mạng dự kiến → trả <code>Result</code>.</li>
+    <li>Lỗi lập trình phá vỡ bất biến mà mã phía sau cần để tiếp tục → cân nhắc <code>panic!</code>.</li>
+    <li>Giá trị hằng đã kiểm chứng → dùng <code>expect</code> để ghi rõ giả định.</li>
+  </ul>
 </Callout>
 
-## Mục tiêu bài học
+Với hàm thư viện có thể panic, ghi điều kiện đó dưới mục doc comment `# Panics`. Người gọi sẽ biết điều kiện cần thỏa mãn trước khi gọi hàm.
 
-Nguyên tắc thiết kế API đáng tin cậy: khi nào trả về Result, khi nào panic và cách dùng kiểu dữ liệu tùy chỉnh để kiểm tra ràng buộc.
+## Tạo kiểu dữ liệu tùy chỉnh để kiểm tra ràng buộc
 
-## Nội dung trọng tâm sẽ nắm vững
+Trong [trò chơi đoán số](/book/ch02-00-guessing-game-tutorial), dự đoán hợp lệ nằm trong đoạn `1..=100`. Nếu các hàm đều nhận `i32`, chữ ký không cho thấy hàm nào đòi hỏi giá trị đã kiểm tra.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `best practices`, `validation`, `result vs panic`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Ta đưa điều kiện đó vào một <Term client:load id="struct">struct</Term> `Guess` trong <Term client:load id="module">module</Term> `guessing`. Trường `value` để private. Mã bên ngoài tạo giá trị qua `new` và chỉ đọc số đã xác thực qua `value()`.
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock
+  client:load
+  listing="Listing 9-13"
+  filename="src/main.rs"
+  caption="Bảo vệ bất biến 1..=100 bằng kiểu Guess"
+  code={`mod guessing {
+    pub struct Guess {
+        value: i32,
+    }
 
-- Trang chính thức của mục này: [To panic! or Not to panic! — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+    impl Guess {
+        /// Tạo một dự đoán đã được kiểm tra.
+        ///
+        /// # Panics
+        /// Gây panic nếu giá trị nằm ngoài đoạn 1..=100.
+        pub fn new(value: i32) -> Self {
+            assert!((1..=100).contains(&value), "Dự đoán phải từ 1 đến 100, nhận {value}");
+            Self { value }
+        }
+
+        pub fn value(&self) -> i32 {
+            self.value
+        }
+    }
+}
+
+fn main() {
+    let guess = guessing::Guess::new(42);
+    assert_eq!(guess.value(), 42);
+    println!("Bạn đoán: {}", guess.value());
+}`}
+/>
+
+Trong thiết kế này, bất kỳ hàm nào nhận `Guess` đều dùng được số đã kiểm tra mà không lặp lại điều kiện. Chính module định nghĩa `Guess` chịu trách nhiệm giữ bất biến nếu sau này thêm phương thức mới.
+
+<RustCodeBlock
+  client:load
+  status="panics"
+  caption="Giá trị 200 vi phạm hợp đồng của Guess::new"
+  code={`# struct Guess { value: i32 }
+# impl Guess {
+#     fn new(value: i32) -> Self {
+#         assert!((1..=100).contains(&value), "Dự đoán phải từ 1 đến 100, nhận {value}");
+#         Self { value }
+#     }
+#     fn value(&self) -> i32 { self.value }
+# }
+fn main() {
+    let guess = Guess::new(200);
+    println!("{}", guess.value());
+}`}
+/>
+
+<RustCodeBlock
+  client:load
+  status="does_not_compile"
+  caption="Mã ngoài module không thể đi vòng qua bước kiểm tra"
+  code={`mod guessing {
+    pub struct Guess {
+        value: i32,
+    }
+}
+
+fn main() {
+    let _guess = guessing::Guess { value: 200 };
+}`}
+/>
+
+<Callout type="tip" title="Chuyển dữ liệu đầu vào thành kiểu đã kiểm tra">
+  Với dự đoán do người chơi nhập, một constructor như <code>try_new(value) -> Result&lt;Guess, GuessError&gt;</code> có thể trả lỗi ngoài phạm vi và cho phép nhập lại. Mọi giá trị <code>Guess</code> tạo thành công vẫn giữ cùng bất biến.
+</Callout>
+
+## Tổng kết Chương 9
+
+Trả `Result` cho lỗi có thể dự kiến để nơi gọi chọn cách xử lý. Dùng `?` để chuyển lỗi lên tầng có đủ thông tin xử lý. Dành `panic!` cho trường hợp phát hiện lỗi lập trình hoặc vi phạm bất biến khiến chương trình không thể tiếp tục hợp lệ. Đưa ràng buộc vào kiểu như `Guess` để kiểm tra ngay khi tạo giá trị.
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 9.3"
+  questions={[
+    {
+      question: "API nhận dữ liệu bên ngoài có thể sai định dạng nên làm gì?",
+      options: ["Trả Result để nơi gọi chọn cách xử lý", "Luôn panic", "Âm thầm thay dữ liệu bằng mặc định"],
+      correctIndex: 0,
+      explanation: "Sai định dạng là tình huống có thể dự kiến. Kiểu lỗi cho phép báo lại nguyên nhân hoặc cho người dùng thử lại."
+    },
+    {
+      question: "Vì sao trường value của Guess được để private?",
+      options: ["Để trình biên dịch tự thay số ngoài phạm vi", "Để mã bên ngoài không thể gán giá trị bỏ qua constructor", "Để Guess không cần lưu số nguyên"],
+      correctIndex: 1,
+      explanation: "Constructor kiểm tra giá trị trước khi tạo Guess. Quyền riêng tư chặn mã bên ngoài khởi tạo hoặc sửa trường value trực tiếp."
+    },
+    {
+      question: "expect có ích gì khi phân tích địa chỉ IP hằng đã kiểm chứng?",
+      options: ["Cho phép phân tích khi biên dịch", "Thay mọi địa chỉ sai bằng loopback", "Ghi lại vì sao ta kỳ vọng phép phân tích thành công"],
+      correctIndex: 2,
+      explanation: "Nếu nguồn địa chỉ chuyển sang cấu hình, giả định ghi trong thông điệp giúp người bảo trì nhận ra cần xử lý Err."
+    }
+  ]}
+/>
+
+Trong [Chương 10](/book/ch10-00-generics), bạn sẽ tìm hiểu cách các tham số kiểu như `T` và `E` giúp `Result` làm việc với nhiều loại dữ liệu và lỗi.

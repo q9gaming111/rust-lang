@@ -5,34 +5,28 @@ chapterNumber: "18."
 track: "advanced"
 estimatedMinutes: 4
 summary: "Tìm hiểu cách Rust hỗ trợ đóng gói, đa hình bằng Trait Objects và cách thiết kế mẫu hướng đối tượng theo phong cách Rust."
-status: "draft"
-terms: ["trait"]
+status: "complete"
+terms: ["trait","struct","trait-object","smart-pointer"]
 officialSlug: "ch18-00-oop"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch18-00-oop.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Object Oriented Programming Features ↗</a>.
+Một số cách tổ chức quen thuộc từ OOP vẫn hữu ích trong Rust: kiểu chứa dữ liệu và hành vi, module giới hạn chi tiết và trait nêu hợp đồng chung. Điều cần chọn là mô hình dữ liệu, cách mở rộng và quyền sở hữu thay vì cố chép nguyên thiết kế phân lớp.
+
+Trong chương này, <Term client:load id="trait">trait</Term> nêu hành vi chung, <Term client:load id="trait-object">trait object</Term> giữ được nhiều cách thực hiện khác nhau, và <Term client:load id="smart-pointer">con trỏ thông minh</Term> như Box giúp sở hữu đối tượng đó.
+
+Hãy theo dõi nơi các ví dụ chuyển việc kiểm tra từ thời điểm chạy về thời điểm biên dịch. Cuối chương, ta sẽ quay lại cùng một quy trình xuất bản để thấy thay đổi đó cụ thể trong chữ ký API.
+
+Chương này đi từ kiểu tính trung bình có cấu trúc riêng tư đến màn hình chứa các thành phần khác kiểu, rồi so hai cách quản lý quy trình duyệt bài viết.
+
+<Callout type="compare" title="Từ class sang struct, impl và trait">
+  Struct mô tả dữ liệu, impl gắn phương thức, trait nêu hành vi dùng chung. Việc tách các vai trò giúp ta chọn rõ đóng gói hay đa hình ở từng chỗ.
 </Callout>
 
-## Mục tiêu bài học
+## Lộ trình Chương 18
 
-Tìm hiểu cách Rust hỗ trợ đóng gói, đa hình bằng Trait Objects và cách thiết kế mẫu hướng đối tượng theo phong cách Rust.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `oop`, `huong doi tuong`, `trait objects`, `ch18`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[18.1 Đặc trưng của Ngôn ngữ Hướng đối tượng](/book/ch18-01-what-is-oo)**: So sánh đối tượng, đóng gói (encapsulation) và kế thừa giữa OOP truyền thống và Rust.
-- **[18.2 Dùng Trait Objects để Trừu tượng hóa Hành vi Dùng chung](/book/ch18-02-trait-objects)**: Sử dụng Box&lt;dyn Trait&gt;, dynamic dispatch vs static dispatch và điều kiện tương thích dyn.
-- **[18.3 Triển khai Mẫu Thiết kế Hướng đối tượng](/book/ch18-03-oo-design-patterns)**: Cài đặt State Pattern và so sánh với cách mã hóa trạng thái vào hệ thống kiểu của Rust.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Object Oriented Programming Features — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch18-00-oop.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+1. [Dữ liệu, hành vi và đóng gói](/book/ch18-01-what-is-oo)
+2. [Trait object và điều phối động](/book/ch18-02-trait-objects)
+3. [Quy trình bài viết và mẫu trạng thái](/book/ch18-03-oo-design-patterns)

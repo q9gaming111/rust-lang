@@ -5,28 +5,123 @@ chapterNumber: "14.5"
 track: "performance"
 estimatedMinutes: 4
 summary: "Cách Cargo tự động phát hiện và chạy các subcommand dạng cargo-something trong PATH."
-status: "draft"
-terms: ["cargo"]
+status: "complete"
+terms: ["cargo","package"]
 officialSlug: "ch14-05-extending-cargo"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch14-05-extending-cargo.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Extending Cargo with Custom Commands ↗</a>.
+Các lệnh như `cargo build` có sẵn. Với công việc riêng, bạn có thể viết một chương trình dòng lệnh để Cargo tìm và gọi như một lệnh con.
+
+## Quy ước tên cargo-something
+
+Nếu executable `cargo-something` có thể được tìm qua PATH, `cargo something` sẽ gọi nó. Tên package khi cài có thể khác tên thực thi. Trong ví dụ này, tạo một package local có binary `cargo-hello`. Lệnh chỉ in tên và tham số, giúp thấy rõ Cargo chuyển lời gọi ra ngoài.
+
+<RustCodeBlock client:load
+  listing="Binary cargo-hello"
+  filename="src/main.rs"
+  caption="Playground không truyền đối số; chạy cargo hello --demo cục bộ để thấy tên lệnh con và cờ."
+  code={`fn main() {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    println!("cargo-hello nhận: {args:?}");
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Tạo và cài bản thử cục bộ"
+  language="bash"
+  runnable={false}
+  code={`cargo new cargo-hello
+cd cargo-hello
+# Dán mã ví dụ vào src/main.rs.
+cargo install --path .
+cargo hello --demo`}
+/>
+
+Viết phần xử lý đối số theo hợp đồng của chương trình. Khi chạy trực tiếp binary và khi Cargo gọi nó, đối số có thể khác ở phần tên lệnh con; thử cả hai cách. Tránh giả định rằng mọi cờ đã được Cargo diễn giải cho bạn.
+
+## Kiểm tra danh sách lệnh mở rộng
+
+`cargo --list` cho thấy lệnh built-in và lệnh bổ sung Cargo phát hiện. Khi lệnh mới không xuất hiện, kiểm tra tên tệp bắt đầu bằng `cargo-`, quyền thực thi nếu hệ điều hành yêu cầu, và thứ tự PATH.
+
+<RustCodeBlock client:load
+  listing="Liệt kê và gọi lệnh"
+  language="bash"
+  runnable={false}
+  code={`cargo --list
+cargo clippy --help
+cargo hello --demo`}
+/>
+
+<Callout type="tip" title="Chọn một tên dễ nhận diện">
+  Dùng tên có ý nghĩa với công việc và kiểm tra cargo --list trước. Nếu có nhiều executable cùng tên, xác định cái mà shell tìm thấy trước.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="compare" title="Điểm giống với một lệnh CLI bình thường">
+  Bạn vẫn dùng stdin, stdout, stderr và mã thoát. Quy ước tên giúp Cargo chuyển lời gọi tới binary; logic vẫn nằm trong chương trình của bạn.
+</Callout>
 
-Cách Cargo tự động phát hiện và chạy các subcommand dạng cargo-something trong PATH.
+**Thực hành đối số**. Sau khi gọi `cargo hello --demo`, chạy `cargo-hello --demo` trực tiếp và đối chiếu vector hiện ra. Thử một tham số có dấu cách trong dấu ngoặc kép. Nhìn kết quả để quyết định lấy tham số từ vị trí nào khi viết lệnh con thật.
 
-## Nội dung trọng tâm sẽ nắm vững
+**Thực hành lỗi người dùng**. Cho chương trình in trợ giúp nếu không có dữ liệu và thông báo rõ nếu nhận cờ chưa hỗ trợ. Chọn stdout cho trợ giúp theo yêu cầu, stderr và mã thoát khác 0 cho lỗi. Chạy từ hai thư mục khác nhau để kiểm tra lệnh không phụ thuộc đường dẫn dự án.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `custom commands`, `cargo subcommand`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+**Gỡ lỗi cách Cargo chuyển tham số**. Sau tên binary, khi được gọi từ Cargo, lệnh con thường là đối số đầu tiên mà chương trình nhìn thấy. Giữ log đầu tiên ở stdout để kiểm tra cách gọi rồi bỏ nó khi không còn cần. Ví dụ dưới xử lý được cả hai cách gọi minh họa.
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock client:load
+  listing="Xử lý tham số của cargo-hello"
+  filename="src/main.rs"
+  runnable={false}
+  code={`fn main() {
+    let mut args = std::env::args().skip(1).peekable();
+    if args.peek().is_some_and(|name| name == "hello") {
+        args.next();
+    }
+    match args.next().as_deref() {
+        Some("--help") | None => println!("cargo hello [--demo]"),
+        Some("--demo") => println!("Lệnh con hoạt động"),
+        Some(flag) => {
+            eprintln!("Cờ không được hỗ trợ: {flag}");
+            std::process::exit(2);
+        }
+    }
+}`}
+/>
 
-- Trang chính thức của mục này: [Extending Cargo with Custom Commands — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch14-05-extending-cargo.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+| Lời gọi | Kết quả mong đợi |
+| --- | --- |
+| `cargo hello --help` | Cách dùng trên stdout, mã thoát 0 |
+| `cargo hello --demo` | Thông báo minh họa, mã thoát 0 |
+| `cargo hello --unknown` | Báo cờ sai trên stderr, mã thoát 2 |
+| `cargo-hello --demo` | Kết quả minh họa khi gọi trực tiếp |
+
+Nếu đang dựng một công cụ chỉ phục vụ repo hiện tại, cân nhắc một script trong repo. Nếu cần dùng cùng thao tác cho nhiều dự án, binary mở rộng giúp phân phối và cập nhật độc lập với từng workspace. Trong cả hai trường hợp, người dùng cần biết bản công cụ nào đang được chọn từ PATH.
+
+Clippy minh họa lệnh `cargo clippy` gọi executable `cargo-clippy`. Bạn cũng có thể gặp `cargo expand` sau khi cài `cargo-expand`. Quy ước này tương tự cách Git gọi `git-lfs` qua `git lfs`.
+
+Khi tài liệu hướng dẫn cách cài, ghi bước xác nhận lệnh mới xuất hiện trong `cargo --list`. Nhờ đó người dùng có cách kiểm tra sự cố PATH độc lập với phần xử lý của binary.
+
+## Tổng kết Chương 14
+
+Bạn đã tùy biến build, chuẩn bị tài liệu và phát hành crate, quản lý workspace, cài binary và nối công cụ vào Cargo. Cargo tìm binary mở rộng theo tên, nên bạn có thể triển khai công cụ nội bộ mà không phải sửa chính Cargo.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Để cargo hello gọi chương trình bên ngoài, tệp tên gì?",
+      options: ["cargo-hello","hello.cargo","hello-rust"],
+      correctIndex: 0,
+      explanation: "Tiền tố cargo- là quy ước khám phá lệnh."
+    },
+    {
+      question: "Lệnh nào hiển thị cả lệnh mở rộng được phát hiện?",
+      options: ["cargo new --list","cargo --list","cargo clean --list"],
+      correctIndex: 1,
+      explanation: "Danh sách Cargo thể hiện các lệnh khả dụng."
+    }
+  ]}
+/>
+
+Tiếp theo, [tìm hiểu quyền sở hữu tài nguyên qua smart pointer](/book/ch15-00-smart-pointers).

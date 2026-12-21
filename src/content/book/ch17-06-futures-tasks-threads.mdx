@@ -5,28 +5,138 @@ chapterNumber: "17.6"
 track: "performance"
 estimatedMinutes: 9
 summary: "So sánh mô hình Threads và Async Tasks và cách kết hợp cả hai cho hệ thống thực tế."
-status: "draft"
-terms: ["async-future"]
+status: "complete"
+terms: ["thread","async-future","stream","channel","send-sync"]
 officialSlug: "ch17-06-futures-tasks-threads"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-06-futures-tasks-threads.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Futures, Tasks, and Threads ↗</a>.
+Future nói công việc có thể được thăm dò ra sao. Task gắn future với runtime để nó được lập lịch. Thread là nơi thực thi do hệ điều hành cấp. Một runtime có thể chạy nhiều task trên một luồng hoặc phân phối chúng qua nhiều worker.
+
+## Hệ phân cấp Future, Task và OS Thread
+
+Khối async tạo future; nó chỉ tiến triển khi được poll. Task lưu trạng thái lên lịch riêng. OS thread cung cấp ngăn xếp và lượt CPU cho mã đang chạy. Với embedded, executor có thể chạy trên một luồng không có hệ điều hành nếu runtime phù hợp.
+
+## Khi nào chọn thread, async hoặc cả hai?
+
+Công việc nhiều I/O phù hợp với runtime vì nhường được thời gian chờ. Tính toán CPU nặng cần tài nguyên CPU thật; chia sang luồng hoặc pool để tránh chặn các task cần phục vụ liên tục. Chọn pool có giới hạn thay vì tạo một OS thread cho mỗi yêu cầu nhỏ.
+
+<ReferenceTable client:load symbolHeader="Mục" rows={[
+  {
+    "symbol": "Bộ quản lý",
+    "category": "Lập lịch",
+    "meaning": "Thread: hệ điều hành. Task: runtime hoặc executor."
+  },
+  {
+    "symbol": "Chuyển lượt",
+    "category": "Lập lịch",
+    "meaning": "Thread có thể bị ngắt theo hệ điều hành. Task nhường ở điểm chờ hoặc theo cơ chế hợp tác của runtime."
+  },
+  {
+    "symbol": "Bộ nhớ",
+    "category": "Chi phí",
+    "meaning": "Thread có stack riêng. Future giữ trạng thái cần qua lần chờ."
+  },
+  {
+    "symbol": "Embedded",
+    "category": "Triển khai",
+    "meaning": "Executor có thể chạy không cần OS nếu phù hợp phần cứng và môi trường."
+  },
+  {
+    "symbol": "CPU và I/O",
+    "category": "Lựa chọn",
+    "meaning": "Pool dành cho tính toán hoặc blocking; async phù hợp chờ nhiều I/O."
+  },
+  {
+    "symbol": "Kết hợp",
+    "category": "Kiến trúc",
+    "meaning": "Dùng spawn_blocking hoặc luồng riêng và kênh để đưa kết quả trở lại async."
+  }
+]} />
+
+## Gửi dữ liệu từ OS thread sang async task
+
+`tx.send` của trpl là thao tác đồng bộ nên gọi được từ thread. Thread dùng `std::thread::sleep` để mô hình hóa việc blocking. Receiver chạy `recv().await` phía runtime. Khi thread kết thúc, tx bị drop, bên nhận kết thúc sau khi kênh cạn.
+
+<RustCodeBlock client:load
+  listing="Listing 17-25"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{thread, time::Duration};
+fn main() {
+    let (tx, mut rx) = trpl::channel();
+    let worker = thread::spawn(move || {
+        for value in 1..=10 {
+            tx.send(value).unwrap();
+            thread::sleep(Duration::from_millis(2));
+        }
+    });
+    let values = trpl::block_on(async {
+        let mut values = Vec::new();
+        while let Some(value) = rx.recv().await {
+            println!("{value}");
+            values.push(value);
+        }
+        values
+    });
+    worker.join().unwrap();
+    assert_eq!(values, (1..=10).collect::<Vec<_>>());
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Thử luồng gửi có giới hạn"
+  filename="src/main.rs"
+  code={`use std::{sync::mpsc, thread};
+fn main() {
+    let (tx, rx) = mpsc::sync_channel(1);
+    let handle = thread::spawn(move || {
+        for n in 1..=3 { tx.send(n).unwrap(); }
+    });
+    assert_eq!(rx.into_iter().collect::<Vec<_>>(), vec![1, 2, 3]);
+    handle.join().unwrap();
+}`}
+/>
+
+Khối thứ hai so sánh kênh đồng bộ có bộ đệm hữu hạn trong std. Nó không có receiver async; dùng khi cả hai đầu đều thực thi đồng bộ. Với async, ưu tiên primitive tích hợp runtime nếu bên nhận phải nhường khi chưa có dữ liệu.
+
+<Callout type="warning" title="Đặt việc blocking ở đúng nơi">
+  Đừng gọi thread::sleep hoặc join blocking trên worker async đang phục vụ công việc khác. Giao việc sang luồng riêng, spawn_blocking hoặc dùng timer bất đồng bộ khi chỉ cần chờ.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="tip" title="Thiết kế đường đóng và áp lực ngược">
+  Đừng giữ sender vô hạn sau khi đã gửi xong. Với nguồn phát nhanh, cân nhắc hàng đợi hữu hạn và quy tắc xử lý khi đầy để không tăng bộ nhớ không giới hạn.
+</Callout>
 
-So sánh mô hình Threads và Async Tasks và cách kết hợp cả hai cho hệ thống thực tế.
+## Tổng kết Chương 17 và Chặng 4
 
-## Nội dung trọng tâm sẽ nắm vững
+Async chia nhỏ việc chờ thành các future, runtime lập lịch task, stream cung cấp nhiều mục theo thời gian và thread chạy từng đoạn mã đồng bộ. Thiết kế theo nguyên nhân chờ, khả năng hủy và quyền sở hữu. Nếu có cả I/O và CPU nặng, hãy để mỗi phần chạy trong môi trường phù hợp rồi nối chúng bằng một hợp đồng rõ ràng.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `tasks`, `threads`, `async vs threads`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Future, Task và Thread khác nhau thế nào?",
+      options: ["Future mô tả công việc, task là đơn vị runtime lập lịch, thread là đơn vị OS thực thi.","Cả ba đều gọi trực tiếp OS.","Task luôn tạo một luồng riêng."],
+      correctIndex: 0,
+      explanation: "Một thread runtime có thể chạy nhiều task."
+    },
+    {
+      question: "Tác vụ nào thường phù hợp với async?",
+      options: ["Một phép tính nặng không có điểm nhường.","Chờ nhiều kết nối I/O.","Giữ mutex trong toàn bộ vòng lặp blocking."],
+      correctIndex: 1,
+      explanation: "Async tận dụng được thời gian chờ, không tự tạo thêm năng lực CPU."
+    },
+    {
+      question: "Vì sao Listing 17-25 dùng OS thread cho sleep?",
+      options: ["Vì recv chỉ chạy được qua hai OS thread.","Vì sender phải có await.","Để đoạn blocking không giữ worker đang poll receiver."],
+      correctIndex: 2,
+      explanation: "Bên gửi thực hiện công việc đồng bộ, bên nhận dùng await."
+    }
+  ]}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Futures, Tasks, and Threads — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-06-futures-tasks-threads.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [tìm hiểu trait object và cách tổ chức API](/book/ch18-00-oop).

@@ -5,28 +5,57 @@ chapterNumber: "F"
 track: "appendix"
 estimatedMinutes: 3
 summary: "Thông tin cộng đồng dịch thuật The Rust Programming Language sang nhiều ngôn ngữ trên thế giới."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["ownership","borrowing","trait","lifetime"]
 officialSlug: "appendix-06-translation"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Tra cứu nhanh (Phụ lục A – G)</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/appendix-06-translation.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — F - Translations of the Book ↗</a>.
+*The Rust Programming Language* là tài liệu mã nguồn mở có nhiều bản dịch do cộng đồng duy trì. Ngày cập nhật và phạm vi từng bản khác nhau. Nếu đang đối chiếu một tính năng Rust 2024, hãy so chương đang đọc với [Rust Book chính thức](https://doc.rust-lang.org/book/appendix-06-translation.html).
+
+## Danh mục bản dịch cộng đồng tiêu biểu
+
+<ReferenceTable client:load
+  symbolHeader="Ngôn ngữ / Thuật ngữ"
+  placeholder="Lọc ngôn ngữ bản dịch hoặc thuật ngữ đối chiếu..."
+  rows={[
+    {"symbol":"Tiếng Việt","category":"Châu Á","meaning":"Khóa học tiếng Việt và bản dịch cộng đồng được Rust Book liệt kê.","example":"tuanemdev/rust-book-vn"},
+    {"symbol":"Tiếng Nhật","category":"Châu Á","meaning":"Bản dịch tiếng Nhật.","example":"rust-lang-ja/book-ja"},
+    {"symbol":"Tiếng Trung Giản thể","category":"Châu Á","meaning":"Các dự án bản dịch bằng chữ giản thể.","example":"KaiserY/trpl-zh-cn"},
+    {"symbol":"Tiếng Trung Phồn thể","category":"Châu Á","meaning":"Bản dịch bằng chữ phồn thể.","example":"rust-tw/book-tw"},
+    {"symbol":"Tiếng Hàn","category":"Châu Á","meaning":"Tài liệu do cộng đồng Rust Hàn Quốc duy trì.","example":"rust-kr/doc.rust-kr.org"},
+    {"symbol":"Tiếng Pháp","category":"Châu Âu","meaning":"Bản dịch tiếng Pháp của cộng đồng.","example":"Jimskapt/rust-book-fr"},
+    {"symbol":"Tiếng Đức","category":"Châu Âu","meaning":"Bản dịch tiếng Đức.","example":"rust-lang-de/rustbook-de"},
+    {"symbol":"Tiếng Tây Ban Nha","category":"Châu Âu","meaning":"Một trong các bản dịch tiếng Tây Ban Nha trong danh mục gốc.","example":"RustLangES/rust-book-es"},
+    {"symbol":"Tiếng Bồ Đào Nha","category":"Châu Âu","meaning":"Bản tiếng Bồ Đào Nha cho Bồ Đào Nha.","example":"nunojesus/rust-book-pt-pt"},
+    {"symbol":"Tiếng Bồ Đào Nha (Brazil)","category":"Châu Mỹ","meaning":"Bản tiếng Bồ Đào Nha cho Brazil.","example":"rust-br/rust-book-pt-br"},
+    {"symbol":"Tiếng Nga","category":"Châu Âu","meaning":"Bản dịch tiếng Nga.","example":"rust-lang-ru/book"},
+    {"symbol":"Tiếng Ba Lan","category":"Châu Âu","meaning":"Bản dịch tiếng Ba Lan.","example":"paytchoo/book-pl"},
+    {"symbol":"Tiếng Ý","category":"Châu Âu","meaning":"Bản dịch tiếng Ý xuất bản trên trang cộng đồng.","example":"nixxo.github.io/rust-lang-book-it"},
+    {"symbol":"Ownership","category":"Quy ước Việt hóa","meaning":"Quyền sở hữu; xác định biến chịu trách nhiệm cho giá trị.","example":"ownership"},
+    {"symbol":"Borrowing","category":"Quy ước Việt hóa","meaning":"Mượn; truy cập thông qua tham chiếu.","example":"borrowing"},
+    {"symbol":"Trait","category":"Quy ước Việt hóa","meaning":"Hợp đồng hành vi chung cho một hoặc nhiều kiểu.","example":"trait"},
+    {"symbol":"Lifetime","category":"Quy ước Việt hóa","meaning":"Vòng đời của tham chiếu.","example":"lifetime"},
+    {"symbol":"Slice","category":"Quy ước Việt hóa","meaning":"Lát cắt; một đoạn liên tiếp của dữ liệu.","example":"slice"},
+    {"symbol":"Closure","category":"Quy ước Việt hóa","meaning":"Biểu thức hàm có thể bắt giữ môi trường.","example":"closure"}
+  ]}
+/>
+
+**Nguồn Châu Á** gồm [Tiếng Việt](https://github.com/tuanemdev/rust-book-vn), [Tiếng Nhật](https://github.com/rust-lang-ja/book-ja), [Tiếng Trung Giản thể](https://github.com/KaiserY/trpl-zh-cn), [Tiếng Trung Phồn thể](https://github.com/rust-tw/book-tw) và [Tiếng Hàn](https://github.com/rust-kr/doc.rust-kr.org).
+
+**Các nguồn khác** gồm [Tiếng Pháp](https://github.com/Jimskapt/rust-book-fr), [Tiếng Đức](https://github.com/rust-lang-de/rustbook-de), [Tiếng Tây Ban Nha](https://github.com/RustLangES/rust-book-es), Tiếng Bồ Đào Nha cho [Bồ Đào Nha](https://github.com/nunojesus/rust-book-pt-pt) và [Brazil](https://github.com/rust-br/rust-book-pt-br), [Tiếng Nga](https://github.com/rust-lang-ru/book), [Tiếng Ba Lan](https://github.com/paytchoo/book-pl) và [Tiếng Ý](https://nixxo.github.io/rust-lang-book-it/).
+
+## Quy ước dịch thuật của khóa học Rust tiếng Việt
+
+Khóa học dùng nghĩa tiếng Việt cạnh tên chuẩn. Bấm <Term client:load id="ownership">Ownership</Term>, <Term client:load id="borrowing">Borrowing</Term>, <Term client:load id="trait">Trait</Term> hoặc <Term client:load id="lifetime">Lifetime</Term> để tra nhanh. Các từ khóa trong mã vẫn giữ nguyên và từ điển ở bảng cũng có Slice, Closure. Khi cần kiểm tra cách viết trong mã, dùng [Phụ lục A về từ khóa](/book/appendix-01-keywords) và [Phụ lục B về toán tử](/book/appendix-02-operators).
+
+<Callout type="tip" title="Đọc lỗi rustc cùng thuật ngữ tiếng Anh">
+  Khi gặp thông báo chứa Borrow Checker, Trait Object hoặc Lifetime, tra cụm tiếng Anh trong tài liệu chính thức hoặc docs.rs rồi quay về ví dụ tiếng Việt. Cách này giúp bạn nhận ra cùng một khái niệm ở cả hai nguồn.
 </Callout>
 
-## Mục tiêu bài học
+## Tham gia cộng đồng và đóng góp bản dịch
 
-Thông tin cộng đồng dịch thuật The Rust Programming Language sang nhiều ngôn ngữ trên thế giới.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Phụ lục** (Phụ lục A – G).
-- **Khái niệm & từ khóa chính**: `translations`, `ban dich`, `cong dong`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [F - Translations of the Book — doc.rust-lang.org/book](https://doc.rust-lang.org/book/appendix-06-translation.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Nếu phát hiện chỗ dịch khó hiểu, ghi lại chương, câu gốc và cách bạn đọc câu đó, rồi xem quy tắc đóng góp của dự án bản dịch. Trong [kho nguồn Rust Book](https://github.com/rust-lang/book), mở Issues và tìm nhãn Translations để đọc thảo luận hoặc báo một bản dịch mới.

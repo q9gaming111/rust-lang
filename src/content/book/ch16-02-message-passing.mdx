@@ -5,28 +5,130 @@ chapterNumber: "16.2"
 track: "performance"
 estimatedMinutes: 9
 summary: "Giao tiếp an toàn qua kênh std::sync::mpsc (Multiple Producer, Single Consumer)."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["channel","thread","move","ownership","clone"]
 officialSlug: "ch16-02-message-passing"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch16-02-message-passing.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Transfer Data Between Threads with Message Passing ↗</a>.
+Khi một luồng tạo công việc và luồng khác tiêu thụ, truyền thông điệp làm rõ chiều di chuyển dữ liệu. <Term client:load id="channel">Channel</Term> có đầu gửi `Sender` và đầu nhận `Receiver`; MPSC cho phép nhiều đầu gửi nhưng có một đầu nhận.
+
+## Chuyển giao quyền sở hữu qua channel
+
+Chữ ký `send(value)` nhận dữ liệu theo giá trị. Luồng gửi chuyển chuỗi vào kênh, luồng nhận lấy cả quyền sở hữu chuỗi. Nếu gửi một kiểu Copy thì giá trị phía gửi vẫn dùng được vì thao tác truyền chỉ sao chép giá trị đó.
+
+<RustCodeBlock client:load
+  listing="Listing 16-6, 16-7 và 16-8"
+  code={`use std::{sync::mpsc, thread};
+fn main() {
+    // 16-6: tạo hai đầu của kênh.
+    let (tx, rx) = mpsc::channel();
+    // 16-7: chuyển đầu gửi vào luồng mới.
+    let child = thread::spawn(move || tx.send(String::from("chào")).unwrap());
+    // 16-8: chờ tin nhắn đầu tiên.
+    let message = rx.recv().unwrap();
+    assert_eq!(message, "chào");
+    child.join().unwrap();
+}`}
+/>
+
+Rust suy ra kiểu `String` từ lệnh send. Nếu chỉ tạo kênh rồi không dùng hai đầu, phải cung cấp kiểu, chẳng hạn `mpsc::channel::<String>()`.
+
+<RustCodeBlock client:load
+  listing="Listing 16-9"
+  status="does_not_compile"
+  code={`use std::sync::mpsc;
+fn main() {
+    let (tx, _rx) = mpsc::channel();
+    let value = String::from("chào");
+    tx.send(value).unwrap();
+    println!("{value}");
+}`}
+/>
+
+<Callout type="concept" title="Đầu nhận và quyền sở hữu">
+  Khi send nhận String theo giá trị, luồng gửi không thể sửa chính String đó. Nếu send thất bại vì receiver đã đóng, SendError có thể mang lại thông điệp chưa gửi.
 </Callout>
 
-## Mục tiêu bài học
+## Gửi nhiều giá trị và vòng lặp nhận
 
-Giao tiếp an toàn qua kênh std::sync::mpsc (Multiple Producer, Single Consumer).
+`recv` chặn đến khi có dữ liệu hoặc kênh đóng. `try_recv` trả ngay và phân biệt hàng đợi tạm rỗng với tình trạng mất mọi sender. Duyệt `for message in rx` chờ từng mục và kết thúc khi mọi sender đóng, sau khi đã đọc các mục còn đệm.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 16-10"
+  code={`use std::{sync::mpsc, thread, time::Duration};
+fn main() {
+    let (tx, rx) = mpsc::channel();
+    let child = thread::spawn(move || {
+        for word in ["xin", "chào", "từ", "Rust"] {
+            tx.send(String::from(word)).unwrap();
+            thread::sleep(Duration::from_millis(40));
+        }
+    });
+    let messages: Vec<_> = rx.into_iter().collect();
+    assert_eq!(messages, ["xin", "chào", "từ", "Rust"]);
+    child.join().unwrap();
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `channel`, `mpsc`, `message passing`, `truyen thong diep`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+## Tạo nhiều nhà sản xuất bằng clone Sender
 
-## Tài liệu gốc để đối chiếu ngay
+Clone đầu gửi trước khi chuyển vào từng thread. Các tin từ cùng một producer giữ thứ tự gửi; thứ tự xen kẽ giữa các producer phụ thuộc lịch chạy. Clone Sender chia quyền gửi vào cùng kênh chứ không tạo đầu nhận thứ hai.
 
-- Trang chính thức của mục này: [Transfer Data Between Threads with Message Passing — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch16-02-message-passing.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Listing 16-11"
+  code={`use std::{sync::mpsc, thread};
+fn main() {
+    let (tx, rx) = mpsc::channel();
+    let tx1 = tx.clone();
+    let first = thread::spawn(move || {
+        for value in [1, 3] { tx1.send(value).unwrap(); }
+    });
+    let second = thread::spawn(move || {
+        for value in [2, 4] { tx.send(value).unwrap(); }
+    });
+    let mut values: Vec<_> = rx.into_iter().collect();
+    values.sort_unstable();
+    assert_eq!(values, vec![1, 2, 3, 4]);
+    first.join().unwrap();
+    second.join().unwrap();
+}`}
+/>
+
+<MemoryDiagram variant="mpsc-channel" caption="Mỗi producer chuyển thông điệp vào cùng hàng đợi; receiver lấy từng mục rồi kết thúc khi kênh đóng." />
+
+<Callout type="warning" title="Một sender còn sống có thể giữ vòng lặp chờ">
+  Nếu main giữ bản Sender gốc sau khi clone để giao việc, hãy drop bản không dùng trước lúc chờ toàn bộ thông điệp. Nếu cần giới hạn hàng đợi, xem sync_channel để tạo backpressure.
+</Callout>
+
+**Đọc thứ tự thật**. In vector trước khi sort trong Listing 16-11. Kiểm thử bộ giá trị tổng thể sau sort, nhưng xác nhận riêng quan hệ 1 trước 3 và 2 trước 4 nếu hợp đồng của ứng dụng cần thứ tự theo producer. Một test dựa vào thứ tự xen kẽ cụ thể có thể thỉnh thoảng thất bại.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao dùng String sau send sẽ lỗi?",
+      options: ["send nhận quyền sở hữu String.","Kênh sửa chữ trong String.","send luôn xóa luồng."],
+      correctIndex: 0,
+      explanation: "Kiểu không Copy được move sang kênh."
+    },
+    {
+      question: "recv khác try_recv thế nào?",
+      options: ["try_recv tạo thêm đầu nhận.","recv có thể chặn; try_recv trả ngay.","recv không trả lỗi."],
+      correctIndex: 1,
+      explanation: "Chọn theo yêu cầu chờ hoặc kiểm tra nhanh."
+    },
+    {
+      question: "Vòng for trên rx kết thúc khi nào?",
+      options: ["Sau mỗi tin nhắn.","Khi một sender bất kỳ bị drop.","Khi các sender đều đóng và hàng đợi đã cạn."],
+      correctIndex: 2,
+      explanation: "Chừng nào có người gửi, kênh vẫn có thể nhận tin mới."
+    }
+  ]}
+/>
+
+Tiếp theo, [chia sẻ trạng thái với Mutex và Arc](/book/ch16-03-shared-state).

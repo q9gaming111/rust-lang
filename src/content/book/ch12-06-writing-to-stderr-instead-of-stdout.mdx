@@ -5,28 +5,119 @@ chapterNumber: "12.6"
 track: "practical"
 estimatedMinutes: 6
 summary: "Phân biệt stdout và stderr bằng macro eprintln! để người dùng chuyển hướng đầu ra dòng lệnh sạch sẽ."
-status: "draft"
-terms: ["macro"]
+status: "complete"
+terms: ["cargo","result","macro"]
 officialSlug: "ch12-06-writing-to-stderr-instead-of-stdout"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch12-06-writing-to-stderr-instead-of-stdout.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Redirecting Errors to Standard Error ↗</a>.
+Chương trình tìm kiếm thường được dùng ở giữa pipeline. Nếu thông báo lỗi nằm chung dòng với kết quả, lệnh kế tiếp có thể đọc nhầm nó thành dữ liệu. Ta dùng hai luồng chuẩn để tách hai vai trò.
+
+## Kiểm tra nơi thông báo lỗi đang được ghi
+
+### Chuyển hướng bằng toán tử lớn hơn
+
+Trước khi sửa `main` của bài 12.3, chạy lệnh dưới đây với số tham số không đủ. `>` ghi stdout vào tệp nên thông báo lỗi từ `println!` bị đưa vào `output.txt`. Cargo vẫn có thể in log biên dịch của chính nó ra stderr.
+
+<RustCodeBlock client:load
+  listing="Trước khi sửa"
+  language="bash"
+  runnable={false}
+  code={`cargo run > output.txt
+cat output.txt`}
+/>
+
+## In thông báo lỗi ra stderr
+
+Thay hai chỗ báo lỗi trong `src/main.rs` bằng `eprintln!`. Giữ `println!("{line}")` trong thư viện cho các dòng kết quả. Mã thoát vẫn bằng `1` khi cấu hình hoặc I/O thất bại.
+
+<RustCodeBlock client:load
+  listing="Listing 12-24"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{env, process};
+use minigrep::Config;
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let config = Config::build(&args).unwrap_or_else(|err| {
+        eprintln!("Problem parsing arguments: {err}");
+        process::exit(1);
+    });
+    if let Err(err) = minigrep::run(config) {
+        eprintln!("Application error: {err}");
+        process::exit(1);
+    }
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Sau khi sửa"
+  language="bash"
+  runnable={false}
+  code={`cargo run > output.txt
+cat output.txt
+cargo run -- to poem.txt > output.txt
+cat output.txt`}
+/>
+
+Khi thiếu tham số, tệp trống và terminal nhận lỗi nếu stderr chưa bị chuyển hướng. Khi truy vấn `to` thành công ở chế độ mặc định, tệp chứa hai dòng có `too` và `to be`. Dòng bắt đầu bằng `To` chỉ khớp khi bỏ phân biệt hoa thường.
+
+<Callout type="tip" title="Thiết kế để ghép pipeline">
+  stdout dành cho dữ liệu có thể chuyển sang lệnh khác, stderr cho lỗi và chẩn đoán. Có thể chuyển hướng hai luồng riêng bằng > out.txt và 2> error.txt.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="compare" title="Cùng ý tưởng ở ngôn ngữ khác">
+  eprintln! có vai trò tương tự console.error trong Node.js, sys.stderr trong Python, std::cerr trong C++ và os.Stderr trong Go.
+</Callout>
 
-Phân biệt stdout và stderr bằng macro eprintln! để người dùng chuyển hướng đầu ra dòng lệnh sạch sẽ.
+**Kiểm tra từng luồng**
 
-## Nội dung trọng tâm sẽ nắm vững
+Có thể ghi từng luồng vào một tệp để loại nhiễu từ màn hình. Chạy binary trực tiếp sau khi build nếu muốn tách riêng log của chương trình khỏi log của Cargo. Để kiểm thử tích hợp, dùng `Command::output` và so riêng `stdout`, `stderr` và `status`.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `stderr`, `stdout`, `eprintln`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+| Tình huống | stdout | stderr | Mã thoát |
+| --- | --- | --- | --- |
+| Thiếu tham số | Rỗng | Lỗi cấu hình | 1 |
+| Tệp không tồn tại | Rỗng | Lỗi đọc tệp | 1 |
+| Truy vấn không khớp | Rỗng | Rỗng | 0 |
+| Truy vấn khớp | Các dòng khớp | Rỗng | 0 |
 
-## Tài liệu gốc để đối chiếu ngay
+Phân biệt hai trường hợp stdout rỗng rất quan trọng: lỗi đọc tệp cần được báo để script xử lý, nhưng không khớp dòng nào vẫn là lần đọc hợp lệ theo hợp đồng của dự án này.
 
-- Trang chính thức của mục này: [Redirecting Errors to Standard Error — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch12-06-writing-to-stderr-instead-of-stdout.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+**Thử với pipeline**
+
+```bash
+cargo build
+target/debug/minigrep to poem.txt | wc -l
+target/debug/minigrep to missing.txt > matches.txt 2> errors.txt
+```
+
+Lệnh đếm nhận hai dòng kết quả khi `IGNORE_CASE` chưa được bật. Lệnh cuối tạo tệp kết quả rỗng và ghi nguyên nhân vào `errors.txt`. Nếu thử trên Windows, chạy `target/debug/minigrep.exe` và dùng lệnh đếm dòng tương ứng của PowerShell.
+
+Thông báo tiến độ, nếu có, cũng nên đi ra stderr. Một dòng trạng thái như “Đang tìm...” trong stdout sẽ biến thành một dòng thừa khi công cụ sau chỉ mong nhận dữ liệu khớp.
+
+## Tổng kết Chương 12
+
+Bạn đã đọc đối số và tệp, tách CLI khỏi thư viện, dùng test để thiết kế hàm tìm kiếm và cho người dùng điều khiển chế độ bằng biến môi trường. Khi dữ liệu kết quả và thông báo lỗi đi riêng, `minigrep` có thể kết hợp với các công cụ terminal khác.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Thiếu tham số và chuyển hướng stdout, lỗi đi đâu sau khi sửa?",
+      options: ["Vào cả hai luồng.","Ra stderr, tệp stdout trống.","Bị bỏ qua."],
+      correctIndex: 1,
+      explanation: "Toán tử > chỉ chuyển hướng stdout theo mặc định."
+    },
+    {
+      question: "Chỗ nào tiếp tục dùng println!?",
+      options: ["Lỗi parse tham số.","Lỗi đọc tệp.","Từng dòng khớp in từ run."],
+      correctIndex: 2,
+      explanation: "Các dòng khớp là dữ liệu mà pipeline sẽ nhận."
+    }
+  ]}
+/>
+
+Sang [Chương 13](/book/ch13-00-functional-features), bạn sẽ rút gọn cả xử lý đối số lẫn tìm kiếm bằng iterator.

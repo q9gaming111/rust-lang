@@ -5,34 +5,24 @@ chapterNumber: "21."
 track: "advanced"
 estimatedMinutes: 4
 summary: "Xây dựng máy chủ HTTP từ con số 0 bằng TCP listener, triển khai ThreadPool tùy chỉnh và tắt máy chủ êm ái (Graceful Shutdown)."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["cargo","thread-pool","drop","closure"]
 officialSlug: "ch21-00-final-project-a-web-server"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch21-00-final-project-a-web-server.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Final Project: Building a Multithreaded Web Server ↗</a>.
+Dự án cuối khóa ghép những phần bạn đã học thành một web server HTTP chạy trên máy cá nhân. Ta sẽ nghe kết nối TCP, đọc yêu cầu HTTP, gửi phản hồi HTML, đưa các yêu cầu vào <Term client:load id="thread-pool">thread pool</Term> rồi tắt máy chủ sau khi xử lý xong công việc đã nhận.
+
+Ta dùng thư viện chuẩn để quan sát đường đi từ socket đến một <Term client:load id="closure">closure</Term> do worker chạy. <Term client:load id="drop">Drop</Term> sẽ giúp biến việc rời phạm vi thành một quy trình dọn dẹp có thứ tự. Khi xây ứng dụng HTTP thực tế, bạn sẽ muốn các thư viện xử lý giao thức đầy đủ như hyper, axum hoặc actix-web. Những thư viện đó cũng liên hệ tới [async/await ở Chương 17](/book/ch17-00-async-await).
+
+<Callout type="tip" title="Khởi tạo dự án bằng cargo new hello">
+  Dùng <Term client:load id="cargo">Cargo</Term> với `cargo new hello`, vào thư mục `hello` rồi chạy `cargo run`. Các listing server được cung cấp để sao chép vì bài thực hành cần socket loopback `127.0.0.1:7878`, trình duyệt và tệp HTML nằm cạnh `Cargo.toml`.
 </Callout>
 
-## Mục tiêu bài học
+## Lộ trình Chương 21
 
-Xây dựng máy chủ HTTP từ con số 0 bằng TCP listener, triển khai ThreadPool tùy chỉnh và tắt máy chủ êm ái (Graceful Shutdown).
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `web server`, `http`, `tcp`, `threadpool`, `du an cuoi khoa`, `ch21`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[21.1 Xây dựng Web Server Đơn luồng](/book/ch21-01-single-threaded)**: Lắng nghe kết nối TCP bằng TcpListener, đọc yêu cầu HTTP và phản hồi trang HTML.
-- **[21.2 Nâng cấp thành Web Server Đa luồng](/book/ch21-02-multithreaded)**: Thiết kế ThreadPool với Worker, Arc&lt;Mutex&lt;Receiver&lt;Job&gt;&gt;&gt; để xử lý nhiều yêu cầu đồng thời an toàn.
-- **[21.3 Tắt máy chủ Êm ái và Dọn dẹp (Graceful Shutdown)](/book/ch21-03-graceful-shutdown-and-cleanup)**: Triển khai trait Drop cho ThreadPool để đóng kênh và chờ các luồng Worker hoàn tất công việc trước khi thoát.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Final Project: Building a Multithreaded Web Server — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch21-00-final-project-a-web-server.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+1. [Xây dựng web server đơn luồng](/book/ch21-01-single-threaded)
+2. [Phân công yêu cầu cho nhiều worker](/book/ch21-02-multithreaded)
+3. [Tắt máy chủ sau khi dọn dẹp](/book/ch21-03-graceful-shutdown-and-cleanup)

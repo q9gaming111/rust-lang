@@ -5,28 +5,245 @@ chapterNumber: "17.2"
 track: "performance"
 estimatedMinutes: 11
 summary: "Chạy đồng thời các tác vụ bất đồng bộ với spawn_task, join và giao tiếp qua async channels."
-status: "draft"
-terms: ["async-future"]
+status: "complete"
+terms: ["async-future","channel","move","ownership","thread"]
 officialSlug: "ch17-02-concurrency-with-async"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-02-concurrency-with-async.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Applying Concurrency with Async ↗</a>.
+Tác vụ async có thể được runtime lập lịch riêng, hoặc phối hợp nhiều future bên trong cùng một tác vụ. Cách chọn ảnh hưởng tuổi thọ của biến bắt giữ và cách ta chờ kết quả.
+
+## Tạo tác vụ mới với spawn_task
+
+`trpl::spawn_task` đưa một future cho runtime. Nếu khối chính kết thúc sớm, task còn lại có thể bị dừng khi runtime kết thúc. Trong ví dụ, drop JoinHandle không phải cách bảo đảm task xong. Hãy giữ handle và chờ nó để bảo đảm.
+
+<RustCodeBlock client:load
+  listing="Listing 17-6"
+  filename="src/main.rs"
+  runnable={false}
+  status="not_desired_behavior"
+  code={`use std::time::Duration;
+fn main() {
+    trpl::block_on(async {
+        let handle = trpl::spawn_task(async {
+            for n in 1..10 {
+                println!("Tác vụ con: {n}");
+                trpl::sleep(Duration::from_millis(40)).await;
+            }
+        });
+        for n in 1..5 {
+            println!("Tác vụ chính: {n}");
+            trpl::sleep(Duration::from_millis(40)).await;
+        }
+        drop(handle);
+    });
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 17-7"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::time::Duration;
+fn main() {
+    trpl::block_on(async {
+        let handle = trpl::spawn_task(async {
+            for n in 1..10 {
+                println!("Tác vụ con: {n}");
+                trpl::sleep(Duration::from_millis(40)).await;
+            }
+        });
+        for n in 1..5 {
+            println!("Tác vụ chính: {n}");
+            trpl::sleep(Duration::from_millis(40)).await;
+        }
+        handle.await.unwrap();
+    });
+}`}
+/>
+
+Để chạy hai future trong cùng một task, không cần tách spawn. `trpl::join` thăm dò cả hai nhánh và trả về khi cả hai hoàn tất. Kết quả hai nhánh có thể có kiểu khác nhau.
+
+<RustCodeBlock client:load
+  listing="Listing 17-8"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::time::Duration;
+fn main() {
+    trpl::block_on(async {
+        let first = async {
+            trpl::sleep(Duration::from_millis(50)).await;
+            4
+        };
+        let second = async { "sẵn sàng" };
+        assert_eq!(trpl::join(first, second).await, (4, "sẵn sàng"));
+    });
+}`}
+/>
+
+## Truyền dữ liệu giữa hai task bằng message passing
+
+Đầu gửi nhận dữ liệu theo giá trị như kênh ở Chương 16. Đầu nhận dùng `recv().await` để chờ mà không chiếm worker của runtime. Sau khi mọi sender bị drop và hàng đợi cạn, receiver trả None.
+
+<RustCodeBlock client:load
+  listing="Listing 17-9"
+  filename="src/main.rs"
+  runnable={false}
+  code={`fn main() {
+    trpl::block_on(async {
+        let (tx, mut rx) = trpl::channel();
+        tx.send(String::from("chào")).unwrap();
+        assert_eq!(rx.recv().await.as_deref(), Some("chào"));
+    });
+}`}
+/>
+
+### Các câu lệnh trong một khối async chạy tuần tự
+
+Dù timer yield cho runtime, phần nhận đặt sau vòng gửi không bắt đầu trước khi vòng gửi kết thúc. Listing 17-10 đợi vô hạn sau tin cuối vì tx vẫn còn. Thử với giới hạn thời gian của terminal; dừng chương trình sau khi quan sát.
+
+<RustCodeBlock client:load
+  listing="Listing 17-10"
+  filename="src/main.rs"
+  runnable={false}
+  status="not_desired_behavior"
+  code={`use std::time::Duration;
+fn main() {
+    trpl::block_on(async {
+        let (tx, mut rx) = trpl::channel();
+        for value in 1..=3 {
+            tx.send(value).unwrap();
+            trpl::sleep(Duration::from_millis(50)).await;
+        }
+        while let Some(value) = rx.recv().await {
+            println!("{value}");
+        }
+        drop(tx);
+    });
+}`}
+/>
+
+### Chuyển quyền sở hữu vào khối async bằng async move
+
+Tách hai future giúp nhận tin trong lúc đang gửi. Listing 17-11 vẫn đợi sau tin cuối vì future chỉ mượn tx, còn scope ngoài chờ `join` xong mới đến drop. Listing 17-12 chuyển tx vào future gửi; khi nhánh đó hoàn tất, tx được drop và bên nhận thoát.
+
+<RustCodeBlock client:load
+  listing="Listing 17-11"
+  filename="src/main.rs"
+  runnable={false}
+  status="not_desired_behavior"
+  code={`use std::time::Duration;
+fn main() {
+    trpl::block_on(async {
+        let (tx, mut rx) = trpl::channel();
+        let send = async {
+            for value in 1..=3 {
+                tx.send(value).unwrap();
+                trpl::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        let receive = async {
+            while let Some(value) = rx.recv().await {
+                println!("{value}");
+            }
+        };
+        trpl::join(send, receive).await;
+        drop(tx);
+    });
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 17-12"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::time::Duration;
+fn main() {
+    trpl::block_on(async {
+        let (tx, mut rx) = trpl::channel();
+        let send = async move {
+            for value in 1..=3 {
+                tx.send(value).unwrap();
+                trpl::sleep(Duration::from_millis(50)).await;
+            }
+        };
+        let receive = async {
+            while let Some(value) = rx.recv().await {
+                println!("{value}");
+            }
+        };
+        trpl::join(send, receive).await;
+    });
+}`}
+/>
+
+### Chờ nhiều future cùng lúc bằng trpl::join!
+
+Clone sender cho nhà sản xuất thứ hai. Cả hai khối dùng async move để nhận đầu gửi riêng. Macro `join!` nhận các future riêng lẻ và trả tuple kết quả; macro đã chờ các nhánh nên không thêm `.await` sau lời gọi.
+
+<RustCodeBlock client:load
+  listing="Listing 17-13"
+  filename="src/main.rs"
+  runnable={false}
+  code={`fn main() {
+    trpl::block_on(async {
+        let (tx, mut rx) = trpl::channel();
+        let tx1 = tx.clone();
+        let first = async move {
+            tx1.send(1).unwrap();
+            trpl::yield_now().await;
+            tx1.send(3).unwrap();
+        };
+        let second = async move {
+            tx.send(2).unwrap();
+            tx.send(4).unwrap();
+        };
+        let receive = async {
+            let mut values = Vec::new();
+            while let Some(value) = rx.recv().await {
+                values.push(value);
+            }
+            values.sort_unstable();
+            values
+        };
+        let (_, _, values) = trpl::join!(first, second, receive);
+        assert_eq!(values, vec![1, 2, 3, 4]);
+    });
+}`}
+/>
+
+<Callout type="warning" title="Kênh đóng khi đầu gửi cuối cùng biến mất">
+  Xem phạm vi từng sender khi vòng recv không thoát. Thêm timer có thể khoanh vùng vấn đề, nhưng sửa quyền sở hữu hoặc drop sender mới loại nguyên nhân chờ vô hạn.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="compare" title="Join không nhất thiết tạo hai OS thread">
+  Join phối hợp việc thăm dò các future trong cùng task. Spawn tạo task do runtime quản lý độc lập. Hai cách đều có thể đồng thời ngay cả khi runtime chỉ dùng một luồng.
+</Callout>
 
-Chạy đồng thời các tác vụ bất đồng bộ với spawn_task, join và giao tiếp qua async channels.
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao 17-11 chờ mãi sau tin cuối?",
+      options: ["tx vẫn sống ở scope ngoài khi join đang đợi receiver.","recv tự mở một kênh mới.","join đảo thứ tự các tin."],
+      correctIndex: 0,
+      explanation: "Receiver đợi tới khi mọi sender đã drop."
+    },
+    {
+      question: "async move sửa 17-12 bằng cách nào?",
+      options: ["Tự clone receiver.","Chuyển tx vào future gửi để nó được dọn khi nhánh gửi xong.","Buộc sender giữ tài nguyên đến hết main."],
+      correctIndex: 1,
+      explanation: "Đầu gửi cuối cùng được drop trước lúc join cần bên nhận hoàn tất."
+    },
+    {
+      question: "Khi nào chọn join! thay cho join hai đối số?",
+      options: ["Khi muốn lấy kết quả bên chạy nhanh nhất.","Khi muốn dừng ngay khối chính.","Khi cần chờ nhiều future riêng lẻ và lấy kết quả của chúng."],
+      correctIndex: 2,
+      explanation: "join! phối hợp các nhánh và đợi mọi nhánh hoàn thành."
+    }
+  ]}
+/>
 
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `async concurrency`, `join`, `async channel`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Applying Concurrency with Async — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-02-concurrency-with-async.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [nhường runtime và xây dựng timeout](/book/ch17-03-more-futures).

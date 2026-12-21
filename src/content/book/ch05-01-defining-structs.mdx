@@ -4,29 +4,213 @@ originalTitle: "Defining and Instantiating Structs"
 chapterNumber: "5.1"
 track: "core"
 estimatedMinutes: 8
-summary: "Khai báo Struct thường, Tuple Struct, Unit-like Struct, cú pháp rút gọn field init và struct update syntax (..)."
-status: "draft"
-terms: []
+summary: "Khai báo Struct thường, Tuple Struct, Unit-like Struct, cú pháp rút gọn field init, struct update syntax (..) và quy tắc Ownership của từng trường."
+status: "complete"
+terms: ["struct", "ownership", "mutable", "move", "copy", "lifetime", "trait"]
 officialSlug: "ch05-01-defining-structs"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch05-01-defining-structs.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Defining and Instantiating Structs ↗</a>.
+Giống như Tuple, các thành phần bên trong một <Term client:load id="struct">Struct</Term> có thể mang nhiều kiểu dữ liệu khác nhau. Nhưng ưu điểm lớn nhất của Struct là bạn **đặt tên cho từng mảnh dữ liệu** (gọi là *field* — trường), giúp việc đọc, khởi tạo và bảo trì không còn phụ thuộc vào thứ tự vị trí.
+
+## Định nghĩa và khởi tạo một Struct
+
+Để định nghĩa một Struct, ta dùng từ khóa `struct`, theo sau là tên kiểu viết theo quy ước `PascalCase`. Bên trong cặp ngoặc nhọn là danh sách các trường viết theo `snake_case` kèm kiểu dữ liệu bắt buộc. Khi khởi tạo một **thực thể (instance)**, bạn cung cấp đầy đủ giá trị cho mọi trường theo dạng `ten_truong: gia_tri` (không bắt buộc đúng thứ tự khai báo).
+
+Để truy cập hoặc sửa trường, ta dùng toán tử dấu chấm `.`. Lưu ý một nguyên tắc thiết kế quan trọng của Rust: **tính <Term client:load id="mutable">khả biến (`mut`)</Term> áp dụng cho toàn bộ thực thể** — Rust không cho phép đánh dấu chỉ một vài trường riêng lẻ là `mut`.
+
+<RustCodeBlock client:load listing="Listing 5-1, 5-2 và 5-3" filename="src/main.rs"
+  caption="Định nghĩa struct User, khởi tạo thực thể khả biến user1 và cập nhật trường email"
+  code={`struct User {
+    active: bool,
+    username: String,
+    email: String,
+    sign_in_count: u64,
+}
+
+fn main() {
+    let mut user1 = User {
+        active: true,
+        username: String::from("an_rustacean"),
+        email: String::from("an@example.com"),
+        sign_in_count: 1,
+    };
+
+    user1.email = String::from("an.moi@example.com");
+    println!("Người dùng: {} ({}) | active={} | đăng nhập={}",
+        user1.username, user1.email, user1.active, user1.sign_in_count);
+}`}
+/>
+
+## Rút gọn khởi tạo trường (Field Init Shorthand)
+
+Listing 5-4 dùng cách viết đầy đủ `User { active: true, username: username, email: email, sign_in_count: 1 }`. Vì hai tham số trùng tên trường, Listing 5-5 có thể viết gọn thành `username` và `email`. Hai cách khởi tạo cho cùng kết quả.
+
+<RustCodeBlock client:load listing="Listing 5-4 và 5-5" filename="src/main.rs"
+  caption="Hàm build_user dùng Field Init Shorthand khi tên tham số trùng khít với tên trường"
+  code={`# struct User { active: bool, username: String, email: String, sign_in_count: u64 }
+fn build_user(email: String, username: String) -> User {
+    User {
+        active: true,
+        username,
+        email,
+        sign_in_count: 1,
+    }
+}
+
+fn main() {
+    let u = build_user(String::from("binh@example.com"), String::from("binh_dev"));
+    println!("Tạo thành công: {} ({}) [active={}, lần={}]",
+        u.username, u.email, u.active, u.sign_in_count);
+}`}
+/>
+
+## Tạo thực thể mới từ thực thể cũ với Struct Update Syntax (`..`)
+
+Trong Listing 5-6, ta điền email mới và viết tường minh `active: user1.active`, `username: user1.username` và `sign_in_count: user1.sign_in_count`. Listing 5-7 dùng **cú pháp cập nhật struct** để điền ba trường này bằng `..user1` ở cuối danh sách trường.
+
+Hãy để ý thật kỹ cách `..` tương tác với <Term client:load id="ownership">Ownership</Term>: toán tử `..` hoạt động y hệt phép gán `=`. Với các trường triển khai <Term client:load id="copy">`Copy`</Term> như `active: bool` hay `sign_in_count: u64`, giá trị được sao chép. Ngược lại, với trường sở hữu bộ nhớ Heap như `username: String`, quyền sở hữu bị <Term client:load id="move">Move</Term> sang `user2`!
+
+<RustCodeBlock client:load listing="Listing 5-6 và 5-7" filename="src/main.rs"
+  caption="Dùng ..user1: user1.username bị move sang user2, nhưng user1.email và các trường Copy vẫn hợp lệ"
+  code={`# struct User { active: bool, username: String, email: String, sign_in_count: u64 }
+fn main() {
+    let user1 = User {
+        email: String::from("an@example.com"),
+        username: String::from("an_rustacean"),
+        active: true,
+        sign_in_count: 1,
+    };
+
+    let user2 = User {
+        email: String::from("moi@example.com"),
+        ..user1
+    };
+
+    println!("user2: {} ({})", user2.username, user2.email);
+    // Partial move: user1.email không bị move nên vẫn đọc được bình thường!
+    println!("Email cũ của user1: {} (active={})", user1.email, user1.active);
+    println!("Lượt đăng nhập user2: {} (active={})", user2.sign_in_count, user2.active);
+}`}
+/>
+
+Nếu ta cố truy cập lại `user1.username` (hoặc dùng trọn vẹn biến `user1`) sau khi trường `username` đã bị chuyển sang `user2`, trình biên dịch lập tức ngăn chặn với mã lỗi `E0382`:
+
+<RustCodeBlock client:load status="does_not_compile"
+  caption="Lỗi E0382: không thể mượn user1.username sau khi trường này đã bị move sang user2"
+  code={`# struct User { active: bool, username: String, email: String, sign_in_count: u64 }
+fn main() {
+    let user1 = User {
+        email: String::from("an@example.com"),
+        username: String::from("an_rustacean"),
+        active: true,
+        sign_in_count: 1,
+    };
+    let user2 = User { email: String::from("moi@example.com"), ..user1 };
+    println!("{} và {}", user1.username, user2.email);
+}`}
+/>
+
+<MemoryDiagram
+  variant="struct-partial-move"
+  caption="Partial Move sau ..user1: trường Copy được sao chép, user1.email vẫn thuộc user1, chỉ riêng user1.username bị chuyển quyền sở hữu sang user2."
+/>
+
+<Callout type="warning" title="Cẩn thận phép Move ngầm khi dùng Struct Update Syntax (..)">
+  Toán tử <code>..user1</code> <strong>không tự động gọi</strong> <code>.clone()</code> lên các trường Heap. Nếu bạn cấp giá trị mới cho cả <code>email</code> lẫn <code>username</code> và chỉ lấy lại <code>active</code> cùng <code>sign_in_count</code> (đều là <code>Copy</code>), thì toàn bộ <code>user1</code> vẫn hợp lệ hoàn toàn sau lệnh khởi tạo <code>user2</code>!
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="compare" title="Struct Update (..) khác Object Spread của JavaScript">
+  Trong JavaScript/TypeScript, viết <code>const user2 = {'{ ...user1, email: "moi" }'}</code> chỉ sao chép nông tham chiếu và <code>user1</code> vẫn dùng bình thường. Trong Rust, vì cú pháp cập nhật tuân theo quy tắc sở hữu của phép gán, mọi trường không triển khai <code>Copy</code> được kéo qua <code>..user1</code> sẽ bị <strong>move</strong> khỏi <code>user1</code> để ngăn lỗi <em>double free</em>.
+</Callout>
 
-Khai báo Struct thường, Tuple Struct, Unit-like Struct, cú pháp rút gọn field init và struct update syntax (..).
+## Tuple Structs: Không cần tên trường nhưng tạo kiểu riêng biệt
 
-## Nội dung trọng tâm sẽ nắm vững
+Rust hỗ trợ **Tuple Struct** — có tên kiểu riêng như Struct nhưng các trường không cần đặt tên, chỉ khai báo kiểu theo thứ tự giống Tuple. Dù `Color` và `Point` đều chứa ba giá trị `(i32, i32, i32)`, chúng là **hai kiểu hoàn toàn độc lập**: hàm nhận tham số `Point` sẽ từ chối `Color` ngay lúc biên dịch. Trong Rust 2024, lưu ý rằng khi phân rã (*destructuring*) một Tuple Struct, bạn **bắt buộc nêu tên kiểu** ở vế trái: `let Point(x, y, z) = origin;`.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `defining structs`, `tuple struct`, `unit struct`, `field init`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<RustCodeBlock client:load listing="Listing 5-8" filename="src/main.rs"
+  caption="Định nghĩa hai Tuple Struct riêng biệt Color và Point, truy cập bằng chỉ số và destructuring"
+  code={`struct Color(i32, i32, i32);
+struct Point(i32, i32, i32);
 
-## Tài liệu gốc để đối chiếu ngay
+fn main() {
+    let black = Color(0, 0, 0);
+    let origin = Point(10, 20, 30);
+    println!("Màu đen RGB({}, {}, {})", black.0, black.1, black.2);
+    let Point(x, y, z) = origin; // Destructuring bắt buộc kèm tên kiểu
+    println!("Tọa độ điểm: x={x}, y={y}, z={z}");
+}`}
+/>
 
-- Trang chính thức của mục này: [Defining and Instantiating Structs — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch05-01-defining-structs.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+## Unit-Like Structs không có trường nào
+
+Bạn cũng có thể định nghĩa Struct không có trường nào gọi là **Unit-Like Struct** (tương tự kiểu đơn vị `()`). Chúng có kích thước **0 byte** (*Zero-Sized Type*) và rất hữu ích khi muốn triển khai một <Term client:load id="trait">Trait</Term> lên một kiểu mà không cần lưu trạng thái bên trong (xem thêm ở [Bài 10.2](/book/ch10-02-traits)).
+
+<RustCodeBlock client:load listing="Listing 5-9" filename="src/main.rs"
+  caption="Định nghĩa và khởi tạo Unit-like Struct AlwaysEqual không tốn byte nào trên bộ nhớ"
+  code={`struct AlwaysEqual;
+
+fn main() {
+    let _subject = AlwaysEqual;
+    println!("Kích thước AlwaysEqual: {} byte", std::mem::size_of::<AlwaysEqual>());
+}`}
+/>
+
+## Quyền sở hữu dữ liệu bên trong Struct (Ownership of Struct Data)
+
+Vì sao `struct User` ở đầu bài dùng kiểu sở hữu `String` thay vì lát cắt mượn `&str`? Ta muốn mỗi thực thể `User` **sở hữu trọn vẹn dữ liệu của chính nó** để mọi trường luôn hợp lệ chừng nào thực thể `User` còn tồn tại. Struct vẫn có thể lưu tham chiếu, nhưng bắt buộc phải khai báo <Term client:load id="lifetime">vòng đời tham chiếu (`'a` — Lifetime)</Term> (học sâu ở [Bài 10.3](/book/ch10-03-lifetime-syntax)). Nếu khai báo `&str` mà thiếu lifetime, `rustc` sẽ báo lỗi `E0106`:
+
+<RustCodeBlock client:load listing="Listing 5-10" status="does_not_compile"
+  caption="Thiếu chú thích vòng đời (lifetime) khi khai báo trường &str trong Struct gây lỗi E0106"
+  code={`struct User {
+    active: bool,
+    username: &str,
+    email: &str,
+    sign_in_count: u64,
+}
+fn main() {
+    let _u = User { active: true, username: "an", email: "an@ex.com", sign_in_count: 1 };
+}`}
+/>
+
+<LessonQuiz client:load title="Kiểm tra nhanh Bài 5.1 (Định nghĩa Struct)"
+  questions={[
+    {
+      question: "Trong Rust, bạn có thể đánh dấu chỉ một trường `email` của biến `user1` là `mut` còn các trường khác giữ bất biến không?",
+      options: [
+        "Có, chỉ cần viết `mut email: String` ngay trong định nghĩa `struct User`",
+        "Không, tính khả biến áp dụng cho toàn bộ thực thể (`let mut user1 = ...`), không cho phép đánh dấu từng trường riêng lẻ",
+        "Chỉ được phép với các trường triển khai trait `Copy`"
+      ],
+      correctIndex: 1,
+      explanation: "Rust quy định tính khả biến ở cấp độ binding biến của cả thực thể (`let mut user1`). Bạn không thể khai báo từ khóa `mut` cho từng field riêng trong định nghĩa struct."
+    },
+    {
+      question: "Cho `struct User` có `username: String`, `email: String`, `active: bool`. Sau lệnh `let user2 = User { email: String::from(\"new@ex.com\"), ..user1 };`, phát biểu nào ĐÚNG?",
+      options: [
+        "Toàn bộ các trường của `user1` đều được `.clone()` tự động nên `user1` vẫn dùng đầy đủ như cũ",
+        "`user1.username` bị move sang `user2` nên không dùng được trọn vẹn `user1` hay `user1.username` nữa, nhưng `user1.email` và `user1.active` vẫn hợp lệ",
+        "Mọi trường của `user1` kể cả `user1.email` đều bị xóa sạch khỏi bộ nhớ"
+      ],
+      correctIndex: 1,
+      explanation: "Struct Update Syntax (`..user1`) sao chép các trường `Copy` (`active`) và move các trường không `Copy` (`username`). Riêng `user1.email` không bị chuyển đi nên vẫn đọc được (partial move)."
+    },
+    {
+      question: "Cho `struct Color(i32, i32, i32);` và `struct Point(i32, i32, i32);`. Bạn có thể truyền biến kiểu `Color` vào hàm nhận tham số kiểu `Point` không?",
+      options: [
+        "Có, vì cả hai đều có cùng cấu trúc `(i32, i32, i32)`",
+        "Không, mỗi Tuple Struct tạo ra một kiểu hoàn toàn độc lập dù cùng kiểu các trường bên trong",
+        "Chỉ được phép nếu có chú thích lifetime"
+      ],
+      correctIndex: 1,
+      explanation: "Rust sử dụng hệ thống định kiểu danh nghĩa (nominal typing): `Color` và `Point` là hai kiểu khác nhau hoàn toàn, giúp trình biên dịch ngăn lỗi truyền nhầm màu sắc vào chỗ cần tọa độ."
+    }
+  ]}
+/>
+
+Nắm vững cách định nghĩa các loại Struct rồi, hãy bước sang [Bài 5.2](/book/ch05-02-example-structs) để xem Struct giúp tái cấu trúc một chương trình thực tế trở nên sáng sủa và dễ gỡ lỗi hơn như thế nào!

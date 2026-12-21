@@ -5,28 +5,225 @@ chapterNumber: "11.1"
 track: "practical"
 estimatedMinutes: 10
 summary: "Thuộc tính #[test], các macro assert!, assert_eq!, assert_ne!, kiểm tra #[should_panic] và test trả về Result."
-status: "draft"
-terms: ["result", "panic", "macro"]
+status: "complete"
+terms: ["cargo","macro","panic","result"]
 officialSlug: "ch11-01-writing-tests"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch11-01-writing-tests.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — How to Write Tests ↗</a>.
+Trình biên dịch bảo đảm nhiều thuộc tính về kiểu và an toàn bộ nhớ. Một phép tính hoàn toàn đúng kiểu vẫn có thể ra kết quả sai. Ta dùng test để ghi lại kết quả cần giữ khi sửa chương trình.
+
+## Cấu trúc một hàm test
+
+### Khởi tạo thư viện mẫu
+
+Chạy `cargo new adder --lib` rồi vào thư mục `adder`. Template hiện tại dùng `u64` cho cả hai đối số và kết quả. Macro `assert_eq!` so kết quả thật với kết quả mong đợi.
+
+<RustCodeBlock client:load
+  listing="Listing 11-1"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub fn add(left: u64, right: u64) -> u64 {
+    left + right
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_works() {
+        let result = add(2, 2);
+        assert_eq!(result, 4);
+    }
+}`}
+/>
+
+### Đọc kết quả và tạo một test thất bại
+
+<Term client:load id="cargo">Cargo</Term> biên dịch mã thành chương trình kiểm thử riêng. `#[test]` đánh dấu hàm để harness tìm và chạy. Khi `cargo test` báo `1 passed`, ta biết hàm đó đã kết thúc mà không panic. Đoạn mã sau thêm một hàm test ở phạm vi gốc của tệp để quan sát báo cáo có tên test, vị trí và nội dung lỗi.
+
+<RustCodeBlock client:load
+  listing="Listing 11-3"
+  filename="src/lib.rs"
+  runnable={false}
+  status="panics"
+  code={`pub fn add(left: u64, right: u64) -> u64 {
+    left + right
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_works() {
+        let result = add(2, 2);
+        assert_eq!(result, 4);
+    }
+}
+
+#[test]
+fn another() {
+    panic!("Make this test fail");
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Ví dụ đầu ra khi có test thất bại"
+  language="text"
+  runnable={false}
+  code={`running 2 tests
+test tests::it_works ... ok
+test another ... FAILED
+
+failures:
+    another
+
+test result: FAILED. 1 passed; 1 failed`}
+/>
+
+## Kiểm tra boolean với assert!
+
+Dùng <Term client:load id="macro">macro</Term> `assert!` khi biểu thức đã trả `bool`. Kiểm tra cả hai chiều của quan hệ chứa để lỗi đảo dấu không thể qua tất cả trường hợp.
+
+<RustCodeBlock client:load
+  listing="Listing 11-5 và 11-6"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`struct Rectangle { width: u32, height: u32 }
+impl Rectangle {
+    fn can_hold(&self, other: &Self) -> bool {
+        self.width > other.width && self.height > other.height
+    }
+}
+#[test]
+fn larger_can_hold_smaller() {
+    let larger = Rectangle { width: 8, height: 7 };
+    let smaller = Rectangle { width: 5, height: 1 };
+    assert!(larger.can_hold(&smaller));
+}
+#[test]
+fn smaller_cannot_hold_larger() {
+    let larger = Rectangle { width: 8, height: 7 };
+    let smaller = Rectangle { width: 5, height: 1 };
+    assert!(!smaller.can_hold(&larger));
+}`}
+/>
+
+Đổi riêng dấu `>` ở phép so chiều rộng thành `<` rồi chạy lại. Test hình lớn chứa hình nhỏ sẽ thất bại, chỉ thẳng vào điều kiện cần xem. Khôi phục phép so trước khi tiếp tục.
+
+## Kiểm tra bằng nhau với assert_eq! và assert_ne!
+
+Hai macro dùng phép so sánh của `PartialEq` và cần `Debug` để in các giá trị khi lỗi. Rust thường giúp triển khai chúng bằng `#[derive(PartialEq, Debug)]` nếu mọi trường hỗ trợ.
+
+<RustCodeBlock client:load
+  listing="Listing 11-7"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub fn add_two(a: usize) -> usize { a + 2 }
+
+#[test]
+fn adds_two() {
+    assert_eq!(add_two(2), 4);
+    assert_ne!(add_two(2), 2);
+}`}
+/>
+
+<Callout type="tip" title="Đọc left và right">
+  Nếu đổi thân hàm thành a + 3, assertion đầu báo left: 5 và right: 4. Trật tự so sánh không làm đổi kết quả, nhưng đặt giá trị thật ở trước giúp chẩn đoán nhất quán.
 </Callout>
 
-## Mục tiêu bài học
+## Thêm thông báo lỗi tùy chỉnh
 
-Thuộc tính #[test], các macro assert!, assert_eq!, assert_ne!, kiểm tra #[should_panic] và test trả về Result.
+Sau đối số bắt buộc, có thể đưa chuỗi định dạng và giá trị bổ sung vào `assert!` hoặc `assert_eq!`. Thông báo nên ghi bối cảnh của dữ liệu thử để lỗi dễ tái lập.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Bối cảnh khi assertion thất bại"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`#[test]
+fn greeting_contains_name() {
+    let name = "Linh";
+    let greeting = format!("Chào {name}");
+    assert!(greeting.contains(name), "Lời chào thiếu {name}: {greeting}");
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `assert`, `assert_eq`, `should_panic`, `test`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+## Kiểm tra panic với should_panic
 
-## Tài liệu gốc để đối chiếu ngay
+### Xác minh nguyên nhân bằng expected
 
-- Trang chính thức của mục này: [How to Write Tests — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch11-01-writing-tests.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+`#[should_panic]` xem test là thành công nếu hàm panic. Thêm `expected` để kiểm tra chuỗi con trong thông điệp, tránh test xanh do lỗi xảy ra ở một lệnh khác. Đây là một tình huống dùng <Term client:load id="panic">panic</Term> có chủ ý trong test.
+
+<RustCodeBlock client:load
+  listing="Listing 11-8 và 11-9"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`struct Guess { value: i32 }
+impl Guess {
+    fn new(value: i32) -> Self {
+        if value < 1 { panic!("Guess must be at least 1"); }
+        if value > 100 { panic!("Guess must be less than or equal to 100"); }
+        Self { value }
+    }
+}
+#[test]
+#[should_panic(expected = "less than or equal to 100")]
+fn greater_than_100() {
+    let _guess = Guess::new(200);
+}
+#[test]
+fn accepts_lower_bound() {
+    assert_eq!(Guess::new(1).value, 1);
+}`}
+/>
+
+<Callout type="warning" title="Panic sai lý do cũng có thể làm test qua">
+  Thử thay nhầm thông báo của hai nhánh rồi chạy lại. Test có expected sẽ bắt lỗi ngay cả khi chương trình vẫn panic cho 200.
+</Callout>
+
+## Dùng Result trong test
+
+Test có thể trả <Term client:load id="result">Result</Term> để dùng toán tử `?` cho bước chuẩn bị. `Ok(())` được tính là thành công, còn `Err` là thất bại. Để khẳng định một hàm trả lỗi như mong đợi, kiểm tra `is_err()` hoặc đối sánh biến thể thay cho `should_panic`.
+
+<RustCodeBlock client:load
+  listing="Test trả Result"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`#[test]
+fn accepts_number() -> Result<(), std::num::ParseIntError> {
+    let number: u32 = "42".parse()?;
+    assert_eq!(number, 42);
+    Ok(())
+}`}
+/>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Struct dùng trong assert_eq! cần hai trait nào?",
+      options: ["PartialEq và Debug.","Copy và Clone.","Display và Default."],
+      correctIndex: 0,
+      explanation: "Macro so sánh bằng PartialEq và in chẩn đoán bằng Debug."
+    },
+    {
+      question: "expected của should_panic có tác dụng gì?",
+      options: ["Tự sinh panic nếu hàm không làm vậy.","Chuyển panic thành Result.","Kiểm tra chuỗi con trong thông báo panic."],
+      correctIndex: 2,
+      explanation: "Kiểm tra thông điệp giúp phân biệt hai nhánh panic khác nhau."
+    },
+    {
+      question: "Một test trả Err được tính thế nào?",
+      options: ["Thất bại.","Bỏ qua.","Thành công nếu không panic."],
+      correctIndex: 0,
+      explanation: "Harness xem Ok(()) là thành công và Err là thất bại."
+    }
+  ]}
+/>
+
+Tiếp theo: [đọc đầu ra và điều khiển cargo test](/book/ch11-02-running-tests).

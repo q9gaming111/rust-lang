@@ -5,34 +5,24 @@ chapterNumber: "8."
 track: "practical"
 estimatedMinutes: 4
 summary: "Lưu trữ dữ liệu kích thước động trên Heap với ba cấu trúc phổ biến nhất trong thư viện chuẩn: Vec, String và HashMap."
-status: "draft"
-terms: ["heap"]
+status: "complete"
+terms: ["heap", "stack", "ownership", "vector", "utf-8", "hashmap"]
 officialSlug: "ch08-00-common-collections"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch08-00-common-collections.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Common Collections ↗</a>.
+Thư viện chuẩn Rust cung cấp nhiều cấu trúc dữ liệu rất hữu ích gọi là **bộ sưu tập (*collections*)**. Khác với kiểu Tuple và Array ở Chương 3 vốn có kích thước cố định trên <Term client:load id="stack">Stack</Term>, dữ liệu mà các bộ sưu tập này trỏ tới được lưu trên <Term client:load id="heap">Heap</Term>. Nhờ vậy, lượng dữ liệu không cần biết trước lúc biên dịch mà có thể **tăng trưởng hoặc thu hẹp linh hoạt** ngay khi chương trình đang chạy.
+
+Trong Chương 8 — chương mở đầu của **Chặng 3: Xây dựng Ứng dụng Thực tế** — chúng ta sẽ nắm vững ba bộ sưu tập được sử dụng trong hơn 90% chương trình Rust thực tế:
+
+1. **[8.1 Lưu danh sách giá trị với Vectors](/book/ch08-01-vectors)**: Làm việc với <Term client:load id="vector">`Vec<T>`</Term> để lưu dãy giá trị cùng kiểu liền kề trên Heap, đọc phần tử an toàn với `.get()`, hiểu cơ chế cấp phát lại bộ nhớ và dùng `Enum` để chứa nhiều kiểu dữ liệu.
+2. **[8.2 Lưu văn bản UTF-8 với Strings](/book/ch08-02-strings)**: Giải mã bản chất chuỗi <Term client:load id="utf-8">UTF-8</Term> trong Rust, lý do Rust cấm đánh chỉ mục trực tiếp `s[0]` (đặc biệt quan trọng với tiếng Việt có dấu), và cách xử lý theo bytes, `char` hay grapheme clusters.
+3. **[8.3 Lưu cặp Khóa–Giá trị với Hash Maps](/book/ch08-03-hash-maps)**: Sử dụng <Term client:load id="hashmap">`HashMap<K, V>`</Term> để ánh xạ khóa sang giá trị, nắm quy tắc <Term client:load id="ownership">Ownership</Term> khi chèn dữ liệu và làm chủ mẫu `.entry().or_insert()` cực kỳ mạnh mẽ.
+
+Ngoài ba cấu trúc cốt lõi này, mô-đun `std::collections` còn cung cấp `VecDeque`, `LinkedList`, `BTreeMap`, `HashSet` và `BinaryHeap` cho những bài toán chuyên biệt hơn.
+
+<Callout type="tip" title="Điểm chạm thực chiến giữa Ownership và Collections">
+  Chương 8 là nơi bạn lần đầu áp dụng trọn vẹn <strong>Ownership</strong>, <strong>Borrowing</strong>, <code>Option&lt;T&gt;</code> và <code>Enum</code> vào các cấu trúc dữ liệu động thực tế. Hãy chú ý kỹ cơ chế cấp phát lại Heap của <code>Vec&lt;T&gt;</code> ở bài 8.1 và bài học xử lý <strong>tiếng Việt có dấu UTF-8</strong> ở bài 8.2 — đó là những điểm tạo nên khác biệt lớn khi viết phần mềm thực tế bằng Rust!
 </Callout>
-
-## Mục tiêu bài học
-
-Lưu trữ dữ liệu kích thước động trên Heap với ba cấu trúc phổ biến nhất trong thư viện chuẩn: Vec, String và HashMap.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `collections`, `vec`, `string`, `hashmap`, `bo suu tap`, `ch08`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[8.1 Lưu danh sách giá trị với Vectors](/book/ch08-01-vectors)**: Tạo, cập nhật, đọc phần tử an toàn với .get(), duyệt Vec&lt;T&gt; và dùng Enum để chứa nhiều kiểu trong một Vector.
-- **[8.2 Lưu văn bản UTF-8 với Strings](/book/ch08-02-strings)**: Vì sao Rust không cho phép đánh chỉ mục trực tiếp chuỗi UTF-8, phân biệt bytes, scalar values và grapheme clusters.
-- **[8.3 Lưu cặp Khóa–Giá trị với Hash Maps](/book/ch08-03-hash-maps)**: Sử dụng HashMap&lt;K, V&gt;, quyền sở hữu với khóa/giá trị và mẫu .entry().or_insert() cực kỳ tiện dụng.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Common Collections — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch08-00-common-collections.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

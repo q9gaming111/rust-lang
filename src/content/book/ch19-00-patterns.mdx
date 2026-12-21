@@ -5,34 +5,26 @@ chapterNumber: "19."
 track: "advanced"
 estimatedMinutes: 4
 summary: "Làm chủ toàn bộ cú pháp khớp mẫu mạnh mẽ của Rust: từ phá vỡ cấu trúc (destructuring) đến match guards."
-status: "draft"
-terms: ["pattern-matching"]
+status: "complete"
+terms: ["pattern-matching","enum","ownership","option"]
 officialSlug: "ch19-00-patterns"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch19-00-patterns.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Patterns and Matching ↗</a>.
+Một <Term client:load id="pattern-matching">pattern</Term> mô tả hình dạng của dữ liệu. Nó có thể chọn biến thể, lấy một số trường hoặc bỏ qua phần còn lại. Dùng pattern đúng chỗ giúp người đọc thấy những trường hợp được xử lý ngay trong cú pháp.
+
+Trong một <Term client:load id="enum">enum</Term> như <Term client:load id="option">Option</Term>, chọn Some để lấy giá trị, chọn None để diễn đạt cách xử lý khi không có dữ liệu.
+
+Chương 6 đã dùng match và if let với enum. Chương này hệ thống hóa mọi nơi pattern xuất hiện; sau đó bạn sẽ phân biệt trường hợp buộc khớp và học cách kết hợp nhiều mẫu để mô tả dữ liệu có cấu trúc.
+
+<Callout type="tip" title="Dùng Chương 19 như sổ tay cú pháp">
+  Khi cần `@`, `..` hoặc match guard, quay lại Bài 19.3. Bắt đầu bằng việc chọn biến thể cần khớp, trường cần dùng và kết quả dành cho các mẫu còn lại.
 </Callout>
 
-## Mục tiêu bài học
+## Lộ trình Chương 19
 
-Làm chủ toàn bộ cú pháp khớp mẫu mạnh mẽ của Rust: từ phá vỡ cấu trúc (destructuring) đến match guards.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `patterns`, `matching`, `khop mau`, `ch19`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[19.1 Mọi nơi Patterns có thể được sử dụng](/book/ch19-01-all-the-places-for-patterns)**: Tổng hợp vị trí dùng pattern: match, if let, while let, for, câu lệnh let và tham số hàm.
-- **[19.2 Refutability: Khi một Pattern có thể Không khớp](/book/ch19-02-refutability)**: Phân biệt pattern có thể thất bại (refutable) và luôn khớp (irrefutable) để hiểu lỗi biên dịch.
-- **[19.3 Cú pháp Pattern Đầy đủ](/book/ch19-03-pattern-syntax)**: Khớp literal, dải giá trị (..=), destructuring struct/enum, bỏ qua với _ / .., match guards và toán tử @.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Patterns and Matching — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch19-00-patterns.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+1. [Các vị trí dùng pattern](/book/ch19-01-all-the-places-for-patterns)
+2. [Tính có thể thất bại của pattern](/book/ch19-02-refutability)
+3. [Cú pháp pattern và match guard](/book/ch19-03-pattern-syntax)

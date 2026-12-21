@@ -5,28 +5,304 @@ chapterNumber: "21.2"
 track: "advanced"
 estimatedMinutes: 15
 summary: "Thiết kế ThreadPool với Worker, Arc<Mutex<Receiver<Job>>> để xử lý nhiều yêu cầu đồng thời an toàn."
-status: "draft"
-terms: ["mutable", "smart-pointer"]
+status: "complete"
+terms: ["thread-pool","closure","smart-pointer","trait-object","ownership","drop"]
 officialSlug: "ch21-02-multithreaded"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch21-02-multithreaded.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — From Single-Threaded to Multithreaded Server ↗</a>.
+Bản đơn luồng hoàn thành phản hồi rồi mới nhận kết nối kế tiếp. Giờ ta tách phần nhận kết nối khỏi phần thực thi, với cấu hình cố định bốn worker.
+
+## Mô phỏng yêu cầu chậm trong server đơn luồng
+
+<RustCodeBlock client:load
+  listing="Listing 21-10 · Tuyến /sleep trên loopback"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::thread;
+
+fn handle_connection(mut stream: TcpStream) -> io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let reader = BufReader::new(&stream).take(8192);
+    let request_line = reader.lines().next().transpose()?.unwrap_or_default();
+    let (status_line, filename) = match &request_line[..] {
+        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" => {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+    let contents = fs::read_to_string(filename)?;
+    let length = contents.len();
+    write!(stream, "{status_line}\\r\\nContent-Length: {length}\\r\\nContent-Type: text/html; charset=utf-8\\r\\nConnection: close\\r\\n\\r\\n{contents}")
+}`}
+/>
+
+Giữ mã Listing 21-9, thêm import `thread` và thay `handle_connection` bằng phiên bản trên. Sau khi `cargo run`, mở `/sleep` rồi yêu cầu `/` từ cửa sổ terminal thứ hai khi yêu cầu đầu còn chờ. `match &request_line[..]` chọn tuyến và nhánh đầu chậm chờ năm giây. Với hai lời gọi `curl.exe`, bạn tránh được lượt kết nối nền do trình duyệt khởi tạo. Bản đơn luồng xử lý hai lượt lần lượt.
+
+## Cải thiện thông lượng với Thread Pool
+
+### Tạo một luồng cho mỗi yêu cầu
+
+<RustCodeBlock client:load
+  listing="Listing 21-11 · Quan sát chi phí tạo luồng với đúng hai lượt"
+  filename="src/main.rs"
+  runnable={false}
+  status="not_desired_behavior"
+  code={`fn main() -> io::Result<()> {
+    let listener = TcpListener::bind("127.0.0.1:7878")?;
+    let mut requests = Vec::with_capacity(2);
+    for stream in listener.incoming().take(2) {
+        let stream = stream?;
+        requests.push(thread::spawn(move || handle_connection(stream)));
+    }
+    for handle in requests {
+        handle.join().expect("request thread panicked")?;
+    }
+    Ok(())
+}`}
+/>
+
+Thay `main` bằng Listing 21-11 và giữ handler của Listing 21-10. Mỗi luồng hệ điều hành cần stack và tài nguyên lập lịch. Ở đây chỉ tạo tối đa hai luồng để quan sát hành vi. Khi thiết kế dịch vụ, gắn số luồng trực tiếp với số kết nối có thể làm cạn tài nguyên và ngừng phục vụ. Số luồng cố định chỉ giới hạn worker; dịch vụ thực tế còn phải quản lý dung lượng hàng đợi và áp lực ngược.
+
+### Tạo số luồng hữu hạn
+
+Một <Term client:load id="thread-pool">thread pool</Term> tạo trước N worker rồi tái sử dụng chúng. Main chuyển công việc sang hàng đợi; worker rảnh nhận tác vụ tiếp theo. Tùy tải, có thể dùng fork–join cho việc tính toán hoặc I/O không đồng bộ như [Chương 17](/book/ch17-06-futures-tasks-threads).
+
+### Thiết kế API theo phản hồi từ trình biên dịch
+
+<RustCodeBlock client:load
+  listing="Listing 21-12 · API mong muốn từ binary"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use hello::ThreadPool;
+
+fn main() -> io::Result<()> {
+    let port = std::env::var("SERVER_PORT").ok()
+        .and_then(|value| value.parse::<u16>().ok()).unwrap_or(7878);
+    let listener = TcpListener::bind(("127.0.0.1", port))?;
+    println!("Listening on {}", listener.local_addr()?);
+    let pool = ThreadPool::new(4);
+    for stream in listener.incoming().take(2) {
+        let stream = stream?;
+        pool.execute(move || {
+            if let Err(error) = handle_connection(stream) {
+                eprintln!("Connection error: {error}");
+            }
+        });
+    }
+    Ok(())
+}`}
+/>
+
+<Callout type="tip" title="Viết nơi gọi trước">
+  Dùng `cargo check` để dẫn đường: tạo `ThreadPool` trong `src/lib.rs`, cho `new` nhận số worker, rồi mở phương thức `execute`. Binary và thư viện cùng tên crate `hello` nên `use hello::ThreadPool` lấy được kiểu công khai.
 </Callout>
 
-## Mục tiêu bài học
+### Xây dựng ThreadPool::new và kiểm tra kích thước
 
-Thiết kế ThreadPool với Worker, Arc&lt;Mutex&lt;Receiver&lt;Job&gt;&gt;&gt; để xử lý nhiều yêu cầu đồng thời an toàn.
+<RustCodeBlock client:load
+  listing="Listing 21-13 và 21-14 · Kiểm tra size và ràng buộc closure"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub struct ThreadPool;
 
-## Nội dung trọng tâm sẽ nắm vững
+impl ThreadPool {
+    pub fn new(size: usize) -> Self {
+        assert!(size > 0);
+        Self
+    }
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `threadpool`, `worker`, `multithreaded`, `da luong`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+    pub fn execute<F>(&self, _f: F)
+    where F: FnOnce() + Send + 'static,
+    {
+        todo!("connect execute to the worker queue");
+    }
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+Bản khung mới qua bước kiểm kiểu. Sau này, có thể cung cấp `build(size) -> Result<ThreadPool, PoolCreationError>` để người gọi xử lý size không hợp lệ.
 
-- Trang chính thức của mục này: [From Single-Threaded to Multithreaded Server — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch21-02-multithreaded.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+### Tạo chỗ lưu các luồng và Worker
+
+<RustCodeBlock client:load
+  listing="Listing 21-15 và 21-16 · Lưu Worker và tạo kênh"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`use std::{sync::mpsc, thread};
+
+type Job = Box<dyn FnOnce() + Send + 'static>;
+
+pub struct ThreadPool {
+    workers: Vec<Worker>,
+    sender: mpsc::Sender<Job>,
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle<()>,
+}
+
+impl ThreadPool {
+    pub fn new(size: usize) -> Self {
+        assert!(size > 0);
+        let mut workers = Vec::with_capacity(size);
+        let (sender, _receiver) = mpsc::channel::<Job>();
+        for id in 0..size {
+            workers.push(Worker { id, thread: thread::spawn(|| {}) });
+        }
+        Self { workers, sender }
+    }
+}`}
+/>
+
+`Vec::with_capacity` dành chỗ theo số worker; mỗi worker lưu ID để in log và handle để chờ khi dọn dẹp. Bản khung tạo kênh nhưng chưa nối đầu nhận với worker.
+
+### Đóng gói công việc thành Job
+
+<Callout type="concept" title="Đọc kiểu Box<dyn FnOnce() + Send + 'static>">
+  `type` đặt tên chung cho các job. `Box` là <Term client:load id="smart-pointer">con trỏ thông minh</Term> sở hữu <Term client:load id="trait-object">trait object</Term>. `FnOnce()` cho phép <Term client:load id="closure">closure</Term> tiêu thụ capture và chạy một lần; `Send` cho phép chuyển sang worker; `'static` ngăn vay mượn có tuổi thọ ngắn.
+</Callout>
+
+### Gửi yêu cầu đến các Worker qua kênh mpsc
+
+<RustCodeBlock client:load
+  listing="Listing 21-17 · Receiver đã chuyển quyền sở hữu ở vòng đầu (E0382)"
+  filename="src/lib.rs"
+  runnable={false}
+  status="does_not_compile"
+  code={`use std::sync::mpsc;
+
+struct Worker { receiver: mpsc::Receiver<()> }
+
+fn create_workers(receiver: mpsc::Receiver<()>) -> Vec<Worker> {
+    let mut workers = Vec::new();
+    for _ in 0..4 {
+        workers.push(Worker { receiver });
+    }
+    workers
+}`}
+/>
+
+Một sender cho main và một receiver cho cả pool. Chuyển receiver vào worker đầu làm main mất <Term client:load id="ownership">quyền sở hữu</Term>. `Arc::clone` chia sẻ quyền sở hữu receiver bọc trong `Mutex`; mỗi lần chỉ một worker vào `recv()`.
+
+<MemoryDiagram variant="threadpool-architecture" caption="Main đưa Job vào kênh; worker nhả khóa của receiver trước khi thực thi job." />
+
+### Triển khai execute và quan sát phạm vi của MutexGuard
+
+<RustCodeBlock client:load
+  listing="Listing 21-18, 21-19 và 21-20 · Nối execute với các Worker"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
+
+type Job = Box<dyn FnOnce() + Send + 'static>;
+
+pub struct ThreadPool {
+    workers: Vec<Worker>,
+    sender: mpsc::Sender<Job>,
+}
+
+impl ThreadPool {
+    pub fn new(size: usize) -> Self {
+        assert!(size > 0, "pool needs at least one worker");
+        let (sender, receiver) = mpsc::channel();
+        let receiver = Arc::new(Mutex::new(receiver));
+        let mut workers = Vec::with_capacity(size);
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&receiver)));
+        }
+        Self { workers, sender: sender }
+    }
+
+    pub fn execute<F>(&self, f: F)
+    where F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+        self.sender.send(job).unwrap();
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle<()>,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc<Mutex<mpsc::Receiver<Job>>>) -> Self {
+        let thread = thread::spawn(move || loop {
+            let message = receiver.lock().unwrap().recv();
+            match message {
+                Ok(job) => {
+                    println!("Worker {id} got a job; executing.");
+                    job();
+                }
+                Err(_) => {
+                    break;
+                }
+            }
+        });
+        Self { id, thread }
+    }
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 21-21 · Phản mẫu giữ khóa trong while let"
+  filename="src/lib.rs"
+  runnable={false}
+  status="not_desired_behavior"
+  code={`use std::sync::{mpsc, Arc, Mutex};
+
+type Job = Box<dyn FnOnce() + Send + 'static>;
+
+fn work(receiver: Arc<Mutex<mpsc::Receiver<Job>>>) {
+    while let Ok(job) = receiver.lock().unwrap().recv() {
+        job(); // The guard still owns the lock here.
+    }
+}`}
+/>
+
+<Callout type="warning" title="Phạm vi tạm của MutexGuard">
+  Trong `while let Ok(job) = receiver.lock().unwrap().recv()`, guard sống tới cuối thân vòng lặp. Khi tách `let message = receiver.lock().unwrap().recv();`, guard được <Term client:load id="drop">drop</Term> tại dấu chấm phẩy. Job chạy bên ngoài khóa, giúp worker khác tiếp tục nhận việc.
+</Callout>
+
+Thử bằng hai lượt loopback như trên. Với nhiều worker, một lượt xử lý `/` có thể trả về trong lúc `/sleep` vẫn chờ. Bản pool hiện tại chưa chờ các handle khi `main` kết thúc; bước kế tiếp hoàn thiện phần đó. Để so sánh trước khi thay bản pool, giữ vòng lặp lắng nghe sống hoặc tạm bỏ `take(2)` ở Listing 21-12 rồi dừng thủ công.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao bọc Receiver trong Arc<Mutex<...>>?",
+      options: ["Receiver quá lớn nên bắt buộc ở heap.","Arc chia sẻ quyền sở hữu đầu nhận duy nhất; Mutex cho một worker nhận tại một thời điểm.","Mutex làm mạng TCP nhanh hơn."],
+      correctIndex: 1,
+      explanation: "Receiver của mpsc không clone được; các worker chia sẻ nó có đồng bộ."
+    },
+    {
+      question: "Vì sao phản mẫu while let làm job chạy lần lượt?",
+      options: ["while let luôn chạy trên main.","Arc chỉ sử dụng được trong một luồng.","Guard của khóa còn sống suốt thân while let, gồm lúc job đang chạy."],
+      correctIndex: 2,
+      explanation: "Câu lệnh let riêng giúp kết thúc phạm vi của biến tạm sớm hơn."
+    },
+    {
+      question: "Vì sao dùng FnOnce() + Send + 'static?",
+      options: ["Job chạy một lần, được chuyển sang worker, và không giữ tham chiếu ngắn hạn.","Closure bắt buộc phải unsafe.","Mọi capture được clone khi gọi execute."],
+      correctIndex: 0,
+      explanation: "FnOnce còn cho phép closure tiêu thụ capture nó đã nhận."
+    },
+    {
+      question: "Tài nguyên nào bị ảnh hưởng khi tạo luồng theo từng kết nối?",
+      options: ["Rust cấm spawn trong vòng lặp.","Stack, bộ nhớ và thời gian lập lịch tăng cùng số luồng.","Mỗi luồng có một CPU-logic riêng được cấp mới."],
+      correctIndex: 1,
+      explanation: "Kích thước pool hữu hạn giới hạn số worker đang tồn tại."
+    }
+  ]}
+/>
+
+Tiếp theo, [đóng hàng đợi và chờ các worker kết thúc](/book/ch21-03-graceful-shutdown-and-cleanup).

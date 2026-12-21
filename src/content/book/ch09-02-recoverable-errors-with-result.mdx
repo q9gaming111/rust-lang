@@ -4,29 +4,215 @@ originalTitle: "Recoverable Errors with Result"
 chapterNumber: "9.2"
 track: "practical"
 estimatedMinutes: 11
-summary: "Xử lý Result<T, E>, phân biệt unwrap/expect và lan truyền lỗi siêu gọn với toán tử ?."
-status: "draft"
-terms: ["result"]
+summary: "Xử lý từng biến thể của Result, phân loại lỗi I/O và lan truyền lỗi qua toán tử ?."
+status: "complete"
+terms: ["result", "enum", "pattern-matching", "panic", "option", "error-propagation"]
 officialSlug: "ch09-02-recoverable-errors-with-result"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Recoverable Errors with Result ↗</a>.
+Tệp bị thiếu có thể là chuyện bình thường khi ứng dụng chạy lần đầu. Hàm mở tệp báo kết quả cho nơi gọi, nơi biết tệp đó là bắt buộc hay có thể tạo mới.
+
+## Kiểu `Result<T, E>` và xử lý bằng `match`
+
+<Term client:load id="result">`Result`</Term> là một <Term client:load id="enum">enum</Term> với hai biến thể. `T` là kiểu giá trị khi thành công, còn `E` là kiểu thông tin lỗi. Prelude đưa cả `Result`, `Ok` và `Err` vào phạm vi mặc định.
+
+```rust
+enum Result<T, E> {
+    Ok(T),
+    Err(E),
+}
+```
+
+`File::open` trả về `Result<File, io::Error>`. `Ok(file)` chứa handle mở chỉ để đọc, còn `Err(error)` giữ thông tin như tệp không tồn tại hoặc thiếu quyền. Playground bắt đầu với thư mục không có `hello.txt`. Khi bấm **Chạy thử**, Listing 9-3 in `Err` với loại lỗi `NotFound` rồi kết thúc bình thường. Listing 9-4 xử lý cùng lỗi bằng `panic!` và in thông báo `Không mở được hello.txt`. Chạy hai ví dụ trong dự án cục bộ có `hello.txt` để quan sát nhánh `Ok`.
+
+<RustCodeBlock client:load listing="Listing 9-3" filename="src/main.rs"
+  caption="Mở tệp và quan sát giá trị Result"
+  code={`use std::fs::File;
+fn main() {
+    let greeting_file_result = File::open("hello.txt");
+    println!("{greeting_file_result:?}");
+}`} />
+
+Dùng <Term client:load id="pattern-matching">đối sánh mẫu</Term> để lấy dữ liệu bên trong mỗi biến thể. Ở đây, ta tạm thời chọn <Term client:load id="panic">panic</Term> ở nhánh thất bại để dễ thấy sự khác nhau giữa hai đường đi. Với dữ liệu do người dùng cung cấp, có thể báo lỗi và cho chọn lại đường dẫn.
+
+<RustCodeBlock client:load listing="Listing 9-4" filename="src/main.rs"
+  status="panics" caption="Lấy File từ Ok, gây panic nếu mở tệp thất bại"
+  code={`use std::fs::File;
+fn main() {
+    let greeting_file = match File::open("hello.txt") {
+        Ok(file) => file,
+        Err(error) => panic!("Không mở được hello.txt: {error}"),
+    };
+    println!("{greeting_file:?}");
+}`} />
+
+## Phân loại lỗi cụ thể với `ErrorKind`
+
+`error.kind()` cho phép chọn hành động theo nhóm lỗi mà không cần phân tích chuỗi thông báo của hệ điều hành. Ở đây ta chỉ tạo tệp khi gặp `NotFound`. Nhánh tạo tệp cũng có thể thất bại, chẳng hạn khi thư mục không cho ghi.
+
+Handle do `File::open` và `File::create` trả về có chế độ khác nhau. Nếu cần đọc sau khi tạo, hãy mở lại tệp để đọc hoặc cấu hình chế độ mở với `OpenOptions`. Khi nhiều tiến trình có thể cùng tạo tệp, `File::create_new` giúp tránh ghi đè tệp vừa xuất hiện.
+
+### Viết gọn nhánh lỗi bằng closure
+
+Cùng chính sách đó có thể viết gọn bằng `.unwrap_or_else(|error| …)`. Hàm nhận một closure và chỉ gọi nó khi có `Err`. Bạn sẽ học closure ở Chương 13.
+
+<RustCodeBlock client:load listing="Listing 9-5 và biến thể closure" filename="src/main.rs"
+  runnable={false} status="panics" caption="Chạy cargo run để dùng match, hoặc cargo run -- closure để chọn closure"
+  code={`use std::{fs::File, io::ErrorKind};
+// Listing 9-5: đối sánh từng nhánh lỗi.
+fn open_with_match() -> File {
+    match File::open("hello.txt") {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            match File::create("hello.txt") {
+                Ok(file) => file,
+                Err(error) => panic!("Không tạo được hello.txt: {error}"),
+            }
+        }
+        Err(error) => panic!("Không mở được hello.txt: {error}"),
+    }
+}
+
+// Cùng chính sách tạo tệp, viết bằng closure.
+fn open_with_closure() -> File {
+    File::open("hello.txt").unwrap_or_else(|error| {
+        if error.kind() == ErrorKind::NotFound {
+            File::create("hello.txt").expect("Phải tạo được tệp mặc định")
+        } else {
+            panic!("Không mở được hello.txt: {error}");
+        }
+    })
+}
+
+fn main() {
+    let file = if std::env::args().nth(1).as_deref() == Some("closure") {
+        open_with_closure()
+    } else {
+        open_with_match()
+    };
+    println!("{file:?}");
+}`} />
+
+## Lối tắt gây panic khi lỗi với `unwrap()` và `expect()`
+
+Cả hai lấy giá trị từ `Ok` và gây panic khi gặp `Err`. `unwrap()` cung cấp thông báo mặc định. `expect(...)` thêm lời giải thích do bạn viết. Ví dụ sau dùng một phép phân tích chuỗi chắc chắn thất bại để có thể chạy trên Playground.
+
+<RustCodeBlock client:load status="panics" caption="Xem thông điệp expect khi parse trả về Err"
+  code={`fn main() {
+    let _port = "abc".parse::<u16>().expect("Cổng mặc định phải là số u16 hợp lệ");
+}`} />
+
+<Callout type="tip" title="Dùng expect để ghi lại giả định">
+  Khi chủ ý dừng vì một giả định bị vi phạm, hãy ghi điều bạn kỳ vọng vào thông điệp <code>expect</code>. Nếu cổng đến từ cấu hình người dùng, hãy truyền lỗi phân tích đến nơi có thể báo tên trường và hướng dẫn sửa.
 </Callout>
 
-## Mục tiêu bài học
+## Lan truyền lỗi cho nơi gọi
 
-Xử lý Result&lt;T, E&gt;, phân biệt unwrap/expect và lan truyền lỗi siêu gọn với toán tử ?.
+<Term client:load id="error-propagation">Lan truyền lỗi</Term> cho phép hàm đọc tệp giữ nguyên thông tin I/O và để nơi gọi quyết định nên thử lại, báo lỗi hay dừng. **Listing 9-6** trả lỗi tường minh ở cả thao tác mở và đọc. Khối mã dưới đây đặt phiên bản này cạnh ba phiên bản rút gọn để so sánh kết quả trên cùng một tệp.
 
-## Nội dung trọng tâm sẽ nắm vững
+### Viết gọn với toán tử `?`
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `result`, `ok`, `err`, `unwrap`, `expect`, `toan tu ?`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Sau một `Result`, `?` lấy giá trị từ `Ok(value)` và cho hàm chạy tiếp. Với `Err(error)`, hàm thoát ngay. Với `Result`, có thể hình dung nhánh lỗi như `return Err(From::from(error))`.
 
-## Tài liệu gốc để đối chiếu ngay
+**Listing 9-7** đặt `?` sau mỗi thao tác có thể lỗi. **Listing 9-8** nối thao tác mở và đọc trong một biểu thức. **Listing 9-9** gọi `fs::read_to_string` để thư viện chuẩn làm cả hai việc. Bật dòng mã ẩn để xem cách khối mã thử `NotFound` và in tên đọc được theo từng listing.
 
-- Trang chính thức của mục này: [Recoverable Errors with Result — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch09-02-recoverable-errors-with-result.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load listing="Listing 9-6, 9-7, 9-8 và 9-9" filename="src/main.rs"
+  caption="Bốn cách đọc cùng một tệp và lan truyền lỗi I/O"
+  code={`use std::{fs::{self, File}, io::{self, Read}, path::Path};
+
+// Listing 9-6: trả lỗi bằng hai biểu thức match.
+fn read_listing_6(path: &Path) -> Result<String, io::Error> {
+    let mut file = match File::open(path) {
+        Ok(file) => file,
+        Err(error) => return Err(error),
+    };
+    let mut username = String::new();
+    match file.read_to_string(&mut username) {
+        Ok(_) => Ok(username),
+        Err(error) => Err(error),
+    }
+}
+
+// Listing 9-7: chuyển lỗi bằng toán tử ?.
+fn read_listing_7(path: &Path) -> Result<String, io::Error> {
+    let mut file = File::open(path)?;
+    let mut username = String::new();
+    file.read_to_string(&mut username)?;
+    Ok(username)
+}
+
+// Listing 9-8: nối các thao tác mở và đọc.
+fn read_listing_8(path: &Path) -> Result<String, io::Error> {
+    let mut username = String::new();
+    File::open(path)?.read_to_string(&mut username)?;
+    Ok(username)
+}
+
+// Listing 9-9: dùng hàm tiện ích của thư viện chuẩn.
+fn read_listing_9(path: &Path) -> Result<String, io::Error> {
+    fs::read_to_string(path)
+}
+
+# fn main() -> io::Result<()> {
+#     let path = std::env::temp_dir().join(format!("rust-book-9-{}.txt", std::process::id()));
+#     assert_eq!(read_listing_6(&path).unwrap_err().kind(), io::ErrorKind::NotFound);
+#     assert_eq!(read_listing_7(&path).unwrap_err().kind(), io::ErrorKind::NotFound);
+#     assert_eq!(read_listing_8(&path).unwrap_err().kind(), io::ErrorKind::NotFound);
+#     assert_eq!(read_listing_9(&path).unwrap_err().kind(), io::ErrorKind::NotFound);
+#     fs::write(&path, "Linh")?;
+#     println!("Listing 9-6: {}", read_listing_6(&path)?);
+#     println!("Listing 9-7: {}", read_listing_7(&path)?);
+#     println!("Listing 9-8: {}", read_listing_8(&path)?);
+#     println!("Listing 9-9: {}", read_listing_9(&path)?);
+#     fs::remove_file(path)
+# }`} />
+
+<Callout type="concept" title="Toán tử ? chuyển đổi kiểu lỗi qua From">
+  Nếu kiểu lỗi nguồn khác kiểu lỗi đích, kiểu đích phải hỗ trợ phép chuyển tương ứng. Ví dụ, <code>Box&lt;dyn Error&gt;</code> nhận được cả <code>io::Error</code> và <code>ParseIntError</code>.
+</Callout>
+
+### Toán tử `?` dùng được ở đâu?
+
+Kiểu trả về phải tương thích với đường thoát sớm của `?`. `main` trả `()` không thể chuyển tiếp `Err` nên ví dụ đầu báo `E0277` ngay khi biên dịch. Với <Term client:load id="option">`Option`</Term>, `?` lấy giá trị từ `Some` hoặc trả `None` ngay từ hàm hiện tại.
+
+<RustCodeBlock client:load listing="Listing 9-10" status="does_not_compile" caption="main trả () không thể lan truyền lỗi"
+  code={`fn main() {
+    let _file = std::fs::File::open("hello.txt")?;
+}`} />
+
+<RustCodeBlock client:load listing="Listing 9-11" caption="Dùng ? để trả None nếu không có dòng đầu"
+  code={`fn last_char_of_first_line(text: &str) -> Option<char> {
+    text.lines().next()?.chars().last()
+}
+fn main() {
+    assert_eq!(last_char_of_first_line("cà phê\\ntrà"), Some('ê'));
+    assert_eq!(last_char_of_first_line(""), None);
+    assert_eq!(last_char_of_first_line("\\ntrà"), None);
+}`} />
+
+<Callout type="warning" title="Chuyển đổi tường minh giữa Result và Option">
+  Dùng <code>.ok()</code> để bỏ chi tiết lỗi khi chuyển sang <code>Option</code>, hoặc dùng <code>.ok_or(error)</code> để gắn lỗi cụ thể cho <code>None</code> trước khi dùng <code>?</code>.
+</Callout>
+
+<RustCodeBlock client:load listing="Listing 9-12" caption="Trả Result từ main để dùng ?"
+  code={`use std::{error::Error, io::{self, Write}};
+fn main() -> Result<(), Box<dyn Error>> {
+    let n: i32 = "42".parse()?;
+    writeln!(io::stdout(), "{n}")?;
+    Ok(())
+}`} />
+
+Trait `Termination` ánh xạ `Ok(())` thành mã thoát `0`. Với `Err`, Rust in thông tin lỗi và trả về mã thoát thất bại khác `0`.
+
+<LessonQuiz client:load title="Kiểm tra nhanh Bài 9.2" questions={[
+  { question: "Toán tử ? làm gì với Err(e) trong hàm trả về Result?", options: ["Bỏ lỗi và chạy tiếp", "Trả sớm Err, chuyển kiểu lỗi qua From nếu cần", "Luôn gây panic"], correctIndex: 1, explanation: "Nhánh Err kết thúc hàm hiện tại; kiểu lỗi đích quyết định phép chuyển From." },
+  { question: "Vì sao dùng ? sau File::open trong main trả () lại lỗi?", options: ["File::open luôn trả Option", "Dấu ? chỉ dùng trong closure", "Kiểu () không mang được kết quả lỗi"], correctIndex: 2, explanation: "main có thể trả Result<(), Box<dyn Error>> để nhận lỗi I/O và các lỗi tương thích khác." },
+  { question: "expect khác unwrap ở điểm nào?", options: ["expect thêm thông điệp do bạn viết khi panic", "unwrap trả Err nguyên vẹn", "expect tự thử lại khi lỗi"], correctIndex: 0, explanation: "Cả hai lấy giá trị thành công hoặc gây panic. expect cho phép ghi lại giả định mà lỗi vừa làm lộ ra." }
+]} />
+
+Sang [bài 9.3](/book/ch09-03-to-panic-or-not-to-panic), bạn sẽ quyết định khi nào API nên chuyển lỗi cho nơi gọi và khi nào nên panic.

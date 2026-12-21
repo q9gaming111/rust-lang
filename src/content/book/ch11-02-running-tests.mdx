@@ -5,28 +5,150 @@ chapterNumber: "11.2"
 track: "practical"
 estimatedMinutes: 7
 summary: "Chạy test tuần tự hoặc song song, hiện stdout với --show-output, lọc theo tên và dùng #[ignore]."
-status: "draft"
-terms: ["cargo"]
+status: "complete"
+terms: ["cargo","panic","macro"]
 officialSlug: "ch11-02-running-tests"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch11-02-running-tests.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Controlling How Tests Are Run ↗</a>.
+Khi test đã nhiều, bạn cần chọn đúng phạm vi và biết công cụ đang giữ lại đầu ra nào. <Term client:load id="cargo">Cargo</Term> chuyển một phần tham số tới trình chạy test; dấu `--` phân định hai bên.
+
+## Chạy test song song hoặc tuần tự
+
+Mặc định harness chạy nhiều test song song. Hai test cùng ghi một tên tệp hoặc phụ thuộc thứ tự có thể gây lỗi lúc có lúc không. Cho mỗi test một thư mục riêng và chạy độc lập. Để chẩn đoán nghi ngờ cạnh tranh, thử `cargo test -- --test-threads=1` rồi kiểm tra tài nguyên dùng chung thay vì dựa vào thứ tự thực thi.
+
+<Callout type="warning" title="Song song không bảo đảm thứ tự">
+  Nếu hai test cần cùng một tệp, hãy tạo fixture độc lập. Chạy tuần tự chỉ là bước khoanh vùng vấn đề; nó không sửa việc lệ thuộc trạng thái giữa các test.
 </Callout>
 
-## Mục tiêu bài học
+## Hiển thị đầu ra của hàm
 
-Chạy test tuần tự hoặc song song, hiện stdout với --show-output, lọc theo tên và dùng #[ignore].
+Thông thường harness thu đầu ra. Khi test thất bại, log giúp điều tra điều đã xảy ra. `--show-output` cũng in đầu ra của test qua, theo từng test. `--nocapture` in trong lúc chạy và log có thể xen kẽ.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 11-10"
+  filename="src/lib.rs"
+  runnable={false}
+  status="panics"
+  code={`fn prints_and_returns_10(a: i32) -> i32 {
+    println!("I got the value {a}");
+    10
+}
+#[test]
+fn this_test_will_pass() {
+    assert_eq!(prints_and_returns_10(4), 10);
+}
+#[test]
+fn this_test_will_fail() {
+    assert_eq!(prints_and_returns_10(8), 5);
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `cargo test`, `ignore`, `test threads`, `show-output`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Chạy lần lượt `cargo test` và `cargo test -- --show-output`. Cả hai vẫn có một test thất bại, nhưng chỉ lần thứ hai in log của test thành công.
 
-## Tài liệu gốc để đối chiếu ngay
+## Chạy một tập con test theo tên
 
-- Trang chính thức của mục này: [Controlling How Tests Are Run — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch11-02-running-tests.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+### Chạy một test duy nhất
+
+Với mã sau, `cargo test one_hundred` lọc theo chuỗi trong tên. Nếu muốn tên khớp hoàn toàn, dùng `cargo test one_hundred -- --exact` và thêm tiền tố module nếu test được đặt trong module.
+
+<RustCodeBlock client:load
+  listing="Listing 11-11"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub fn add_two(a: usize) -> usize { a + 2 }
+#[test]
+fn add_two_and_two() {
+    assert_eq!(add_two(2), 4);
+}
+#[test]
+fn add_three_and_two() {
+    assert_eq!(add_two(3), 5);
+}
+#[test]
+fn one_hundred() {
+    assert_eq!(add_two(100), 102);
+}`}
+/>
+
+### Lọc để chạy nhiều test
+
+`cargo test add` khớp hai test đầu và báo test còn lại đã được lọc. Lọc nhanh khi sửa một đơn vị; chạy lại toàn bộ trước khi bàn giao để kiểm tra tác động lên phần còn lại.
+
+## Bỏ qua test trừ khi được yêu cầu
+
+Một test chi phí cao có thể mang cả `#[test]` và `#[ignore]`. Chạy `--ignored` chỉ lấy nhóm bị bỏ qua, còn `--include-ignored` lấy cả hai nhóm. Có thể ghi lý do trong thuộc tính để người bảo trì hiểu khi nào phải bật.
+
+<RustCodeBlock client:load
+  listing="Test bỏ qua theo mặc định"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`#[test]
+#[ignore = "Chỉ kiểm tra khi bật nhóm chậm"]
+fn expensive_test() {
+    let total: u64 = (1..=10_000).sum();
+    assert_eq!(total, 50_005_000);
+}`}
+/>
+
+<ReferenceTable client:load symbolHeader="Mục tra cứu" rows={[
+  {
+    "symbol": "cargo test -- --test-threads=1",
+    "category": "Lịch chạy",
+    "meaning": "Chạy tuần tự các test."
+  },
+  {
+    "symbol": "cargo test -- --show-output",
+    "category": "Đầu ra",
+    "meaning": "Hiển thị cả log của test thành công."
+  },
+  {
+    "symbol": "cargo test add",
+    "category": "Bộ lọc",
+    "meaning": "Chọn tên có chứa add."
+  },
+  {
+    "symbol": "cargo test -- --ignored",
+    "category": "Test chậm",
+    "meaning": "Chỉ chạy test có ignore."
+  },
+  {
+    "symbol": "cargo test -- --include-ignored",
+    "category": "Test chậm",
+    "meaning": "Chạy cả test thông thường và bị ignore."
+  }
+]} />
+
+<Callout type="tip" title="Tách cờ Cargo và cờ harness">
+  Dùng cargo test --help cho các cờ của Cargo, dùng cargo test -- --help để xem các cờ mà chương trình test hiểu.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Cờ nào hiện log của test đã qua?",
+      options: ["--show-output sau dấu --","--include-ignored","--exact"],
+      correctIndex: 0,
+      explanation: "Cờ show-output thuộc test harness."
+    },
+    {
+      question: "Hai test ghi cùng một tệp và thỉnh thoảng lỗi. Nên thử gì?",
+      options: ["Cố định thứ tự tên test.","Chạy tuần tự để chẩn đoán và cấp tệp riêng cho mỗi test.","Bỏ mọi assertion I/O."],
+      correctIndex: 1,
+      explanation: "Harness chạy song song mặc định. Fixture riêng xử lý nguyên nhân gốc."
+    },
+    {
+      question: "Lệnh nào chỉ chạy test ignore?",
+      options: ["cargo test -- --include-ignored","cargo test --ignore","cargo test -- --ignored"],
+      correctIndex: 2,
+      explanation: "include-ignored gồm cả test thường."
+    }
+  ]}
+/>
+
+Sang [bài 11.3](/book/ch11-03-test-organization), ta đặt các test vào đúng phạm vi API.

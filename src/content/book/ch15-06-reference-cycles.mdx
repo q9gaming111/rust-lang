@@ -5,28 +5,180 @@ chapterNumber: "15.6"
 track: "performance"
 estimatedMinutes: 11
 summary: "Nhận diện memory leak do tham chiếu vòng và dùng Weak<T> để phá vỡ chu trình sở hữu."
-status: "draft"
-terms: ["reference"]
+status: "complete"
+terms: ["reference-cycle","smart-pointer","interior-mutability","ownership","drop"]
 officialSlug: "ch15-06-reference-cycles"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch15-06-reference-cycles.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Reference Cycles Can Leak Memory ↗</a>.
+Đếm tham chiếu thu hồi dữ liệu khi không còn chủ mạnh. Nếu hai giá trị lại giữ quyền sở hữu lẫn nhau, bộ đếm có thể không bao giờ về 0. Đây là rò rỉ bộ nhớ trong mã an toàn.
+
+## Tạo chu trình tham chiếu
+
+Trong danh sách, đuôi là RefCell chứa Rc, nên sau khi tạo hai nút ta có thể đổi đích của một liên kết. Vòng sở hữu sẽ tồn tại ngay cả khi các biến a và b trong main đã rời scope.
+
+<RustCodeBlock client:load
+  listing="Listing 15-25: truy cập phần đuôi"
+  code={`use std::{cell::RefCell, rc::Rc};
+enum List {
+    Cons(i32, RefCell<Rc<List>>),
+    Nil,
+}
+impl List {
+    fn tail(&self) -> Option<&RefCell<Rc<List>>> {
+        match self { Self::Cons(_, tail) => Some(tail), Self::Nil => None }
+    }
+    fn head(&self) -> Option<i32> {
+        match self { Self::Cons(value, _) => Some(*value), Self::Nil => None }
+    }
+}
+fn main() {
+    let a = List::Cons(5, RefCell::new(Rc::new(List::Nil)));
+    assert_eq!(a.head(), Some(5));
+    assert!(a.tail().unwrap().borrow().head().is_none());
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 15-26: tạo vòng sở hữu"
+  status="not_desired_behavior"
+  code={`use std::{cell::RefCell, rc::Rc};
+enum List {
+    Cons(i32, RefCell<Rc<List>>),
+    Nil,
+}
+impl List {
+    fn tail(&self) -> Option<&RefCell<Rc<List>>> {
+        match self { Self::Cons(_, tail) => Some(tail), Self::Nil => None }
+    }
+    fn head(&self) -> Option<i32> {
+        match self { Self::Cons(value, _) => Some(*value), Self::Nil => None }
+    }
+}
+fn main() {
+    let a = Rc::new(List::Cons(5, RefCell::new(Rc::new(List::Nil))));
+    let b = Rc::new(List::Cons(10, RefCell::new(Rc::clone(&a))));
+    println!("Trước: a {}, b {}", Rc::strong_count(&a), Rc::strong_count(&b));
+    *a.tail().unwrap().borrow_mut() = Rc::clone(&b);
+    assert_eq!((a.head(), b.head()), (Some(5), Some(10)));
+    println!("Sau: a {}, b {}", Rc::strong_count(&a), Rc::strong_count(&b));
+}`}
+/>
+
+<Callout type="warning" title="Đừng duyệt đệ quy không có chặn vòng">
+  Nếu triển khai hoặc derive Debug rồi in toàn bộ danh sách vòng, việc in có thể đệ quy đến tràn stack. Ví dụ chỉ in bộ đếm để nhìn rõ rò rỉ mà vẫn hoàn tất.
 </Callout>
 
-## Mục tiêu bài học
+## Ngăn vòng sở hữu bằng Weak
 
-Nhận diện memory leak do tham chiếu vòng và dùng Weak&lt;T&gt; để phá vỡ chu trình sở hữu.
+### Xây dựng cấu trúc cây
 
-## Nội dung trọng tâm sẽ nắm vững
+Cha sở hữu các con để chúng sống theo cây. Con có thể cần biết cha hiện tại nhưng không nên quyết định tuổi thọ của cha. Weak biểu diễn liên kết theo dõi như vậy.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `memory leak`, `weak`, `reference cycle`, `ro ri bo nho`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<RustCodeBlock client:load
+  listing="Listing 15-27"
+  code={`use std::{cell::RefCell, rc::Rc};
+struct Node { value: i32, children: RefCell<Vec<Rc<Node>>> }
+fn main() {
+    let leaf = Rc::new(Node { value: 3, children: RefCell::new(vec![]) });
+    let branch = Node { value: 5, children: RefCell::new(vec![Rc::clone(&leaf)]) };
+    assert_eq!(branch.children.borrow()[0].value, 3);
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+### Thêm tham chiếu từ con về cha
 
-- Trang chính thức của mục này: [Reference Cycles Can Leak Memory — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch15-06-reference-cycles.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+`Rc::downgrade` tạo Weak mà không tăng số chủ mạnh. `upgrade()` trả `Some(Rc<T>)` nếu cha còn tồn tại, hoặc `None` sau khi dữ liệu bị dọn.
+
+<RustCodeBlock client:load
+  listing="Listing 15-28"
+  code={`use std::{cell::RefCell, rc::{Rc, Weak}};
+struct Node {
+    value: i32,
+    parent: RefCell<Weak<Node>>,
+    children: RefCell<Vec<Rc<Node>>>,
+}
+impl Node {
+    fn new(value: i32, children: Vec<Rc<Node>>) -> Rc<Self> {
+        Rc::new(Self { value, parent: RefCell::new(Weak::new()), children: RefCell::new(children) })
+    }
+}
+fn main() {
+    let leaf = Node::new(3, vec![]);
+    let branch = Node::new(5, vec![Rc::clone(&leaf)]);
+    *leaf.parent.borrow_mut() = Rc::downgrade(&branch);
+    assert_eq!(leaf.parent.borrow().upgrade().unwrap().value, 5);
+    assert_eq!(branch.children.borrow()[0].value, 3);
+}`}
+/>
+
+### Quan sát bộ đếm mạnh và yếu
+
+Ngoài khối con, leaf tiếp tục sống do main giữ. Khi branch rời khối và không ai giữ Rc mạnh khác đến branch, dữ liệu branch bị hủy. Weak trong leaf có thể còn tồn tại nhưng `upgrade` thất bại.
+
+<RustCodeBlock client:load
+  listing="Listing 15-29"
+  code={`use std::{cell::RefCell, rc::{Rc, Weak}};
+struct Node {
+    value: i32,
+    parent: RefCell<Weak<Node>>,
+    children: RefCell<Vec<Rc<Node>>>,
+}
+impl Node {
+    fn new(value: i32, children: Vec<Rc<Node>>) -> Rc<Self> {
+        Rc::new(Self { value, parent: RefCell::new(Weak::new()), children: RefCell::new(children) })
+    }
+}
+fn main() {
+    let leaf = Node::new(3, vec![]);
+    assert_eq!(Rc::strong_count(&leaf), 1);
+    {
+        let branch = Node::new(5, vec![Rc::clone(&leaf)]);
+        *leaf.parent.borrow_mut() = Rc::downgrade(&branch);
+        assert_eq!((Rc::strong_count(&branch), Rc::weak_count(&branch)), (1, 1));
+        assert_eq!(Rc::strong_count(&leaf), 2);
+        assert_eq!(branch.children.borrow()[0].value, 3);
+    }
+    assert_eq!(Rc::strong_count(&leaf), 1);
+    assert!(leaf.parent.borrow().upgrade().is_none());
+}`}
+/>
+
+<MemoryDiagram variant="reference-cycle-weak" caption="Rc giữ quyền sở hữu theo chiều cha → con; Weak cho chiều con → cha." />
+
+<Callout type="concept" title="Thiết kế quyền sở hữu trước khi nối cạnh">
+  Trong cây, chiều từ gốc là sở hữu. Nếu dữ liệu là đồ thị tùy ý, một kho lưu trữ tập trung với ID cũng có thể làm rõ ai sở hữu nút.
+</Callout>
+
+## Tổng kết Chương 15
+
+Box thực hiện sở hữu duy nhất và gián tiếp. Rc chia quyền sở hữu trong một luồng, RefCell kiểm tra phép mượn lúc chạy, Weak cho biết liên kết có thể trỏ đến dữ liệu đã kết thúc. Chọn kiểu từ quan hệ sở hữu, rồi chọn cơ chế truy cập.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao Rc mạnh ở hai chiều có thể rò rỉ?",
+      options: ["Mỗi cạnh giữ bộ đếm mạnh bên kia trên 0.","Rc tự nhân bản cả cây.","Rust không chạy Drop với Rc."],
+      correctIndex: 0,
+      explanation: "Cả hai giá trị vẫn được Rc của giá trị kia sở hữu."
+    },
+    {
+      question: "Weak::upgrade trả gì sau khi dữ liệu bị hủy?",
+      options: ["Một Rc rỗng","None","Panic bắt buộc"],
+      correctIndex: 1,
+      explanation: "Option phản ánh dữ liệu có thể đã hết đời."
+    },
+    {
+      question: "Nên dùng kiểu nào cho liên kết con về cha?",
+      options: ["Rc<Node> cho mọi cạnh","Box<Node> đổi quyền sở hữu cha","Weak<Node>"],
+      correctIndex: 2,
+      explanation: "Cạnh ngược chỉ quan sát cha, không nên kéo dài đời cha."
+    }
+  ]}
+/>
+
+Tiếp theo, [kết hợp ownership với lập trình nhiều luồng](/book/ch16-00-concurrency).

@@ -5,28 +5,192 @@ chapterNumber: "10.2"
 track: "practical"
 estimatedMinutes: 12
 summary: "Khai báo và triển khai Trait, default implementation, trait bounds, mệnh đề where và blanket implementations."
-status: "draft"
-terms: ["trait"]
+status: "complete"
+terms: ["trait","trait-bound","generics","method","struct"]
 officialSlug: "ch10-02-traits"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch10-02-traits.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Defining Shared Behavior with Traits ↗</a>.
+Trang tin và bài đăng có dữ liệu khác nhau, nhưng cả hai đều có thể tạo một đoạn tóm tắt. <Term client:load id="trait">Trait</Term> đặt tên cho hành vi chung để mã gọi chỉ cần biết hợp đồng.
+
+## Định nghĩa một trait
+
+Khai báo phương thức bằng chữ ký và dấu chấm phẩy khi mỗi kiểu phải tự cung cấp phần thân. Nếu mã bên ngoài cần dùng hợp đồng, đánh dấu trait `pub`.
+
+<RustCodeBlock client:load
+  listing="Listing 10-12"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub trait Summary {
+    fn summarize(&self) -> String;
+}`}
+/>
+
+## Triển khai trait cho một kiểu dữ liệu
+
+Trang tin trình bày tiêu đề và tác giả, còn `SocialPost` trình bày người dùng và nội dung. Bản Rust 2024 dùng trường `repost`. Đưa trait vào scope khi gọi phương thức trên kiểu từ thư viện khác.
+
+<RustCodeBlock client:load
+  listing="Listing 10-13"
+  code={`pub trait Summary {
+    fn summarize(&self) -> String;
+}
+
+pub struct NewsArticle { pub headline: String, pub author: String }
+pub struct SocialPost {
+    pub username: String,
+    pub content: String,
+    pub reply: bool,
+    pub repost: bool,
+}
+
+impl Summary for NewsArticle {
+    fn summarize(&self) -> String { format!("{} — {}", self.headline, self.author) }
+}
+impl Summary for SocialPost {
+    fn summarize(&self) -> String { format!("@{}: {}", self.username, self.content) }
+}
+fn main() {
+    let post = SocialPost { username: "linh".into(), content: "Học Rust".into(), reply: false, repost: true };
+    assert_eq!(post.summarize(), "@linh: Học Rust");
+}`}
+/>
+
+### Quy tắc nhất quán
+
+Quy tắc orphan yêu cầu trait hoặc kiểu phù hợp thuộc crate hiện tại. Do đó crate ứng dụng không tự triển khai `Display` cho `Vec<T>`; cả trait và kiểu nằm ngoài crate. Có thể định nghĩa kiểu bọc cục bộ và triển khai trên kiểu đó.
+
+<Callout type="concept" title="Một hợp đồng có cách triển khai nhất quán">
+  Quy tắc orphan và kiểm tra các impl chồng lấn ngăn hai thư viện đưa ra các cách triển khai cạnh tranh cho cùng một cặp kiểu và trait.
 </Callout>
 
-## Mục tiêu bài học
+## Triển khai mặc định
 
-Khai báo và triển khai Trait, default implementation, trait bounds, mệnh đề where và blanket implementations.
+Một trait có thể cung cấp thân mặc định. Kiểu chấp nhận thân đó dùng khối `impl` rỗng nếu không có phương thức bắt buộc. Thân mặc định cũng có thể gọi một phương thức khác do từng kiểu định nghĩa.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 10-14: mặc định và phương thức bắt buộc"
+  code={`trait DefaultSummary {
+    fn summarize(&self) -> String { "(Đọc tiếp…)".into() }
+}
+struct NewsArticle;
+impl DefaultSummary for NewsArticle {}
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `trait`, `impl trait`, `trait bound`, `where`, `interface`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+trait Summary {
+    fn summarize_author(&self) -> String;
+    fn summarize(&self) -> String { format!("Đọc tiếp bài của {}", self.summarize_author()) }
+}
+struct SocialPost { username: String }
+impl Summary for SocialPost {
+    fn summarize_author(&self) -> String { format!("@{}", self.username) }
+}
+fn main() {
+    assert_eq!(NewsArticle.summarize(), "(Đọc tiếp…)");
+    assert_eq!(SocialPost { username: "linh".into() }.summarize(), "Đọc tiếp bài của @linh");
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+## Sử dụng trait làm tham số hàm
 
-- Trang chính thức của mục này: [Defining Shared Behavior with Traits — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch10-02-traits.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+`fn notify(item: &impl Summary)` chỉ gọi được phương thức mà trait cho phép. Dùng tham chiếu nếu hàm chỉ đọc dữ liệu. So với một hàm riêng cho mỗi kiểu, chữ ký dùng chung giúp người đọc thấy ngay hành vi được yêu cầu.
+
+### Cú pháp Trait Bound
+
+`fn notify<T: Summary>(item: &T)` biểu diễn cùng yêu cầu. Với hai tham số `&T`, cả hai phải cùng kiểu cụ thể. Hai vị trí `&impl Summary` riêng có thể lấy hai kiểu khác nhau.
+
+### Ràng buộc nhiều trait với dấu cộng
+
+`T: Summary + Display` yêu cầu cùng một kiểu đáp ứng cả hai hợp đồng. Điều này cho phép hàm gọi `summarize` và định dạng chính giá trị bằng `{}`.
+
+### Dùng mệnh đề where
+
+Khi có nhiều tham số kiểu, tách ràng buộc vào `where` để dễ đọc chữ ký. Ví dụ sau còn sửa Listing 10-5 bằng `PartialOrd`. Tên trait nói rõ vì sao dấu `>` hợp lệ, kể cả khi thứ tự không hoàn toàn như với `f64::NAN`.
+
+<RustCodeBlock client:load
+  listing="Sửa largest bằng PartialOrd"
+  code={`fn largest<T>(list: &[T]) -> &T
+where
+    T: PartialOrd,
+{
+    let mut best = &list[0];
+    for value in list {
+        if value > best { best = value; }
+    }
+    best
+}
+fn main() {
+    assert_eq!(*largest(&[34, 50, 25]), 50);
+    assert_eq!(*largest(&['a', 'z', 'm']), 'z');
+}`}
+/>
+
+## Trả về kiểu triển khai trait
+
+`-> impl Summary` giấu tên của một kiểu cụ thể khỏi người gọi. Mọi nhánh phải trả cùng kiểu cụ thể; nếu nhánh này trả `NewsArticle` và nhánh kia trả `SocialPost`, hãy xem lại mô hình dữ liệu. Chương 18 sẽ giới thiệu trait object cho trường hợp cần chọn kiểu lúc chạy.
+
+<RustCodeBlock client:load
+  listing="Một kiểu trả về ẩn"
+  code={`trait Summary { fn summarize(&self) -> String; }
+struct SocialPost(String);
+impl Summary for SocialPost {
+    fn summarize(&self) -> String { self.0.clone() }
+}
+fn make_post() -> impl Summary { SocialPost("Bài mới".into()) }
+fn main() { println!("{}", make_post().summarize()); }`}
+/>
+
+## Phương thức có điều kiện và blanket implementation
+
+`Pair::new` hoạt động với mọi `T`. `cmp_display` chỉ xuất hiện nếu `T` so sánh được và in được. Blanket implementation đi xa hơn: triển khai một trait cho cả tập kiểu đáp ứng ràng buộc, chẳng hạn quy tắc `Display` kéo theo `ToString` trong thư viện chuẩn.
+
+<RustCodeBlock client:load
+  listing="Listing 10-15"
+  code={`use std::fmt::Display;
+struct Pair<T> { x: T, y: T }
+impl<T> Pair<T> {
+    fn new(x: T, y: T) -> Self { Self { x, y } }
+}
+impl<T: Display + PartialOrd> Pair<T> {
+    fn cmp_display(&self) {
+        if self.x >= self.y { println!("{}", self.x); }
+        else { println!("{}", self.y); }
+    }
+}
+fn main() {
+    Pair::new(3, 5).cmp_display();
+    assert_eq!(5.to_string(), "5");
+}`}
+/>
+
+<Callout type="tip" title="Chọn ràng buộc tối thiểu">
+  Hàm chỉ cần so sánh thì đừng bắt người gọi triển khai Display. Đưa từng ràng buộc vào nơi thực sự sử dụng nó.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Crate ứng dụng có thể tự triển khai Display cho Vec<u8> không?",
+      options: ["Không, cả trait và kiểu đều thuộc crate khác.","Có, vì Vec có tham số kiểu.","Có, nếu thêm pub."],
+      correctIndex: 0,
+      explanation: "Dùng kiểu bọc cục bộ khi cần hợp đồng mới."
+    },
+    {
+      question: "Hai đối số &T trong fn f<T: Summary> có thể khác kiểu cụ thể không?",
+      options: ["Có, miễn cùng trait.","Không, cả hai dùng cùng T.","Chỉ khi T là số."],
+      correctIndex: 1,
+      explanation: "Dùng hai tham số kiểu nếu cần chấp nhận hai kiểu cụ thể khác nhau."
+    },
+    {
+      question: "-> impl Summary có thể trả hai kiểu cụ thể theo các nhánh không?",
+      options: ["Có, đây luôn là trait object.","Có, nếu dùng pub.","Không, hàm phải chọn một kiểu cụ thể."],
+      correctIndex: 2,
+      explanation: "impl Trait ở vị trí trả về ẩn tên của một kiểu, không tự tạo điều phối động."
+    }
+  ]}
+/>
+
+Tiếp theo, [bài 10.3](/book/ch10-03-lifetime-syntax) sẽ mô tả quan hệ giữa các tham chiếu trong chữ ký.

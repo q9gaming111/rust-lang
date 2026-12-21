@@ -5,28 +5,212 @@ chapterNumber: "8.1"
 track: "practical"
 estimatedMinutes: 9
 summary: "Tạo, cập nhật, đọc phần tử an toàn với .get(), duyệt Vec<T> và dùng Enum để chứa nhiều kiểu trong một Vector."
-status: "draft"
-terms: ["enum"]
+status: "complete"
+terms: ["vector", "heap", "ownership", "borrowing", "option", "enum", "panic", "drop", "borrow-checker", "macro"]
 officialSlug: "ch08-01-vectors"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch08-01-vectors.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Storing Lists of Values with Vectors ↗</a>.
+Bộ sưu tập đầu tiên và phổ biến nhất trong Rust là <Term client:load id="vector">`Vec<T>` (Vector)</Term>. Vector cho phép lưu trữ nhiều giá trị **cùng một kiểu dữ liệu** nằm **liền kề nhau** trong bộ nhớ <Term client:load id="heap">Heap</Term>, rất lý tưởng cho danh sách các dòng văn bản, giỏ hàng hoặc tập điểm số có thể thay đổi kích thước lúc chạy. `Vec<T>` đã nằm sẵn trong *prelude* nên bạn không cần `use`.
+
+## Tạo một Vector mới
+
+Bạn có thể tạo một vector rỗng bằng hàm liên kết `Vec::new()`. Vì chưa có phần tử nào để Rust suy luận kiểu `T`, bạn cần chú thích kiểu tường minh (như `Vec<i32>`). Trong thực tế, khi đã có sẵn giá trị ban đầu, ta thường dùng <Term client:load id="macro">macro</Term> `vec!` gọn hơn nhiều:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-1 → 8-3"
+  caption="Tạo vector rỗng bằng Vec::new(), tạo nhanh bằng macro vec! và thêm phần tử với .push()"
+  code={`fn main() {
+    let v_rong: Vec<i32> = Vec::new(); // cần ghi chú kiểu khi chưa push gì
+    let v_san = vec![1, 2, 3];          // tự suy luận Vec<i32>
+
+    let mut v = Vec::new();
+    v.push(5);
+    v.push(6);
+    v.push(7);
+    v.push(8);
+    println!("v_rong = {v_rong:?}, v_san = {v_san:?}, v = {v:?}");
+}`}
+/>
+
+## Cập nhật Vector với `push`
+
+Cũng giống mọi biến khác trong Rust, muốn thay đổi nội dung vector (thêm bằng `.push()`, bớt cuối bằng `.pop()`), bạn bắt buộc phải khai báo biến là `mut`. Khi bạn gọi `v.push(5)` ngay sau `Vec::new()`, trình biên dịch tự suy luận `v` có kiểu `Vec<i32>` mà không cần chú thích kiểu thủ công.
+
+## Đọc phần tử trong Vector: `&v[i]` và `.get(i)`
+
+Rust cung cấp **hai cách** truy cập phần tử của vector theo chỉ mục (bắt đầu từ `0`), với cách xử lý tình huống vượt biên hoàn toàn khác nhau:
+
+1. **Cú pháp chỉ mục `&v[i]`**: Trả về trực tiếp tham chiếu `&T` tới phần tử. Nếu chỉ mục vượt quá độ dài vector, chương trình sẽ lập tức <Term client:load id="panic">`panic!`</Term>.
+2. **Phương thức `v.get(i)`**: Trả về <Term client:load id="option">`Option<&T>`</Term> (`Some(&element)` nếu hợp lệ, `None` nếu vượt biên) để bạn xử lý an toàn bằng `match` mà không bao giờ crash.
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-4"
+  caption="Đọc phần tử thứ ba bằng cả cú pháp chỉ mục &v[2] lẫn phương thức an toàn v.get(2)"
+  code={`fn main() {
+    let v = vec![1, 2, 3, 4, 5];
+
+    let third: &i32 = &v[2];
+    println!("Phần tử thứ ba là {third}");
+
+    let third: Option<&i32> = v.get(2);
+    match third {
+        Some(third) => println!("Phần tử thứ ba (qua .get) là {third}"),
+        None => println!("Không có phần tử thứ ba."),
+    }
+}`}
+/>
+
+Hãy bấm chạy thử đoạn mã sau để thấy rõ sự khác biệt giữa `.get(100)` và `&v[100]` khi vượt biên:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-5"
+  status="panics"
+  caption="v.get(100) trả về None an toàn, nhưng &v[100] lập tức gây panic! lúc chạy"
+  code={`fn main() {
+    let v = vec![1, 2, 3, 4, 5];
+    println!("Kết quả v.get(100) = {:?}", v.get(100));
+    let vuot_bien = &v[100]; // Gây panic: index out of bounds!
+    println!("Không bao giờ chạy tới đây: {vuot_bien}");
+}`}
+/>
+
+<Callout type="concept" title="Khi nào chọn &v[i] và khi nào chọn v.get(i)?">
+  <ul>
+    <li>Chọn <strong><code>&amp;v[i]</code></strong> khi việc vượt biên là một lỗi lập trình nghiêm trọng và bạn muốn chương trình dừng ngay để phát hiện bug sớm.</li>
+    <li>Chọn <strong><code>v.get(i)</code></strong> khi chỉ mục đến từ dữ liệu bên ngoài (như người dùng nhập) và bạn muốn xử lý lịch sự trường hợp <code>None</code> thay vì làm sập ứng dụng.</li>
+  </ul>
 </Callout>
 
-## Mục tiêu bài học
+### Bẫy mượn tham chiếu khi đẩy thêm phần tử vào Vector
 
-Tạo, cập nhật, đọc phần tử an toàn với .get(), duyệt Vec&lt;T&gt; và dùng Enum để chứa nhiều kiểu trong một Vector.
+Khi bạn đang giữ một tham chiếu bất biến trỏ vào phần tử của vector, <Term client:load id="borrow-checker">Borrow Checker</Term> sẽ ngăn bạn sửa đổi cấu trúc vector đó — ngay cả khi bạn sửa ở đầu cuối còn tham chiếu trỏ ở phần tử đầu tiên:
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock
+  client:load
+  listing="Listing 8-6"
+  status="does_not_compile"
+  caption="Lỗi E0502: Không thể gọi v.push(6) khi vẫn còn dùng tham chiếu bất biến first = &v[0]"
+  code={`fn main() {
+    let mut v = vec![1, 2, 3, 4, 5];
+    let first = &v[0]; // mượn bất biến bắt đầu
+    v.push(6);         // LỖI E0502! Cần mượn khả biến &mut v
+    println!("Phần tử đầu tiên là: {first}");
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `vec`, `vector`, `push`, `get`, `danh sach`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Vì sao Rust lại nghiêm khắc như vậy khi `first` chỉ trỏ vào vị trí `0`, còn `v.push(6)` thêm vào cuối? Lý do nằm ở cách `Vec<T>` bố trí bộ nhớ: mọi phần tử phải nằm **liền kề nhau** trên Heap. Nếu vùng nhớ hiện tại đã đầy (`len == capacity`), `v.push(6)` buộc phải xin cấp phát một vùng Heap mới lớn hơn, chép toàn bộ phần tử sang địa chỉ mới rồi **giải phóng vùng nhớ cũ**. Khi đó `first` sẽ trỏ vào vùng nhớ đã bị xóa (*dangling pointer*)!
 
-## Tài liệu gốc để đối chiếu ngay
+<MemoryDiagram
+  variant="vec-reallocation"
+  caption="Nếu cho phép v.push(6) cấp phát lại Heap sang 0x2000, tham chiếu first = &v[0] tại 0x1000 sẽ trở thành con trỏ lơ lửng."
+/>
 
-- Trang chính thức của mục này: [Storing Lists of Values with Vectors — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch08-01-vectors.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<Callout type="warning" title="Không thể sửa cấu trúc Vector khi đang giữ tham chiếu vào phần tử của nó">
+  Quy tắc <Term client:load id="borrowing">Borrowing</Term> bảo vệ bạn khỏi lỗi con trỏ lơ lửng ngay lúc biên dịch: hãy dùng xong mọi tham chiếu <code>&amp;v[i]</code> trước khi gọi <code>v.push(...)</code>, <code>v.insert(...)</code> hay <code>v.pop()</code>.
+</Callout>
+
+## Duyệt qua các giá trị trong Vector
+
+Dùng vòng lặp `for` với `&v` để đọc lần lượt từng phần tử, hoặc `&mut v` khi muốn cập nhật trực tiếp giá trị bên trong:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-7 & 8-8"
+  caption="Duyệt bất biến với &v và cập nhật trực tiếp từng phần tử với &mut v cùng toán tử giải tham chiếu *"
+  code={`fn main() {
+    let mut v = vec![100, 32, 57];
+    for i in &mut v {
+        *i += 50; // giải tham chiếu * để sửa trực tiếp giá trị i32
+    }
+    for i in &v {
+        println!("{i}");
+    }
+}`}
+/>
+
+Để thay đổi giá trị mà tham chiếu khả biến `i: &mut i32` trỏ tới, ta phải dùng toán tử giải tham chiếu `*` (`*i += 50;`). Ngoài ra, vì vòng `for` đang giữ tham chiếu tới toàn bộ vector `v`, Borrow Checker cũng ngăn bạn thêm hay xóa phần tử khỏi `v` ngay bên trong thân vòng lặp — loại bỏ hoàn toàn lỗi thay đổi danh sách khi đang duyệt (*iterator invalidation*).
+
+## Dùng Enum để lưu nhiều kiểu dữ liệu trong một Vector
+
+Một `Vec<T>` chỉ lưu được các phần tử cùng kiểu `T`. Tuy nhiên, trong thực tế bạn thường cần một danh sách chứa nhiều loại dữ liệu khác nhau — chẳng hạn một hàng trong bảng tính có thể gồm số nguyên, số thực và chuỗi văn bản. Giải pháp chuẩn Rust là bọc tất cả vào một <Term client:load id="enum">`Enum`</Term>:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-9"
+  caption="Dùng enum SpreadsheetCell để lưu nhiều kiểu dữ liệu khác nhau trong cùng một Vec"
+  code={`enum SpreadsheetCell {
+    Int(i32),
+    Float(f64),
+    Text(String),
+}
+
+fn main() {
+    let row = vec![
+        SpreadsheetCell::Int(3),
+        SpreadsheetCell::Text(String::from("xanh lam")),
+        SpreadsheetCell::Float(10.12),
+    ];
+
+    for cell in &row {
+        match cell {
+            SpreadsheetCell::Int(n) => println!("Số nguyên: {n}"),
+            SpreadsheetCell::Float(f) => println!("Số thực: {f}"),
+            SpreadsheetCell::Text(s) => println!("Văn bản: {s}"),
+        }
+    }
+}`}
+/>
+
+Rust cần biết chính xác kích thước mỗi phần tử lúc biên dịch để cấp phát lượng bộ nhớ phù hợp trên Heap. Dùng `Enum` kết hợp `match` còn ép trình biên dịch kiểm tra vét cạn mọi biến thể. Nếu bạn không biết trước tập kiểu dữ liệu lúc biên dịch, ta sẽ dùng *Trait Objects* (Chương 18).
+
+## Hủy Vector cũng đồng thời hủy toàn bộ phần tử bên trong
+
+Giống như mọi kiểu sở hữu dữ liệu khác, khi một `Vec<T>` rời khỏi phạm vi (`scope`), Rust tự động gọi <Term client:load id="drop">`drop`</Term> để giải phóng bộ đệm trên Heap **và đồng thời hủy toàn bộ các phần tử con** (ví dụ giải phóng từng `String` bên trong `Vec<String>`). Borrow Checker đảm bảo mọi tham chiếu tới phần tử bên trong phải kết thúc trước khi vector bị hủy.
+
+Bây giờ chúng ta đã nắm vững danh sách động `Vec<T>`, hãy chuyển sang một bộ sưu tập đặc biệt xây dựng ngay trên nền `Vec<u8>` — đó là **[8.2 Lưu văn bản UTF-8 với Strings](/book/ch08-02-strings)**!
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 8.1 (Vectors)"
+  questions={[
+    {
+      question: "Vì sao đoạn mã `let mut v = vec![1, 2, 3]; let first = &v[0]; v.push(4); println!(\"{first}\");` không biên dịch được?",
+      options: [
+        "Vì `Vec<i32>` không cho phép gọi `push` sau khi đã khởi tạo bằng `vec!`",
+        "Vì `v.push(4)` cần mượn khả biến và có thể cấp phát lại vùng Heap mới, khiến tham chiếu `first` trỏ vào vùng nhớ đã bị giải phóng",
+        "Vì `println!` không thể in tham chiếu `&i32`"
+      ],
+      correctIndex: 1,
+      explanation: "Các phần tử của `Vec<T>` nằm liền kề trên Heap; nếu `push` vượt quá `capacity`, toàn bộ dữ liệu sẽ được dời sang địa chỉ Heap mới và giải phóng vùng cũ, nên Borrow Checker chặn `push` khi `first` còn hiệu lực."
+    },
+    {
+      question: "Sự khác nhau giữa `&v[99]` và `v.get(99)` khi vector `v` chỉ có 3 phần tử là gì?",
+      options: [
+        "Cả hai đều trả về `None`",
+        "`&v[99]` trả về giá trị mặc định `0`, còn `v.get(99)` gây `panic!`",
+        "`&v[99]` gây `panic!` lúc chạy, còn `v.get(99)` trả về `None` một cách an toàn"
+      ],
+      correctIndex: 2,
+      explanation: "Toán tử chỉ mục `&v[i]` chủ động `panic!` khi vượt biên để phát hiện lỗi lập trình, trong khi `v.get(i)` trả về `Option<&T>` (`None`) để bạn tự xử lý an toàn."
+    },
+    {
+      question: "Khi duyệt `for x in &mut v`, vì sao phải viết `*x += 10;` thay vì `x += 10;`?",
+      options: [
+        "Vì `x` có kiểu `&mut i32` (tham chiếu khả biến), cần toán tử giải tham chiếu `*` để sửa trực tiếp giá trị `i32` mà nó trỏ tới",
+        "Vì Rust không hỗ trợ toán tử `+=` cho số nguyên",
+        "Vì dấu `*` báo cho Rust sao chép `x` sang biến mới"
+      ],
+      correctIndex: 0,
+      explanation: "Biến lặp `x` trong `for x in &mut v` là tham chiếu khả biến `&mut i32`, nên phải giải tham chiếu bằng `*x` để truy cập và cập nhật giá trị gốc trong vector."
+    }
+  ]}
+/>

@@ -5,28 +5,146 @@ chapterNumber: "14.1"
 track: "performance"
 estimatedMinutes: 6
 summary: "Cấu hình opt-level cho profile dev và release trong Cargo.toml."
-status: "draft"
+status: "complete"
 terms: ["cargo"]
 officialSlug: "ch14-01-release-profiles"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch14-01-release-profiles.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Customizing Builds with Release Profiles ↗</a>.
+Trong lúc sửa chương trình, ta thường cần kết quả biên dịch sớm để lặp lại nhanh. Khi giao binary, hiệu năng và kích thước thành phẩm mới là tiêu chí đáng đo. <Term client:load id="cargo">Cargo</Term> gom những lựa chọn đó vào profile.
+
+## Hai profile mặc định: dev và release
+
+`cargo build` chọn `dev`, ưu tiên thời gian dựng, mặc định `opt-level = 0`. `cargo build --release` chọn `release`, mặc định `opt-level = 3`. Kết quả thường ở `target/debug` hoặc `target/release` tương ứng. Profile cũng điều khiển thông tin debug, kiểm tra tràn số và nhiều chi tiết khác. Test mặc định kế thừa dev, còn bench kế thừa release.
+
+<RustCodeBlock client:load
+  listing="Quan sát profile khi dựng"
+  language="bash"
+  runnable={false}
+  code={`cargo build
+cargo build --release`}
+/>
+
+<RustCodeBlock client:load
+  listing="Hai dòng kết thúc minh họa"
+  language="text"
+  runnable={false}
+  code={`Finished dev profile [unoptimized + debuginfo]
+Finished release profile [optimized]`}
+/>
+
+## Ghi đè mức tối ưu hóa opt-level trong Cargo.toml
+
+Bảng `[profile.dev]` ghi đè các khóa được nêu. Nếu chỉ đổi mức tối ưu, thiết lập debug khác vẫn giữ mặc định. Với workspace, khai báo profile ở manifest gốc.
+
+<RustCodeBlock client:load
+  listing="Mức tối ưu mặc định"
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[profile.dev]
+opt-level = 0
+
+[profile.release]
+opt-level = 3`}
+/>
+
+<RustCodeBlock client:load
+  listing="Ghi đè một khóa"
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[profile.dev]
+opt-level = 1`}
+/>
+
+So sánh các mức trên cùng một workload. Mức cao hơn có thể tốn thời gian tối ưu hơn nhưng không đảm bảo chương trình chạy nhanh hơn ở mọi trường hợp; phép đánh đổi còn phụ thuộc I/O, kích thước mã và kiến trúc đích.
+
+<ReferenceTable client:load symbolHeader="Mục" rows={[
+  {
+    "symbol": "0",
+    "category": "Dev",
+    "meaning": "Tắt phần lớn tối ưu hóa; phù hợp vòng lặp chỉnh sửa nhanh.",
+    "example": "Mặc định dev"
+  },
+  {
+    "symbol": "1",
+    "category": "Dev",
+    "meaning": "Bật tối ưu hóa cơ bản.",
+    "example": "Thử nếu ứng dụng tương tác quá chậm ở mức 0"
+  },
+  {
+    "symbol": "2",
+    "category": "Release",
+    "meaning": "Mức cân bằng để so với 3."
+  },
+  {
+    "symbol": "3",
+    "category": "Release",
+    "meaning": "Tối ưu hóa nhiều hơn; lấy số đo thay vì đoán.",
+    "example": "Mặc định release"
+  },
+  {
+    "symbol": "\"s\"",
+    "category": "Size",
+    "meaning": "Ưu tiên giảm kích thước."
+  },
+  {
+    "symbol": "\"z\"",
+    "category": "Size",
+    "meaning": "Ưu tiên kích thước mạnh hơn và tắt vector hóa vòng lặp; vẫn cần so sánh thực tế."
+  }
+]} />
+
+## Khi nào nên tùy biến release profile?
+
+Một game có thể dành phần lớn thời gian chạy ở thư viện giải mã ảnh. Giữ profile dev mặc định cho mã đang sửa, bật mức cao hơn cho dependency và đo xem vòng lặp làm việc có nhanh hơn không. Cargo có thể tái sử dụng bản dựng dependency nếu flags và feature khớp.
+
+<RustCodeBlock client:load
+  listing="Tối ưu dependency trong dev"
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[profile.dev.package."*"]
+opt-level = 3`}
+/>
+
+<Callout type="tip" title="Giảm thời gian chờ lúc phát triển">
+  Profile override này áp dụng cho dependency ngoài workspace. Dựng lần đầu có thể lâu hơn, nên đo cả thời gian build lại lẫn thời gian chạy.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="warning" title="Đo hiệu năng bằng bản dựng phù hợp">
+  Bản dev và release có thể chênh lệch lớn. Giữ dữ liệu và môi trường đo nhất quán; lưu cả profile cùng với kết quả benchmark.
+</Callout>
 
-Cấu hình opt-level cho profile dev và release trong Cargo.toml.
+**Bài tập kiểm tra**. Dựng cùng binary ở mức 0, 1 và 3, rồi ghi lại thời gian dựng sạch và dựng lại sau một thay đổi nhỏ. Sau đó chạy cùng dữ liệu đầu vào và so đầu ra trước khi so thời gian chạy. Nếu mục tiêu là kích thước tệp, đo riêng dung lượng binary.
 
-## Nội dung trọng tâm sẽ nắm vững
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "cargo build chọn gì theo mặc định?",
+      options: ["dev với opt-level = 0.","release với opt-level = 3.","dev với opt-level = 1."],
+      correctIndex: 0,
+      explanation: "Cargo dùng cấu hình dev trừ khi chọn profile khác."
+    },
+    {
+      question: "Chỉ ghi đè opt-level có đổi debug info không?",
+      options: ["Mọi khóa khác bị tắt.","Các khóa khác giữ mặc định.","Manifest trở thành lỗi."],
+      correctIndex: 1,
+      explanation: "Cargo chỉ ghi đè khóa đã khai báo."
+    },
+    {
+      question: "Vì sao tối ưu mức 3 không mặc định khi phát triển?",
+      options: ["Bỏ qua Borrow Checker.","Không hỗ trợ Windows.","Cần nhiều thời gian biên dịch hơn."],
+      correctIndex: 2,
+      explanation: "Profile dev ưu tiên tốc độ chỉnh sửa và dựng lại."
+    }
+  ]}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `release profile`, `opt-level`, `cargo.toml`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Customizing Builds with Release Profiles — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch14-01-release-profiles.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [chuẩn bị API và tài liệu cho người dùng crate](/book/ch14-02-publishing-to-crates-io).

@@ -5,28 +5,161 @@ chapterNumber: "14.3"
 track: "performance"
 estimatedMinutes: 9
 summary: "Quản lý nhiều packages liên kết dùng chung Cargo.lock và thư mục target."
-status: "draft"
-terms: ["package", "cargo"]
+status: "complete"
+terms: ["cargo","workspace","package","crate"]
 officialSlug: "ch14-03-cargo-workspaces"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch14-03-cargo-workspaces.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Cargo Workspaces ↗</a>.
+Khi CLI và thư viện phát triển cùng nhau, một <Term client:load id="workspace">workspace</Term> giúp quản lý chúng từ cùng thư mục. Package vẫn có tên, phiên bản và dependency riêng; workspace dùng chung kết quả phân giải và thư mục bản dựng.
+
+## Tạo một workspace
+
+Bắt đầu với thư mục `add/` và hai package `adder`, `add_one`. Tệp `Cargo.toml` ở gốc không mô tả một package nên được gọi là virtual manifest. Sau lần dựng đầu, `Cargo.lock` và `target/` xuất hiện ở gốc.
+
+<RustCodeBlock client:load
+  listing="Khởi tạo hai package trong thư mục add"
+  language="bash"
+  runnable={false}
+  code={`cargo new adder --bin
+cargo new add_one --lib`}
+/>
+
+<RustCodeBlock client:load
+  listing="Virtual manifest"
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[workspace]
+resolver = "3"
+members = ["adder", "add_one"]`}
+/>
+
+<RustCodeBlock client:load
+  listing="Bố trí sau khi dựng"
+  language="text"
+  runnable={false}
+  code={`add/
+  Cargo.toml
+  Cargo.lock
+  target/
+  adder/
+    Cargo.toml
+    src/main.rs
+  add_one/
+    Cargo.toml
+    src/lib.rs`}
+/>
+
+<Callout type="concept" title="Resolver 3 và Rust 2024">
+  Virtual manifest không có edition của package ở gốc để suy ra resolver. Đặt resolver = 3 rõ ràng và để edition = 2024 ở mỗi member. Resolver 3 ưu tiên phiên bản dependency tương thích với rust-version khi có lựa chọn.
 </Callout>
 
-## Mục tiêu bài học
+## Tạo package thứ hai và khai báo phụ thuộc nội bộ
 
-Quản lý nhiều packages liên kết dùng chung Cargo.lock và thư mục target.
+Đặt hàm trong `add_one/src/lib.rs`. Nút Chạy thử xác minh một lời gọi trước khi ghép package. Chạy `cargo test -p add_one` để chạy test harness trong workspace.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Thư viện add_one và unit test"
+  filename="add_one/src/lib.rs"
+  code={`pub fn add_one(x: i32) -> i32 {
+    x + 1
+}
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `workspace`, `monorepo`, `cargo.lock`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn it_works() {
+        assert_eq!(add_one(2), 3);
+    }
+}
 
-## Tài liệu gốc để đối chiếu ngay
+# fn main() {
+#     assert_eq!(add_one(41), 42);
+# }`}
+/>
 
-- Trang chính thức của mục này: [Cargo Workspaces — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch14-03-cargo-workspaces.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Trong manifest `adder`, giữ phần `[package]` mà Cargo đã tạo rồi thêm phụ thuộc đường dẫn. Workspace không tự động cung cấp mọi crate thành viên cho nhau.
+
+<RustCodeBlock client:load
+  listing="Phụ thuộc vào add_one"
+  filename="adder/Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[dependencies]
+add_one = { path = "../add_one" }`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 14-7"
+  filename="adder/src/main.rs"
+  runnable={false}
+  code={`fn main() {
+    let input = 10;
+    println!("{input} + 1 = {}", add_one::add_one(input));
+}`}
+/>
+
+## Phụ thuộc vào package bên ngoài
+
+`Cargo.lock` mô tả đồ thị chung và có thể chứa nhiều phiên bản khi yêu cầu không tương thích. Tận dụng phiên bản đã có trong lockfile không cấp quyền `use rand` cho `adder`. Từng crate phải khai báo dependency trực tiếp hoặc thừa kế một khai báo dùng chung.
+
+<RustCodeBlock client:load
+  listing="Dependency chỉ dành cho add_one"
+  filename="add_one/Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[dependencies]
+rand = "0.8.5"`}
+/>
+
+Để thử ranh giới, thêm `use rand;` ở `adder/src/main.rs` và chạy `cargo check -p adder`. Xóa import thử nghiệm sau khi đọc lỗi. Khi dự án thực sự cần dùng rand ở cả hai nơi, thêm phụ thuộc vào manifest tương ứng.
+
+## Thêm kiểm thử vào workspace
+
+`cargo test --workspace` chạy toàn bộ thành viên; `cargo test -p add_one` chọn thư viện. Với virtual manifest này, `cargo test` ở gốc cũng chọn tất cả thành viên khi chưa đặt `default-members`. Lệnh `-p` hữu ích trong CI khi muốn chia kiểm thử theo package.
+
+<RustCodeBlock client:load
+  listing="Chạy binary và test từ thư mục add"
+  language="bash"
+  runnable={false}
+  code={`cargo run -p adder
+cargo test --workspace
+cargo test -p add_one`}
+/>
+
+<Callout type="tip" title="Chia sẻ bản dựng có điều kiện">
+  Các thành viên dùng chung target và Cargo tái dùng artifact khi cấu hình tương thích. Khi công bố, kiểm tra thứ tự phụ thuộc rồi phát hành package cần thiết theo tên.
+</Callout>
+
+**Tự kiểm tra**. Tạo file làm việc mới chỉ ở gốc để quan sát lockfile. Đổi body hàm thư viện thành phép trừ trong giây lát và chạy test package. Binary có thể vẫn biên dịch, còn test sẽ báo kết quả sai. Khôi phục phép cộng rồi chạy toàn workspace.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Workspace mặc định có bao nhiêu Cargo.lock và target?",
+      options: ["Mỗi package một bộ.","Một bộ ở gốc.","Không cần cả hai."],
+      correctIndex: 1,
+      explanation: "Cấu hình workspace quản lý chung kết quả phân giải và bản dựng."
+    },
+    {
+      question: "adder có thể use rand do add_one khai báo không?",
+      options: ["Không, adder phải khai báo phụ thuộc của mình.","Có, lockfile cho phép.","Có, nếu chạy ở gốc."],
+      correctIndex: 0,
+      explanation: "Khai báo dependency là hợp đồng của mỗi package."
+    },
+    {
+      question: "Lệnh nào chạy riêng test add_one?",
+      options: ["cargo run -p adder","cargo test --release adder","cargo test -p add_one"],
+      correctIndex: 2,
+      explanation: "Cờ -p chọn tên package."
+    }
+  ]}
+/>
+
+Tiếp theo, [cài công cụ dòng lệnh bằng Cargo](/book/ch14-04-installing-binaries).

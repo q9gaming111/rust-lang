@@ -5,36 +5,26 @@ chapterNumber: "14."
 track: "performance"
 estimatedMinutes: 3
 summary: "Tối ưu profile build, xuất bản thư viện lên Crates.io và quản lý dự án nhiều crate bằng Cargo Workspaces."
-status: "draft"
-terms: ["crate", "cargo"]
+status: "complete"
+terms: ["cargo","crate","package","workspace"]
 officialSlug: "ch14-00-more-about-cargo"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch14-00-more-about-cargo.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — More about Cargo and Crates.io ↗</a>.
+Ở Chương 1, bạn dùng <Term client:load id="cargo">Cargo</Term> để tạo và chạy project. Khi dự án có người dùng, thêm nhiều package hoặc cần phân phối một công cụ dòng lệnh, Cargo còn quản lý các lựa chọn biên dịch và cách giao mã cho người khác.
+
+Chương này tiếp nối [package và crate](/book/ch07-01-packages-and-crates). Bạn sẽ đọc cấu hình ở Cargo.toml, phân biệt tệp đầu ra với metadata package, và thiết kế một API công khai dễ dùng. Lệnh publish trong bài là hướng dẫn cho package bạn sở hữu. Trong thực hành, dùng chế độ kiểm tra trước khi phân phối thực sự.
+
+<Callout type="concept" title="Ba việc khác nhau của Cargo">
+  Build tạo sản phẩm cho dự án hiện tại, publish chia sẻ mã nguồn của package qua registry, còn install đặt binary dùng được từ terminal.
 </Callout>
 
-## Mục tiêu bài học
+## Lộ trình Chương 14
 
-Tối ưu profile build, xuất bản thư viện lên Crates.io và quản lý dự án nhiều crate bằng Cargo Workspaces.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `cargo`, `crates.io`, `workspaces`, `ch14`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[14.1 Tùy biến Build với Release Profiles](/book/ch14-01-release-profiles)**: Cấu hình opt-level cho profile dev và release trong Cargo.toml.
-- **[14.2 Xuất bản Crate lên Crates.io](/book/ch14-02-publishing-to-crates-io)**: Viết doc comments, tạo tài liệu với cargo doc, xuất bản với cargo publish và thu hồi phiên bản bằng cargo yank.
-- **[14.3 Cargo Workspaces](/book/ch14-03-cargo-workspaces)**: Quản lý nhiều packages liên kết dùng chung Cargo.lock và thư mục target.
-- **[14.4 Cài đặt Binary với cargo install](/book/ch14-04-installing-binaries)**: Cài đặt công cụ dòng lệnh viết bằng Rust trực tiếp từ Crates.io.
-- **[14.5 Mở rộng Cargo bằng lệnh tùy chỉnh](/book/ch14-05-extending-cargo)**: Cách Cargo tự động phát hiện và chạy các subcommand dạng cargo-something trong PATH.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [More about Cargo and Crates.io — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch14-00-more-about-cargo.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+1. [Tùy chỉnh profile biên dịch](/book/ch14-01-release-profiles)
+2. [Chuẩn bị và xuất bản crate](/book/ch14-02-publishing-to-crates-io)
+3. [Tổ chức nhiều package bằng workspace](/book/ch14-03-cargo-workspaces)
+4. [Cài chương trình dòng lệnh](/book/ch14-04-installing-binaries)
+5. [Mở rộng lệnh Cargo](/book/ch14-05-extending-cargo)

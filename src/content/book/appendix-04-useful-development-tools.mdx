@@ -5,28 +5,100 @@ chapterNumber: "D"
 track: "appendix"
 estimatedMinutes: 6
 summary: "Các công cụ chính thức hỗ trợ lập trình Rust: rustfmt, rustfix, Clippy và rust-analyzer."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["cargo","edition"]
 officialSlug: "appendix-04-useful-development-tools"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Tra cứu nhanh (Phụ lục A – G)</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/appendix-04-useful-development-tools.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — D - Useful Development Tools ↗</a>.
+Các công cụ của Rust xử lý bốn việc khác nhau: trình bày mã, áp dụng gợi ý sửa của trình biên dịch, nhận diện mẫu mã có vấn đề và hỗ trợ đọc mã trong IDE. Dùng <Term client:load id="cargo">Cargo</Term> để chạy ba bước kiểm tra đầu với cấu hình của dự án.
+
+<ReferenceTable client:load
+  symbolHeader="Công cụ / Lệnh"
+  placeholder="Lọc công cụ hoặc lệnh (VD: fmt, clippy, fix, analyzer, CI)..."
+  rows={[
+    {"symbol":"cargo fmt","category":"Định dạng","meaning":"Định dạng lại mã của dự án.","example":"cargo fmt","note":"Cài rustfmt nếu toolchain thiếu thành phần này."},
+    {"symbol":"cargo fmt --check","category":"Định dạng","meaning":"Kiểm tra định dạng trên CI mà không sửa tệp.","example":"cargo fmt --check"},
+    {"symbol":"cargo fix","category":"Sửa lỗi tự động","meaning":"Áp dụng gợi ý sửa từ rustc, như xóa mut thừa.","example":"cargo fix","note":"Xem git diff sau khi chạy."},
+    {"symbol":"cargo fix --edition","category":"Sửa lỗi tự động","meaning":"Sửa mã để chuẩn bị cho Edition kế tiếp.","example":"cargo fix --edition","note":"Tự sửa edition trong Cargo.toml ở bước sau."},
+    {"symbol":"cargo clippy","category":"Linter","meaning":"Phát hiện mẫu mã đáng ngờ hoặc thiếu idiomatic.","example":"cargo clippy"},
+    {"symbol":"cargo clippy -- -D warnings","category":"Linter","meaning":"Nâng cảnh báo thành lỗi trên CI.","example":"cargo clippy --all-targets -- -D warnings"},
+    {"symbol":"rust-analyzer","category":"IDE / LSP","meaning":"Gợi ý mã, đến định nghĩa, hiện kiểu suy luận và hỗ trợ test.","example":"Mở thư mục có Cargo.toml"}
+  ]}
+/>
+
+## Tự động định dạng mã với rustfmt
+
+`cargo fmt` áp dụng quy ước định dạng thống nhất cho mã Rust của dự án. Nếu cần, nhóm có thể cấu hình vài lựa chọn trong `rustfmt.toml`. Chạy `cargo fmt --check` để CI báo nơi chưa đúng định dạng mà không viết lại tệp.
+
+<RustCodeBlock client:load
+  listing="Ví dụ D-1 · Cài và chạy các công cụ cốt lõi"
+  language="bash"
+  runnable={false}
+  code={`rustup component add rustfmt clippy
+cargo fmt --check
+cargo clippy -- -D warnings
+cargo fix`}
+/>
+
+## Áp dụng gợi ý sửa mã với rustfix
+
+`cargo fix` đã tích hợp rustfix. Nó áp dụng các gợi ý mà rustc cung cấp dưới dạng có thể sửa máy được, như bỏ `mut` khi biến không đổi. Dùng `cargo fix --edition` để chuẩn bị chuyển <Term client:load id="edition">Edition</Term>. Công cụ chỉ xem mã được biên dịch ở cấu hình đang chọn, nên các feature hoặc target khác có thể cần lượt riêng.
+
+<Callout type="warning" title="Chạy cargo fix từ một worktree sạch">
+  Commit hoặc stash công việc trước khi chạy để dễ kiểm tra thay đổi bằng `git diff`. Cờ `--allow-dirty` cho phép bỏ kiểm tra này, vì vậy chỉ dùng trong bản thử nghiệm chủ động quản lý các thay đổi.
 </Callout>
 
-## Mục tiêu bài học
+<RustCodeBlock client:load
+  listing="Ví dụ D-2 · Cảnh báo của rustc và Clippy"
+  filename="src/main.rs"
+  status="not_desired_behavior"
+  code={`fn main() {
+    let mut x = 42;
+    let pi = 3.1415;
+    println!("x = {x}; pi ≈ {pi}");
+}`}
+/>
 
-Các công cụ chính thức hỗ trợ lập trình Rust: rustfmt, rustfix, Clippy và rust-analyzer.
+Khi chạy thử, rustc báo `unused_mut` nhưng vẫn in giá trị. Chạy `cargo clippy` cục bộ để thấy chẩn đoán `approx_constant`. Thay số gần đúng bằng `std::f64::consts::PI` khi cần hằng số π.
 
-## Nội dung trọng tâm sẽ nắm vững
+## Phát hiện mẫu mã chưa idiomatic với Clippy
 
-- **Bối cảnh trong lộ trình**: Thuộc **Phụ lục** (Phụ lục A – G).
-- **Khái niệm & từ khóa chính**: `rustfmt`, `clippy`, `rustfix`, `rust-analyzer`, `cong cu`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Clippy kiểm tra tính đúng đắn, độ phức tạp, hiệu năng và phong cách. Ví dụ, `is_empty()` nói rõ ý định khi chỉ cần biết collection rỗng. Dùng `cargo clippy --fix` để áp dụng gợi ý sửa được; xem diff trước khi giữ. Chạy linter cùng test để kiểm tra cả cách viết và hành vi.
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock client:load
+  listing="Ví dụ D-3 · Kiểm tra chất lượng trên CI"
+  language="bash"
+  runnable={false}
+  code={`cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`}
+/>
 
-- Trang chính thức của mục này: [D - Useful Development Tools — doc.rust-lang.org/book](https://doc.rust-lang.org/book/appendix-04-useful-development-tools.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<Callout type="tip" title="Ba bước kiểm tra trước khi chia sẻ mã">
+  Chạy `cargo fmt` để chuẩn hóa tệp, `cargo clippy -- -D warnings` để xem cảnh báo, rồi `cargo test` để kiểm tra hành vi. Trên CI, dùng `cargo fmt --check`.
+</Callout>
+
+## Tích hợp IDE và LSP với rust-analyzer
+
+rust-analyzer là language server giúp editor hiểu dự án Rust. Mở thư mục chứa `Cargo.toml` để công cụ tải cấu hình crate. Bạn có thể xem kiểu suy luận bằng inlay hints, đến định nghĩa, xem macro đã mở rộng, áp dụng quick fix hoặc chạy riêng một unit test. Có thể dùng extension rust-analyzer trên VS Code hoặc kết nối qua LSP từ Neovim, Helix, Zed và các editor tương thích.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Công cụ nào phát hiện các mẫu mã Rust chưa idiomatic?",
+      options: ["Clippy, qua cargo clippy.","rustfmt","rustdoc"],
+      correctIndex: 0,
+      explanation: "Clippy đưa ra lint về ngữ nghĩa, hiệu năng và cách viết."
+    },
+    {
+      question: "Lệnh nào kiểm tra định dạng trên CI mà không sửa tệp?",
+      options: ["cargo fix --allow-dirty","cargo fmt --check","cargo fmt"],
+      correctIndex: 1,
+      explanation: "Cờ --check báo kết quả kiểm tra và giữ nguyên mã nguồn."
+    }
+  ]}
+/>

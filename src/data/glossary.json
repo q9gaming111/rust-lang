@@ -178,5 +178,221 @@
     "en": "Expression",
     "vi": "Biểu thức",
     "short": "Đoạn mã tính toán và trả về một giá trị (không có dấu chấm phẩy cuối dòng). Hầu hết cấu trúc trong Rust đều là biểu thức."
+  },
+  {
+    "id": "struct",
+    "en": "Struct",
+    "vi": "Cấu trúc dữ liệu (Struct)",
+    "short": "Kiểu dữ liệu tùy chỉnh. Struct thường có các trường được đặt tên, Tuple Struct có các trường theo vị trí, còn Unit-like Struct không có trường."
+  },
+  {
+    "id": "method",
+    "en": "Method",
+    "vi": "Phương thức",
+    "short": "Hàm liên kết có tham số nhận self, thường ở dạng &self, &mut self hoặc self. Có thể gọi phương thức bằng cú pháp giá_trị.phương_thức()."
+  },
+  {
+    "id": "associated-function",
+    "en": "Associated Function",
+    "vi": "Hàm liên kết",
+    "short": "Hàm nằm trong khối impl gắn với một kiểu dữ liệu; dạng không có tham số self thường dùng làm hàm khởi tạo và gọi bằng cú pháp Type::fn()."
+  },
+  {
+    "id": "vector",
+    "en": "Vector (Vec<T>)",
+    "vi": "Mảng động (Vector)",
+    "short": "Bộ sưu tập có độ dài linh hoạt, lưu các phần tử cùng kiểu liên tiếp nhau. Khi vùng nhớ heap hiện tại không đủ chỗ, Vec có thể cấp phát vùng lớn hơn."
+  },
+  {
+    "id": "hashmap",
+    "en": "HashMap (HashMap<K, V>)",
+    "vi": "Bảng băm Khóa–Giá trị",
+    "short": "Cấu trúc dữ liệu lưu các cặp khóa–giá trị trên Heap thông qua hàm băm, cho phép tra cứu, chèn và cập nhật nhanh theo khóa."
+  },
+  {
+    "id": "utf-8",
+    "en": "UTF-8",
+    "vi": "Mã hóa chuỗi UTF-8",
+    "short": "Chuẩn mã hóa dùng 1–4 byte cho mỗi giá trị vô hướng Unicode. String và &str trong Rust luôn chứa UTF-8 hợp lệ."
+  },
+  {
+    "id": "error-propagation",
+    "en": "Error Propagation (?)",
+    "vi": "Lan truyền lỗi",
+    "short": "Kỹ thuật trả lỗi về cho hàm gọi xử lý thay vì tự dừng chương trình; toán tử ? giúp rút gọn việc kiểm tra và chuyển tiếp Err hoặc None."
+  },
+  {
+    "id": "generics",
+    "en": "Generics",
+    "vi": "Kiểu tổng quát (Generics)",
+    "short": "Cơ chế tham số hóa kiểu dữ liệu (<T>) cho hàm, struct, enum và trait nhằm tái sử dụng mã mà không lặp logic và vẫn đảm bảo an toàn kiểu."
+  },
+  {
+    "id": "monomorphization",
+    "en": "Monomorphization",
+    "vi": "Đơn hình hóa lúc biên dịch",
+    "short": "Quá trình trình biên dịch rustc thay thế kiểu tổng quát bằng từng kiểu cụ thể được sử dụng để sinh mã máy riêng biệt, không tốn chi phí runtime."
+  },
+  {
+    "id": "trait-bound",
+    "en": "Trait Bound",
+    "vi": "Ràng buộc Trait",
+    "short": "Giới hạn tham số kiểu tổng quát (T: Trait hoặc mệnh đề where) buộc kiểu cụ thể phải triển khai các hành vi nhất định mới được biên dịch."
+  },
+  {
+    "id": "lifetime-elision",
+    "en": "Lifetime Elision",
+    "vi": "Lược bỏ chú thích vòng đời",
+    "short": "Ba quy tắc suy luận tự động của trình biên dịch cho phép bỏ qua chú thích vòng đời ('a) ở các chữ ký hàm/phương thức phổ biến và rõ ràng."
+  },
+  {
+    "id": "zero-cost-abstraction",
+    "en": "Zero-Cost Abstraction",
+    "vi": "Trừu tượng không tốn chi phí",
+    "short": "Nguyên lý thiết kế của Rust: các lớp trừu tượng bậc cao như Generics, Closures hay Iterators được biên dịch thành mã máy nhanh ngang viết tay."
+  },
+  {
+    "id": "workspace",
+    "en": "Cargo Workspace",
+    "vi": "Không gian làm việc đa gói",
+    "short": "Tập hợp nhiều package liên quan được quản lý chung dưới một tệp Cargo.toml gốc, chia sẻ chung Cargo.lock và thư mục biên dịch target."
+  },
+  {
+    "id": "doc-test",
+    "en": "Documentation Test",
+    "vi": "Kiểm thử tài liệu (Doc-test)",
+    "short": "Các đoạn mã ví dụ bên trong chú thích tài liệu (///) được cargo test tự động biên dịch và chạy thử để đảm bảo tài liệu luôn đồng bộ với mã nguồn."
+  },
+  {
+    "id": "deref-coercion",
+    "en": "Deref Coercion",
+    "vi": "Tự động ép kiểu giải tham chiếu",
+    "short": "Cơ chế lúc biên dịch tự động chuyển tham chiếu của kiểu triển khai trait Deref sang tham chiếu kiểu đích (như &String → &str hoặc &Box<T> → &T)."
+  },
+  {
+    "id": "raii",
+    "en": "RAII",
+    "vi": "Thu hồi tài nguyên theo phạm vi",
+    "short": "Mô hình Resource Acquisition Is Initialization: tài nguyên (bộ nhớ, tệp, khóa) gắn với vòng đời đối tượng và tự giải phóng qua trait Drop khi rời scope."
+  },
+  {
+    "id": "interior-mutability",
+    "en": "Interior Mutability",
+    "vi": "Tính khả biến nội tại",
+    "short": "Mẫu thiết kế cho phép thay đổi dữ liệu ngay cả khi chỉ có tham chiếu bất biến bên ngoài (qua RefCell<T>, Mutex<T>) bằng cách kiểm tra quy tắc mượn lúc chạy."
+  },
+  {
+    "id": "reference-cycle",
+    "en": "Reference Cycle",
+    "vi": "Chu trình tham chiếu vòng",
+    "short": "Tình huống hai hoặc nhiều nút trỏ mạnh (Rc<T>) lẫn nhau tạo thành vòng kín khiến bộ đếm tham chiếu không bao giờ về 0 và gây rò rỉ bộ nhớ."
+  },
+  {
+    "id": "thread",
+    "en": "OS Thread",
+    "vi": "Luồng hệ điều hành",
+    "short": "Đơn vị thực thi song song do hệ điều hành lập lịch (mô hình 1:1 trong Rust, tạo bằng std::thread::spawn) có ngăn xếp (Stack) riêng."
+  },
+  {
+    "id": "channel",
+    "en": "Channel (mpsc)",
+    "vi": "Kênh truyền thông điệp",
+    "short": "Cơ chế giao tiếp giữa các luồng gồm đầu gửi (Sender) và đầu nhận (Receiver), chuyển trực tiếp quyền sở hữu dữ liệu để tránh chia sẻ bộ nhớ lỗi."
+  },
+  {
+    "id": "mutex",
+    "en": "Mutex (Mutex<T>)",
+    "vi": "Khóa loại trừ tương hỗ",
+    "short": "Cơ chế đồng bộ hóa bảo vệ dữ liệu dùng chung giữa các luồng: mỗi thời điểm chỉ một luồng giữ được khóa (MutexGuard) và tự mở khóa khi rời scope."
+  },
+  {
+    "id": "send-sync",
+    "en": "Send & Sync",
+    "vi": "Marker Trait an toàn đa luồng",
+    "short": "Hai marker trait cốt lõi của Rust: Send cho phép chuyển quyền sở hữu giá trị sang luồng khác; Sync cho phép nhiều luồng cùng tham chiếu bất biến (&T)."
+  },
+  {
+    "id": "stream",
+    "en": "Stream",
+    "vi": "Luồng giá trị bất đồng bộ",
+    "short": "Phiên bản bất đồng bộ của Iterator, phát ra một chuỗi nhiều giá trị theo thời gian để xử lý tuần tự bằng async/await và StreamExt."
+  },
+  {
+    "id": "pin-unpin",
+    "en": "Pin<P> & Unpin",
+    "vi": "Cơ chế ghim địa chỉ bộ nhớ",
+    "short": "Pin<P> đảm bảo giá trị tự tham chiếu (như Future sau .await) không bị di chuyển sang địa chỉ khác trong bộ nhớ; Unpin đánh dấu các kiểu an toàn khi di chuyển."
+  },
+  {
+    "id": "trait-object",
+    "en": "Trait Object (dyn Trait)",
+    "vi": "Đối tượng Trait",
+    "short": "Giá trị sau con trỏ (&dyn T, Box<dyn T>) đại diện cho kiểu bất kỳ triển khai trait T, kèm vtable để điều phối động lúc chạy."
+  },
+  {
+    "id": "dynamic-dispatch",
+    "en": "Dynamic Dispatch",
+    "vi": "Điều phối động",
+    "short": "Cơ chế tra cứu con trỏ hàm qua vtable lúc chạy (dùng với dyn Trait), đổi một ít hiệu năng lấy sự linh hoạt chứa nhiều kiểu khác nhau."
+  },
+  {
+    "id": "unsafe-rust",
+    "en": "Unsafe Rust",
+    "vi": "Rust không an toàn (Unsafe)",
+    "short": "Tập con đặc biệt mở khóa 5 siêu năng lực cấp thấp (raw pointer, FFI, static mut, unsafe trait, union) nơi lập trình viên tự đảm bảo an toàn bộ nhớ."
+  },
+  {
+    "id": "raw-pointer",
+    "en": "Raw Pointer (*const T / *mut T)",
+    "vi": "Con trỏ thô",
+    "short": "Con trỏ cấp thấp có thể null, bỏ qua quy tắc mượn của Borrow Checker và chỉ được phép giải tham chiếu bên trong khối unsafe."
+  },
+  {
+    "id": "ffi",
+    "en": "FFI (Foreign Function Interface)",
+    "vi": "Giao diện hàm ngoại lai",
+    "short": "Cơ chế cho phép Rust gọi trực tiếp hàm viết bằng ngôn ngữ khác (như C/C++) qua unsafe extern \"C\" và ngược lại."
+  },
+  {
+    "id": "associated-type",
+    "en": "Associated Type",
+    "vi": "Kiểu liên kết",
+    "short": "Kiểu giữ chỗ khai báo trong trait (type Item;) giúp mỗi kiểu dữ liệu chỉ triển khai trait đó một lần duy nhất với kiểu đầu ra rõ ràng."
+  },
+  {
+    "id": "newtype",
+    "en": "Newtype Pattern",
+    "vi": "Mẫu bọc kiểu mới",
+    "short": "Kỹ thuật bọc kiểu có sẵn trong Tuple Struct mỏng (struct Wrapper(T)) để vượt Orphan Rule hoặc tăng an toàn kiểu mà không tốn chi phí lúc chạy."
+  },
+  {
+    "id": "dst",
+    "en": "Dynamically Sized Type (DST)",
+    "vi": "Kiểu kích thước động",
+    "short": "Kiểu chưa biết kích thước cố định lúc biên dịch (như str, [T], dyn Trait); luôn phải truy cập gián tiếp qua con trỏ (Fat Pointer)."
+  },
+  {
+    "id": "proc-macro",
+    "en": "Procedural Macro",
+    "vi": "Macro thủ tục",
+    "short": "Macro nhận mã nguồn dạng TokenStream, xử lý bằng mã Rust thật lúc biên dịch (Custom #[derive], Attribute-like, Function-like) để sinh mã mới."
+  },
+  {
+    "id": "thread-pool",
+    "en": "Thread Pool",
+    "vi": "Bể luồng xử lý",
+    "short": "Tập hợp cố định các luồng Worker chờ sẵn nhận tác vụ từ hàng đợi/kênh, giúp xử lý đồng thời hiệu quả mà không cạn kiệt tài nguyên hệ thống."
+  },
+  {
+    "id": "edition",
+    "en": "Rust Edition",
+    "vi": "Phiên bản Rust (Edition)",
+    "short": "Các mốc tiến hóa ~3 năm/lần (2015, 2018, 2021, 2024) cho phép nâng cấp cú pháp opt-in theo từng crate mà vẫn tương thích chéo hoàn toàn."
+  },
+  {
+    "id": "rfc",
+    "en": "RFC (Request for Comments)",
+    "vi": "Đề xuất thiết kế RFC",
+    "short": "Quy trình thảo luận mở của cộng đồng Rust cho mọi thay đổi lớn về ngôn ngữ, thư viện chuẩn và công cụ trước khi triển khai và ổn định hóa."
   }
 ]

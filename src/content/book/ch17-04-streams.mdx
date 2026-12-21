@@ -4,29 +4,140 @@ originalTitle: "Streams: Futures in Sequence"
 chapterNumber: "17.4"
 track: "performance"
 estimatedMinutes: 10
-summary: "Xử lý luồng sự kiện bất đồng bộ với Stream, timeout, throttle và ghép nhiều stream."
-status: "draft"
-terms: ["async-future"]
+summary: "Tạo luồng giá trị bất đồng bộ từ Iterator bằng stream_from_iter và đọc từng mục với StreamExt::next().await."
+status: "complete"
+terms: ["stream","iterator","async-future","trait"]
 officialSlug: "ch17-04-streams"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-04-streams.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Streams: Futures in Sequence ↗</a>.
+Một lượt gửi HTTP trả một phản hồi. Một subscription, hàng đợi hoặc bộ đọc theo khối lại sinh nhiều giá trị lần lượt. <Term client:load id="stream">Stream</Term> mô hình hóa trường hợp thứ hai bằng một dạng duyệt bất đồng bộ.
+
+## Stream là gì? So sánh Iterator và Future
+
+`Iterator::next()` đưa kết quả đồng bộ ngay trong lần gọi. `Future` cho một kết quả cuối cùng. Stream có thể phát nhiều giá trị; mỗi bước nhận có thể phải đợi tiếp. `Some(item)` có mục mới, `None` cho biết dãy đã kết thúc.
+
+<ReferenceTable client:load symbolHeader="Mục" rows={[
+  {
+    "symbol": "Iterator",
+    "category": "Đồng bộ",
+    "meaning": "next trả Option<Item>."
+  },
+  {
+    "symbol": "Future",
+    "category": "Bất đồng bộ",
+    "meaning": "Một Output khi công việc hoàn tất."
+  },
+  {
+    "symbol": "Stream",
+    "category": "Bất đồng bộ",
+    "meaning": "next().await lấy một mục hoặc None khi kết thúc."
+  }
+]} />
+
+## Chuyển iterator thành stream
+
+`trpl::stream_from_iter` bọc iterator. Dãy sẵn có dưới đây không có I/O chờ, nhưng cách tiêu thụ vẫn dùng giao diện async như khi các mục tới từ kênh. Ta dùng phạm vi `1..=10` trực tiếp, rồi map từng số thành gấp đôi.
+
+<RustCodeBlock client:load
+  listing="Listing 17-21"
+  filename="src/main.rs"
+  runnable={false}
+  status="does_not_compile"
+  code={`fn main() {
+    trpl::block_on(async {
+        let numbers = (1..=10).map(|n| n * 2);
+        let mut stream = trpl::stream_from_iter(numbers);
+        let mut values = Vec::new();
+        while let Some(value) = stream.next().await {
+            println!("{value}");
+            values.push(value);
+        }
+        assert_eq!(values, vec![2, 4, 6, 8, 10, 12, 14, 16, 18, 20]);
+    });
+}`}
+/>
+
+## Vì sao cần nhập StreamExt?
+
+Phương thức tiện ích `next` thuộc trait mở rộng, không phải phương thức vốn có trên giá trị iterator bọc. Compiler báo E0599 nếu thiếu trait trong scope. Thêm `use trpl::StreamExt;` để gọi `next().await`.
+
+<RustCodeBlock client:load
+  listing="Listing 17-22"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use trpl::StreamExt;
+
+fn main() {
+    trpl::block_on(async {
+        let numbers = (1..=10).map(|n| n * 2);
+        let mut stream = trpl::stream_from_iter(numbers);
+        let mut values = Vec::new();
+        while let Some(value) = stream.next().await {
+            println!("{value}");
+            values.push(value);
+        }
+        assert_eq!(values, vec![2, 4, 6, 8, 10, 12, 14, 16, 18, 20]);
+    });
+}`}
+/>
+
+Ở lần gọi cuối, stream trả None để vòng lặp kết thúc. Biến stream là mut vì mỗi lần nhận phải cập nhật trạng thái phát mục tiếp theo. Dùng `while let` khi vòng lặp có bước xử lý riêng trên mỗi giá trị; tập kết quả trong ví dụ chỉ để xác minh thứ tự.
+
+<Callout type="tip" title="Thử ba đầu vào">
+  Thử phạm vi ngắn, phạm vi rỗng và phạm vi đầy đủ. Số lần chạy thân while phải đúng số mục. Hãy tách lỗi quyền truy cập phương thức do thiếu trait khỏi trạng thái hết dữ liệu None.
 </Callout>
 
-## Mục tiêu bài học
+## Mở rộng thực tế: combinator của stream
 
-Xử lý luồng sự kiện bất đồng bộ với Stream, timeout, throttle và ghép nhiều stream.
+Map và filter xử lý theo từng mục. Throttle hạn chế tốc độ nhận, timeout giới hạn thời gian chờ mục, còn merge phối hợp mục từ hai nguồn. Một số adapter do thư viện mở rộng cung cấp và có chữ ký riêng; đoạn mở rộng dưới đây minh họa map và filter trên dãy sẵn có.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Ghép filter và map"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use trpl::StreamExt;
+fn main() {
+    trpl::block_on(async {
+        let input = trpl::stream_from_iter(1..=6);
+        let mut output = input.filter(|n| n % 2 == 0).map(|n| n * 10);
+        let mut values = Vec::new();
+        while let Some(value) = output.next().await { values.push(value); }
+        assert_eq!(values, vec![20, 40, 60]);
+    });
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `stream`, `streamext`, `timeout`, `throttle`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<Callout type="concept" title="Tách hai quyết định về thời gian">
+  Đóng nguồn nói rằng không còn mục. Timeout nói rằng một lần chờ vượt giới hạn. Khi thiết kế xử lý lỗi, giữ riêng hai nghĩa để biết nên kết thúc hay thử lại.
+</Callout>
 
-## Tài liệu gốc để đối chiếu ngay
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Stream khác Future ở điều gì?",
+      options: ["Stream có thể cấp nhiều mục theo thời gian.","Stream luôn trả toàn bộ Vec ngay.","Future chỉ dùng trong Iterator."],
+      correctIndex: 0,
+      explanation: "Future có một Output; Stream liên tục cung cấp Item."
+    },
+    {
+      question: "Vì sao Listing 17-21 không thấy next?",
+      options: ["Iterator chưa được gọi map.","Trait StreamExt chưa nằm trong scope.","Thiếu pin trong mọi lần dùng."],
+      correctIndex: 1,
+      explanation: "Phương thức là tiện ích của trait mở rộng."
+    },
+    {
+      question: "while let Some dừng ở tín hiệu nào?",
+      options: ["Khi gặp mục số 0.","Sau mỗi lần Pending.","Khi next().await trả None."],
+      correctIndex: 2,
+      explanation: "Pending được runtime xử lý; None là cuối luồng."
+    }
+  ]}
+/>
 
-- Trang chính thức của mục này: [Streams: Futures in Sequence — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-04-streams.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [tìm hiểu Future::poll, Pin và Stream::poll_next](/book/ch17-05-traits-for-async).

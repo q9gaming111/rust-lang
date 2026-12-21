@@ -5,28 +5,253 @@ chapterNumber: "19.3"
 track: "advanced"
 estimatedMinutes: 13
 summary: "Khớp literal, dải giá trị (..=), destructuring struct/enum, bỏ qua với _ / .., match guards và toán tử @."
-status: "draft"
-terms: ["enum", "pattern-matching"]
+status: "complete"
+terms: ["pattern-matching","shadowing","move","enum","struct","ownership"]
 officialSlug: "ch19-03-pattern-syntax"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Pattern Syntax ↗</a>.
+Pattern có thể so giá trị, đưa tên cho phần dữ liệu cần dùng và bỏ qua phần dư. Thứ tự nhánh quan trọng vì match chọn nhánh đầu tiên có pattern và guard phù hợp.
+
+Khi <Term client:load id="pattern-matching">khớp mẫu</Term> trên <Term client:load id="enum">enum</Term>, một binding trùng tên có thể tạo <Term client:load id="shadowing">shadowing</Term>. Nó cũng có thể <Term client:load id="move">move</Term> payload nếu pattern nhận bằng giá trị, chuyển <Term client:load id="ownership">quyền sở hữu</Term> sang biến mới.
+
+## Khớp literal
+
+Literal trong pattern so sánh giá trị như `0`, `"stop"` hoặc `true`. Khi tập giá trị còn lại dùng chung cách xử lý, đặt `_` ở cuối.
+
+## Khớp biến có tên
+
+`Some(y)` tạo binding y mới trong nhánh, che tên y bên ngoài. Nếu mục tiêu là so với giá trị bên ngoài, dùng guard `Some(n) if n == y`.
+
+## Nhiều mẫu cùng lúc
+
+Dấu `|` cho phép nhiều pattern dùng chung thân nhánh. Nếu các mẫu tạo binding thì các lựa chọn phải đồng ý về tên và kiểu tương ứng.
+
+## Khớp dải với ..=
+
+`1..=5` gồm cả hai đầu. Dải trong pattern dùng với các kiểu hỗ trợ thứ tự hữu hạn như số nguyên và char. Trình biên dịch giúp phát hiện mẫu hoặc nhánh rơi ngoài phạm vi.
+
+<RustCodeBlock client:load
+  listing="Listing 19-11 và ví dụ literal, or-pattern, range"
+  code={`fn main() {
+    let x = Some(5);
+    let y = 10;
+    let bound = match x {
+        Some(50) => 50,
+        Some(y) => y,
+        None => 0,
+    };
+    assert_eq!((bound, y), (5, 10));
+    let category = match 3 {
+        1 | 2 => "đầu",
+        3..=5 => "giữa",
+        _ => "khác",
+    };
+    assert_eq!(category, "giữa");
+}`}
+/>
+
+## Phá vỡ cấu trúc để tách giá trị
+
+### Destructuring struct
+
+Đặt tên trường và binding bằng `Point { x: a, y: b }`, hoặc viết gọn `Point { x, y }` khi tên trùng field. Một field có thể kiểm tra literal, như `Point { x, y: 0 }` trên trục x.
+
+### Destructuring enum
+
+Mỗi biến thể có hình dạng riêng: unit, tuple hoặc struct. Pattern viết tên biến thể rồi tách payload tương ứng.
+
+### Struct và enum lồng nhau
+
+Có thể khớp enum nằm trong payload của enum khác; một pattern tương ứng một đường đi xuyên qua cấu trúc. Dùng nhánh còn lại cho biến thể chưa xét nếu nghiệp vụ thực sự giống nhau.
+
+### Kết hợp struct và tuple
+
+Với tuple chứa struct, đặt pattern struct đúng vị trí. Các binding nhận đúng kiểu của phần tử nguồn. Ví dụ sau gom quá trình tách dữ liệu và các kiểm tra cơ bản.
+
+<RustCodeBlock client:load
+  listing="Listing 19-12 đến 19-16"
+  code={`struct Point { x: i32, y: i32 }
+enum Color { Rgb(u8, u8, u8), Hsv(u16, u8, u8) }
+enum Message { Quit, Move { x: i32, y: i32 }, ChangeColor(Color) }
+fn color(message: Message) -> String {
+    match message {
+        Message::Quit => "quit".into(),
+        Message::Move { x, y } => format!("{x},{y}"),
+        Message::ChangeColor(Color::Rgb(r, g, b)) => format!("RGB {r},{g},{b}"),
+        Message::ChangeColor(Color::Hsv(h, s, v)) => format!("HSV {h},{s},{v}"),
+    }
+}
+fn main() {
+    let Point { x: a, y: b } = Point { x: 3, y: 7 };
+    let (Point { x, y }, offset) = (Point { x: a, y: b }, 2);
+    assert_eq!(x + y + offset, 12);
+    assert!(matches!(Point { x: 1, y: 0 }, Point { y: 0, .. }));
+    assert_eq!(color(Message::Quit), "quit");
+    assert_eq!(color(Message::Move { x: 1, y: 2 }), "1,2");
+    assert_eq!(color(Message::ChangeColor(Color::Rgb(1, 2, 3))), "RGB 1,2,3");
+    assert_eq!(color(Message::ChangeColor(Color::Hsv(90, 50, 2))), "HSV 90,50,2");
+}`}
+/>
+
+## Bỏ qua giá trị trong pattern
+
+### Bỏ qua toàn bộ đối số với _
+
+Wildcard `_` không tạo binding. Hữu ích khi phải giữ chữ ký của trait hoặc bỏ một nhánh trong match mà không dùng payload.
+
+### Bỏ qua các phần lồng nhau
+
+`(Some(_), Some(_))` kiểm tra cả hai giá trị đã có mà không cần biết nội dung. Tuple pattern cũng có thể bỏ các vị trí riêng xen kẽ.
+
+<RustCodeBlock client:load
+  listing="Listing 19-17 đến 19-20"
+  code={`fn take_second(_: i32, second: i32) -> i32 { second }
+fn main() {
+    assert_eq!(take_second(4, 8), 8);
+    let old = Some(5);
+    let new = Some(10);
+    if let (Some(_), Some(_)) = (old, new) {
+        println!("Giữ cấu hình cũ");
+    }
+    let (first, _, third, _, fifth) = (1, 2, 3, 4, 5);
+    assert_eq!(first + third + fifth, 9);
+}`}
+/>
+
+### Binding chưa dùng và quyền sở hữu
+
+`_s` chỉ tắt cảnh báo tên chưa dùng, nó vẫn là binding. Gắn nó vào payload String bên trong Option bằng giá trị có thể move payload đi.
+
+<RustCodeBlock client:load
+  listing="Listing 19-21 và 19-22"
+  status="does_not_compile"
+  code={`fn main() {
+    let text = Some(String::from("Rust"));
+    if let Some(_bound) = text { println!("Đã nhận"); }
+    println!("{text:?}");
+}`}
+/>
+
+### Bỏ qua phần còn lại bằng ..
+
+`..` đại diện cho các field không liệt kê. Với tuple, một Rest ở giữa có thể bỏ nhiều vị trí khi hai đầu biết rõ. Không thể viết hai Rest trong cùng tuple vì việc gán vị trí ở giữa trở nên mơ hồ.
+
+<RustCodeBlock client:load
+  listing="Listing 19-23 đến 19-25"
+  code={`struct Point { x: i32, y: i32, z: i32 }
+fn main() {
+    let text = Some(String::from("Rust"));
+    if let Some(_) = text { println!("Có dữ liệu"); }
+    assert_eq!(text.as_deref(), Some("Rust"));
+    let point = Point { x: 3, y: 4, z: 5 };
+    let Point { x, .. } = point;
+    assert_eq!((x, point.y, point.z), (3, 4, 5));
+    let (first, .., last) = (1, 2, 3, 4);
+    assert_eq!((first, last), (1, 4));
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 19-25b"
+  status="does_not_compile"
+  code={`fn main() {
+    let (.., second, ..) = (1, 2, 3);
+    println!("{second}");
+}`}
+/>
+
+<Callout type="warning" title="Dấu gạch dưới ở đầu tên không phải wildcard">
+  Nếu chỉ kiểm tra một biến thể và giữ quyền sở hữu payload, dùng wildcard hoặc đối sánh trên tham chiếu. _name vẫn lấy giá trị theo chế độ binding của pattern.
 </Callout>
 
-## Mục tiêu bài học
+## Điều kiện bổ sung với match guard
 
-Khớp literal, dải giá trị (..=), destructuring struct/enum, bỏ qua với _ / .., match guards và toán tử @.
+Guard được đánh giá sau khi pattern khớp. Trong `4 | 5 | 6 if y`, điều kiện áp dụng cho cả ba mẫu. Compiler không dùng điều kiện tùy ý để chứng minh tính đầy đủ, vì vậy giữ nhánh fallback.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 19-26, 19-27 và 19-28"
+  code={`fn main() {
+    let y = 10;
+    let matched = match Some(10) {
+        Some(n) if n == y => "bằng y",
+        Some(n) if n % 2 == 0 => "chẵn",
+        _ => "khác",
+    };
+    assert_eq!(matched, "bằng y");
+    let allowed = false;
+    let passes = match 4 {
+        4 | 5 | 6 if allowed => true,
+        _ => false,
+    };
+    assert!(!passes);
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `destructuring`, `match guard`, `bindings`, `pattern syntax`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+## Ràng buộc @
 
-## Tài liệu gốc để đối chiếu ngay
+Toán tử `@` vừa kiểm tra mẫu phía sau, vừa giữ phần giá trị đó dưới tên bên trái. Trong dải ID, binding chỉ tồn tại ở nhánh mà giá trị thuộc dải.
 
-- Trang chính thức của mục này: [Pattern Syntax — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch19-03-pattern-syntax.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Listing 19-29"
+  code={`enum Message { Hello { id: i32 } }
+fn describe(message: Message) -> String {
+    match message {
+        Message::Hello { id: bound @ 3..=7 } => format!("nhóm đầu: {bound}"),
+        Message::Hello { id: 10..=12 } => "nhóm sau".into(),
+        Message::Hello { id } => format!("khác: {id}"),
+    }
+}
+fn main() {
+    assert_eq!(describe(Message::Hello { id: 5 }), "nhóm đầu: 5");
+    assert_eq!(describe(Message::Hello { id: 11 }), "nhóm sau");
+    assert_eq!(describe(Message::Hello { id: 8 }), "khác: 8");
+}`}
+/>
+
+## Tổng kết Chương 19
+
+Chọn pattern để biểu diễn hình dạng, dùng guard cho điều kiện ngoài hình dạng đó, và đọc quyền sở hữu của từng binding. Khi match phức tạp, tách một trường hợp vào test nhỏ để xác minh cả nhánh khớp lẫn nhánh dự phòng.
+
+<Callout type="warning" title="Match guard áp dụng cho cả nhóm mẫu">
+  `4 | 5 | 6 if y` được hiểu là `(4 | 5 | 6) if y`. Khi `y` sai, cả ba giá trị đều đi đến nhánh khác.
+</Callout>
+
+<Callout type="tip" title="Ưu tiên điều kiện đọc được">
+  Một guard ngắn giúp biểu đạt chính sách. Khi biểu thức dài hoặc có nhiều phép tính, đặt tên cho điều kiện bằng hàm riêng rồi gọi từ guard.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Với x = Some(5), y = 10, nhánh Some(y) in y bằng bao nhiêu?",
+      options: ["5, vì Some(y) bind một tên mới ngay trong nhánh.","10, vì pattern lấy y từ ngoài match.","50, vì nhánh trước là Some(50)."],
+      correctIndex: 0,
+      explanation: "Binding trong nhánh che y bên ngoài; biến bên ngoài vẫn là 10 sau match."
+    },
+    {
+      question: "Some(_s) khác Some(_) với Option<String> thế nào?",
+      options: ["Cả hai luôn move String.","_s là binding có thể move String, còn _ bỏ qua và không move String.","Dấu _ tự tạo biến lưu String."],
+      correctIndex: 1,
+      explanation: "Tiền tố gạch dưới tắt cảnh báo tên chưa dùng; riêng wildcard không tạo binding."
+    },
+    {
+      question: "x = 4 và y = false, nhánh 4 | 5 | 6 if y in yes; nhánh _ in no. Kết quả?",
+      options: ["yes","Cả hai cùng in.","no"],
+      correctIndex: 2,
+      explanation: "Guard y áp dụng cho cả nhóm or-pattern, nên x = 4 vẫn bị từ chối khi y sai."
+    },
+    {
+      question: "Mẫu nào vừa kiểm tra id trong 1..=10 vừa đặt tên valid_id?",
+      options: ["1..=10 if valid_id","valid_id @ 1..=10","@valid_id | 1..=10"],
+      correctIndex: 1,
+      explanation: "Toán tử @ bind giá trị đã khớp với mẫu ở bên phải."
+    }
+  ]}
+/>
+
+Tiếp theo, [mở rộng công cụ Rust nâng cao](/book/ch20-00-advanced-features).

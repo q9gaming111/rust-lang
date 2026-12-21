@@ -5,28 +5,263 @@ chapterNumber: "12.3"
 track: "practical"
 estimatedMinutes: 12
 summary: "Tách logic sang lib.rs, nhóm cấu hình vào struct Config và trả về Result<_, Box<dyn Error>>."
-status: "draft"
-terms: ["module", "result", "smart-pointer"]
+status: "complete"
+terms: ["result","error-propagation","crate","struct","clone"]
 officialSlug: "ch12-03-improving-error-handling-and-modularity"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch12-03-improving-error-handling-and-modularity.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Refactoring to Improve Modularity and Error Handling ↗</a>.
+Ở bản trước, một hàm lớn phải vừa hiểu dữ liệu dòng lệnh, vừa đọc tệp, vừa quyết định cách báo lỗi. Ta giữ cách gọi CLI cũ trong khi chuyển từng trách nhiệm về một nơi có thể kiểm thử riêng.
+
+## Tách biệt mối quan tâm cho binary
+
+### Trích xuất bộ phân tích tham số
+
+Phiên bản đầu tách `parse_config` để `main` chỉ thấy công việc cấp cao. Bản rút gọn này vẫn có thể panic khi thiếu tham số; bước kiểm tra sẽ đến ở phần sau.
+
+<RustCodeBlock client:load
+  listing="Listing 12-5"
+  filename="src/main.rs"
+  runnable={false}
+  code={`fn parse_config(args: &[String]) -> (&str, &str) {
+    (&args[1], &args[2])
+}
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let (query, file_path) = parse_config(&args);
+    println!("{query} {file_path}");
+}`}
+/>
+
+### Gom cấu hình vào Config
+
+Đặt tên cho dữ liệu liên quan bằng <Term client:load id="struct">struct</Term> giúp chữ ký nói rõ ý đồ và tách cấu hình khỏi phần nội dung tệp. Khi dùng `String`, cấu hình sở hữu dữ liệu và không cần mượn vector đối số.
+
+<RustCodeBlock client:load
+  listing="Listing 12-6"
+  filename="src/main.rs"
+  runnable={false}
+  code={`struct Config { query: String, file_path: String }
+fn parse_config(args: &[String]) -> Config {
+    Config { query: args[1].clone(), file_path: args[2].clone() }
+}
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let config = parse_config(&args);
+    println!("{} {}", config.query, config.file_path);
+}`}
+/>
+
+## Đánh đổi khi dùng clone
+
+Hai lời gọi `clone()` cấp một vùng sở hữu độc lập cho truy vấn và đường dẫn. Phương án cấu hình mượn tránh sao chép, nhưng phải ràng buộc tuổi thọ của cả cấu hình với vector. Ở [bài 13.3](/book/ch13-03-improving-our-io-project), `Config` nhận quyền sở hữu các chuỗi trực tiếp từ iterator, bỏ được hai lần sao chép này.
+
+### Tạo hàm khởi tạo cho Config
+
+`Config::new` minh họa bước chuyển `parse_config` vào `impl`. Sau khi thêm kiểm tra, ta sẽ đổi thành `build` để tên đi cùng chữ ký trả `Result` trong phiên bản đích.
+
+<RustCodeBlock client:load
+  listing="Listing 12-7 và 12-8"
+  filename="src/main.rs"
+  runnable={false}
+  status="panics"
+  code={`struct Config { query: String, file_path: String }
+impl Config {
+    fn new(args: &[String]) -> Self {
+        // Listing 12-8: thêm kiểm tra trước khi dùng chỉ số.
+        if args.len() < 3 { panic!("not enough arguments"); }
+        Self { query: args[1].clone(), file_path: args[2].clone() }
+    }
+}
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let config = Config::new(&args);
+    println!("{} {}", config.query, config.file_path);
+}`}
+/>
+
+## Sửa cơ chế xử lý lỗi
+
+### Kiểm tra số lượng tham số
+
+Tính cả tên chương trình ở vị trí `0`, ít nhất cần ba phần tử. Kiểm tra `args.len() < 3` giúp tránh lỗi vượt biên và cho ta biết đây là lỗi cách gọi.
+
+### Trả Result từ Config::build
+
+Thiếu tham số là kết quả có thể dự kiến. <Term client:load id="result">Result</Term> cho nơi gọi quyền chọn giữa hiển thị hướng dẫn, thoát, hoặc xử lý lỗi theo cách khác. Chuỗi lỗi literal dùng `&'static str`.
+
+<RustCodeBlock client:load
+  listing="Listing 12-9 và 12-10"
+  filename="src/main.rs"
+  runnable={false}
+  code={`pub struct Config {
+    pub query: String,
+    pub file_path: String,
+}
+
+impl Config {
+    pub fn build(args: &[String]) -> Result<Self, &'static str> {
+        if args.len() < 3 {
+            return Err("not enough arguments");
+        }
+        Ok(Self {
+            query: args[1].clone(),
+            file_path: args[2].clone(),
+        })
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let config = Config::build(&args).unwrap_or_else(|err| {
+        println!("Problem parsing arguments: {err}");
+        std::process::exit(1);
+    });
+    println!("{} {}", config.query, config.file_path);
+}`}
+/>
+
+### Xử lý lỗi cấu hình trong main
+
+Nhánh closure chỉ chạy khi `build` trả `Err`. Vì `process::exit(1)` kết thúc tiến trình, nó thích hợp ở `main`. Nếu gọi trong thư viện, ứng dụng không thể xử lý lỗi hoặc dọn dẹp theo chính sách riêng.
+
+## Trích xuất logic khỏi main
+
+### Trả lỗi từ run
+
+`run` thực hiện I/O và dùng <Term client:load id="error-propagation">lan truyền lỗi</Term> qua `?`. `Box<dyn Error>` cho phép các lỗi phù hợp từ nhiều bước cùng đi qua một kiểu trả về.
+
+<RustCodeBlock client:load
+  listing="Listing 12-11 và 12-12"
+  filename="src/main.rs"
+  runnable={false}
+  code={`pub struct Config {
+    pub query: String,
+    pub file_path: String,
+}
+
+impl Config {
+    pub fn build(args: &[String]) -> Result<Self, &'static str> {
+        if args.len() < 3 {
+            return Err("not enough arguments");
+        }
+        Ok(Self {
+            query: args[1].clone(),
+            file_path: args[2].clone(),
+        })
+    }
+}
+
+pub fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
+    let contents = std::fs::read_to_string(config.file_path)?;
+    println!("{contents}");
+    Ok(())
+}
+
+use std::{env, process};
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let config = Config::build(&args).unwrap_or_else(|err| {
+        println!("Problem parsing arguments: {err}");
+        process::exit(1);
+    });
+    if let Err(err) = run(config) {
+        println!("Application error: {err}");
+        process::exit(1);
+    }
+}`}
+/>
+
+### Xử lý lỗi run tại điểm vào
+
+Nếu chỉ quan tâm khi lỗi, `if let Err(err)` lấy đúng nhánh cần xử lý. Mã thoát `1` báo cho shell và công cụ gọi CLI biết lệnh thất bại.
+
+## Tách mã sang library crate
+
+Hai tệp dưới đây là bản hoàn chỉnh của bài. Đặt chúng cùng trong package `minigrep`. Khối mã tách theo tệp để Cargo kết nối binary và thư viện bằng tên crate.
+
+<RustCodeBlock client:load
+  listing="Listing 12-13"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub struct Config {
+    pub query: String,
+    pub file_path: String,
+}
+
+impl Config {
+    pub fn build(args: &[String]) -> Result<Self, &'static str> {
+        if args.len() < 3 {
+            return Err("not enough arguments");
+        }
+        Ok(Self {
+            query: args[1].clone(),
+            file_path: args[2].clone(),
+        })
+    }
+}
+
+pub fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
+    let contents = std::fs::read_to_string(config.file_path)?;
+    println!("{contents}");
+    Ok(())
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 12-14"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{env, process};
+use minigrep::Config;
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let config = Config::build(&args).unwrap_or_else(|err| {
+        println!("Problem parsing arguments: {err}");
+        process::exit(1);
+    });
+    if let Err(err) = minigrep::run(config) {
+        println!("Application error: {err}");
+        process::exit(1);
+    }
+}`}
+/>
+
+<Callout type="concept" title="main chỉ phối hợp các bước">
+  Binary nhận tham số, gọi thư viện và quyết định thông báo hoặc mã thoát. Thư viện trả lỗi và có thể kiểm thử trực tiếp.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="warning" title="Mã thoát ở rìa chương trình">
+  process::exit không chạy destructor của các biến còn trên ngăn xếp. Giữ nó ở nơi đã kết thúc xử lý, thay vì dùng trong hàm đọc dữ liệu.
+</Callout>
 
-Tách logic sang lib.rs, nhóm cấu hình vào struct Config và trả về Result&lt;_, Box&lt;dyn Error&gt;&gt;.
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Việc nào nên đặt trong main?",
+      options: ["Cài đặt chi tiết tìm từng dòng.","Chọn cách báo lỗi và mã thoát.","Tạo hàng loạt test logic."],
+      correctIndex: 1,
+      explanation: "Giữ phần logic tái sử dụng trong library crate."
+    },
+    {
+      question: "Box<dyn Error> trong run có vai trò gì?",
+      options: ["Cho phép trả các kiểu lỗi khác nhau triển khai Error.","Tự bắt panic.","Bắt buộc mọi lỗi phải là chuỗi literal."],
+      correctIndex: 0,
+      explanation: "Dấu ? có thể chuyển lỗi phù hợp như io::Error sang kiểu lỗi chung."
+    },
+    {
+      question: "Vì sao main dùng unwrap_or_else với build nhưng if let Err với run?",
+      options: ["run trả Option.","unwrap_or_else chỉ dùng với tệp.","main cần giá trị Config khi build thành công, còn run chỉ cần xử lý nhánh lỗi."],
+      correctIndex: 2,
+      explanation: "build thành công có dữ liệu được dùng tiếp, run thành công chỉ trả ()."
+    }
+  ]}
+/>
 
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `refactoring`, `lib.rs`, `box dyn error`, `modularity`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Refactoring to Improve Modularity and Error Handling — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch12-03-improving-error-handling-and-modularity.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Sang [bài 12.4](/book/ch12-04-testing-the-librarys-functionality), ta thêm hàm tìm kiếm trước khi đổi cách in kết quả.

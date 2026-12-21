@@ -294,6 +294,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Using Structs to Structure Related Data',
         summary: 'Đóng gói dữ liệu liên quan thành các kiểu tùy chỉnh rõ ràng với Struct và gắn hành vi qua khối impl.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['struct', 'cau truc', 'du lieu', 'ch05'],
         sections: [
           {
@@ -303,6 +304,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Defining and Instantiating Structs',
             summary: 'Khai báo Struct thường, Tuple Struct, Unit-like Struct, cú pháp rút gọn field init và struct update syntax (..).',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['defining structs', 'tuple struct', 'unit struct', 'field init'],
           },
           {
@@ -312,15 +314,17 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'An Example Program Using Structs',
             summary: 'Tái cấu trúc chương trình tính diện tích hình chữ nhật bằng Struct, dùng #[derive(Debug)] và macro dbg!.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['debug', 'dbg', 'derive', 'rectangle', 'vi du struct'],
           },
           {
             slug: 'ch05-03-method-syntax',
             number: '5.3',
             title: 'Cú pháp Phương thức (Methods)',
-            originalTitle: 'Methods',
+            originalTitle: 'Method Syntax',
             summary: 'Định nghĩa phương thức trong khối impl, tham số &self, hàm liên kết (associated functions) như String::from.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['method', 'phuong thuc', 'impl', 'self', 'associated function'],
           },
         ],
@@ -332,6 +336,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Enums and Pattern Matching',
         summary: 'Biểu diễn dữ liệu có thể thuộc một trong nhiều biến thể, kết hợp kiểu Option<T> và biểu thức match vét cạn.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['enum', 'pattern matching', 'option', 'match', 'ch06'],
         sections: [
           {
@@ -341,6 +346,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Defining an Enum',
             summary: 'Khai báo Enum kèm dữ liệu riêng cho từng biến thể và hiểu cách Option<T> thay thế hoàn toàn giá trị null.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['enum', 'option', 'some', 'none', 'null'],
           },
           {
@@ -350,6 +356,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'The match Control Flow Construct',
             summary: 'Khớp mẫu vét cạn với match, trích xuất giá trị từ biến thể Enum và dùng nhánh bắt tất cả (_) hoặc tên biến.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['match', 'khop mau', 'exhaustive', 'catch-all'],
           },
           {
@@ -359,6 +366,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Concise Control Flow with if let and let...else',
             summary: 'Viết mã ngắn gọn khi chỉ quan tâm một mẫu duy nhất bằng if let và xử lý thoát sớm với let...else.',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['if let', 'let else', 'pattern', 'concise'],
           },
         ],
@@ -367,9 +375,10 @@ const RAW_TRACKS: RawTrack[] = [
         slug: 'ch07-00-managing-growing-projects-with-packages-crates-and-modules',
         number: '7.',
         title: 'Packages, Crates và Modules',
-        originalTitle: 'Packages, Crates, and Modules',
+        originalTitle: 'Managing Growing Projects with Packages, Crates, and Modules',
         summary: 'Tổ chức mã nguồn dự án Rust quy mô lớn với hệ thống module, đường dẫn và quyền truy cập pub.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['package', 'crate', 'module', 'pub', 'use', 'ch07'],
         sections: [
           {
@@ -379,6 +388,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Packages and Crates',
             summary: 'Phân biệt binary crate, library crate, crate root và mối quan hệ giữa Package với Cargo.toml.',
             estimatedMinutes: 6,
+            isComplete: true,
             keywords: ['package', 'crate', 'binary crate', 'library crate'],
           },
           {
@@ -388,6 +398,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Control Scope and Privacy with Modules',
             summary: 'Cách trình biên dịch tìm module, quy tắc mặc định private và nhóm mã nguồn theo cây module.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['mod', 'module', 'privacy', 'scope', 'pham vi'],
           },
           {
@@ -397,6 +408,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Paths for Referring to an Item in the Module Tree',
             summary: 'Đường dẫn tuyệt đối (crate::), tương đối (super::) và cách từ khóa pub áp dụng cho module, struct và enum.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['path', 'crate', 'super', 'pub', 'duong dan'],
           },
           {
@@ -406,6 +418,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Bringing Paths Into Scope with the use Keyword',
             summary: 'Sử dụng use theo quy ước idiomatic, đổi tên với as, tái xuất với pub use và dùng danh sách lồng nhau.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['use', 'pub use', 'as', 're-export', 'glob'],
           },
           {
@@ -415,6 +428,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Separating Modules into Different Files',
             summary: 'Tổ chức mã nguồn sạch sẽ qua nhiều file .rs và thư mục con theo cấu trúc chuẩn của Rust hiện đại.',
             estimatedMinutes: 6,
+            isComplete: true,
             keywords: ['tach file', 'module files', 'project structure'],
           },
         ],
@@ -437,6 +451,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Common Collections',
         summary: 'Lưu trữ dữ liệu kích thước động trên Heap với ba cấu trúc phổ biến nhất trong thư viện chuẩn: Vec, String và HashMap.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['collections', 'vec', 'string', 'hashmap', 'bo suu tap', 'ch08'],
         sections: [
           {
@@ -446,6 +461,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Storing Lists of Values with Vectors',
             summary: 'Tạo, cập nhật, đọc phần tử an toàn với .get(), duyệt Vec<T> và dùng Enum để chứa nhiều kiểu trong một Vector.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['vec', 'vector', 'push', 'get', 'danh sach'],
           },
           {
@@ -455,6 +471,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Storing UTF-8 Encoded Text with Strings',
             summary: 'Vì sao Rust không cho phép đánh chỉ mục trực tiếp chuỗi UTF-8, phân biệt bytes, scalar values và grapheme clusters.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['string', 'utf-8', 'chars', 'bytes', 'chuoi tieng viet'],
           },
           {
@@ -464,6 +481,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Storing Keys with Associated Values in Hash Maps',
             summary: 'Sử dụng HashMap<K, V>, quyền sở hữu với khóa/giá trị và mẫu .entry().or_insert() cực kỳ tiện dụng.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['hashmap', 'entry', 'or_insert', 'key value', 'bang bam'],
           },
         ],
@@ -475,6 +493,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Error Handling',
         summary: 'Cách Rust phân tách rõ lỗi không thể phục hồi (panic!) và lỗi có thể phục hồi (Result<T, E>) thay cho try/catch.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['error handling', 'xu ly loi', 'panic', 'result', 'ch09'],
         sections: [
           {
@@ -484,6 +503,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Unrecoverable Errors with panic!',
             summary: 'Cơ chế unwinding vs abort khi panic!, đọc RUST_BACKTRACE để truy vết nguồn gốc lỗi.',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['panic', 'backtrace', 'unwind', 'abort'],
           },
           {
@@ -493,6 +513,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Recoverable Errors with Result',
             summary: 'Xử lý Result<T, E>, phân biệt unwrap/expect và lan truyền lỗi siêu gọn với toán tử ?.',
             estimatedMinutes: 11,
+            isComplete: true,
             keywords: ['result', 'ok', 'err', 'unwrap', 'expect', 'toan tu ?'],
           },
           {
@@ -502,6 +523,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'To panic! or Not to panic!',
             summary: 'Nguyên tắc thiết kế API đáng tin cậy: khi nào trả về Result, khi nào panic và cách dùng kiểu dữ liệu tùy chỉnh để kiểm tra ràng buộc.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['best practices', 'validation', 'result vs panic'],
           },
         ],
@@ -513,6 +535,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Generic Types, Traits, and Lifetimes',
         summary: 'Khử lặp mã nguồn không tốn chi phí runtime (Zero-Cost Abstraction) bằng Generics, Traits và Lifetimes.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['generics', 'traits', 'lifetimes', 'vong doi', 'ch10'],
         sections: [
           {
@@ -522,6 +545,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Generic Data Types',
             summary: 'Viết hàm, struct, enum và method tổng quát <T> và hiểu cơ chế Monomorphization giúp không giảm hiệu năng.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['generics', 'monomorphization', 'kieu tong quat'],
           },
           {
@@ -531,6 +555,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Defining Shared Behavior with Traits',
             summary: 'Khai báo và triển khai Trait, default implementation, trait bounds, mệnh đề where và blanket implementations.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['trait', 'impl trait', 'trait bound', 'where', 'interface'],
           },
           {
@@ -540,6 +565,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Validating References with Lifetimes',
             summary: 'Hiểu chú thích vòng đời (\'a), borrow checker, quy tắc Lifetime Elision và vòng đời \'static.',
             estimatedMinutes: 14,
+            isComplete: true,
             keywords: ['lifetime', 'vong doi', 'elision', 'static', 'borrow checker'],
           },
         ],
@@ -551,6 +577,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Writing Automated Tests',
         summary: 'Tận dụng bộ khung test tích hợp sẵn trong Rust để viết Unit Test, Integration Test và Doc Test.',
         estimatedMinutes: 3,
+        isComplete: true,
         keywords: ['testing', 'kiem thu', 'cargo test', 'ch11'],
         sections: [
           {
@@ -560,6 +587,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'How to Write Tests',
             summary: 'Thuộc tính #[test], các macro assert!, assert_eq!, assert_ne!, kiểm tra #[should_panic] và test trả về Result.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['assert', 'assert_eq', 'should_panic', 'test'],
           },
           {
@@ -569,6 +597,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Controlling How Tests Are Run',
             summary: 'Chạy test tuần tự hoặc song song, hiện stdout với --show-output, lọc theo tên và dùng #[ignore].',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['cargo test', 'ignore', 'test threads', 'show-output'],
           },
           {
@@ -578,6 +607,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Test Organization',
             summary: 'Phân biệt Unit Test trong #[cfg(test)] mod tests với Integration Test trong thư mục tests/.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['unit test', 'integration test', 'cfg(test)'],
           },
         ],
@@ -589,6 +619,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'An I/O Project: Building a Command Line Program',
         summary: 'Tổng hợp kiến thức từ Chương 1 đến Chương 11 để xây dựng công cụ tìm kiếm văn bản minigrep giống grep.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['minigrep', 'cli', 'io project', 'du an', 'ch12'],
         sections: [
           {
@@ -598,6 +629,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Accepting Command Line Arguments',
             summary: 'Đọc tham số CLI từ std::env::args và lưu trữ cấu hình truy vấn.',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['env::args', 'cli arguments', 'tham so dong lenh'],
           },
           {
@@ -607,6 +639,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Reading a File',
             summary: 'Đọc toàn bộ nội dung tệp văn bản với std::fs::read_to_string.',
             estimatedMinutes: 6,
+            isComplete: true,
             keywords: ['fs::read_to_string', 'doc file', 'file io'],
           },
           {
@@ -616,6 +649,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Refactoring to Improve Modularity and Error Handling',
             summary: 'Tách logic sang lib.rs, nhóm cấu hình vào struct Config và trả về Result<_, Box<dyn Error>>.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['refactoring', 'lib.rs', 'box dyn error', 'modularity'],
           },
           {
@@ -625,6 +659,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Adding Functionality with Test Driven Development',
             summary: 'Viết test thất bại trước rồi cài đặt hàm search có chú thích lifetime rõ ràng.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['tdd', 'search', 'test driven development'],
           },
           {
@@ -634,6 +669,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Working with Environment Variables',
             summary: 'Hỗ trợ tìm kiếm không phân biệt hoa thường thông qua biến môi trường IGNORE_CASE và std::env::var.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['env::var', 'environment variables', 'bien moi truong'],
           },
           {
@@ -643,6 +679,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Redirecting Errors to Standard Error',
             summary: 'Phân biệt stdout và stderr bằng macro eprintln! để người dùng chuyển hướng đầu ra dòng lệnh sạch sẽ.',
             estimatedMinutes: 6,
+            isComplete: true,
             keywords: ['stderr', 'stdout', 'eprintln'],
           },
         ],
@@ -665,6 +702,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Functional Language Features: Iterators and Closures',
         summary: 'Viết mã ngắn gọn, biểu cảm theo phong cách lập trình hàm mà vẫn đạt tốc độ ngang vòng lặp viết tay.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['functional', 'closures', 'iterators', 'lap trinh ham', 'ch13'],
         sections: [
           {
@@ -674,6 +712,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Closures',
             summary: 'Hàm ẩn danh bắt giữ môi trường, từ khóa move và ba trait Fn, FnMut, FnOnce.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['closure', 'fn', 'fnmut', 'fnonce', 'move'],
           },
           {
@@ -683,6 +722,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Processing a Series of Items with Iterators',
             summary: 'Trait Iterator, tính lười biếng (lazy), các phương thức tiêu thụ (sum, collect) và bộ chuyển đổi (map, filter).',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['iterator', 'map', 'filter', 'collect', 'lazy'],
           },
           {
@@ -692,6 +732,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Improving Our I/O Project',
             summary: 'Loại bỏ các lệnh clone thừa trong minigrep bằng cách truyền thẳng iterator và chuỗi filter/collect.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['minigrep', 'iterator refactor', 'zero copy'],
           },
           {
@@ -701,6 +742,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Performance in Loops vs. Iterators',
             summary: 'Khái niệm Zero-Cost Abstractions và lý do mã dùng Iterator thường nhanh tương đương hoặc hơn vòng lặp thủ công.',
             estimatedMinutes: 6,
+            isComplete: true,
             keywords: ['performance', 'zero-cost abstraction', 'hieu nang'],
           },
         ],
@@ -712,6 +754,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'More about Cargo and Crates.io',
         summary: 'Tối ưu profile build, xuất bản thư viện lên Crates.io và quản lý dự án nhiều crate bằng Cargo Workspaces.',
         estimatedMinutes: 3,
+        isComplete: true,
         keywords: ['cargo', 'crates.io', 'workspaces', 'ch14'],
         sections: [
           {
@@ -721,6 +764,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Customizing Builds with Release Profiles',
             summary: 'Cấu hình opt-level cho profile dev và release trong Cargo.toml.',
             estimatedMinutes: 6,
+            isComplete: true,
             keywords: ['release profile', 'opt-level', 'cargo.toml'],
           },
           {
@@ -730,6 +774,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Publishing a Crate to Crates.io',
             summary: 'Viết doc comments, tạo tài liệu với cargo doc, xuất bản với cargo publish và thu hồi phiên bản bằng cargo yank.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['publish', 'crates.io', 'cargo doc', 'doc comments'],
           },
           {
@@ -739,6 +784,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Cargo Workspaces',
             summary: 'Quản lý nhiều packages liên kết dùng chung Cargo.lock và thư mục target.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['workspace', 'monorepo', 'cargo.lock'],
           },
           {
@@ -748,6 +794,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Installing Binaries with cargo install',
             summary: 'Cài đặt công cụ dòng lệnh viết bằng Rust trực tiếp từ Crates.io.',
             estimatedMinutes: 4,
+            isComplete: true,
             keywords: ['cargo install', 'binary'],
           },
           {
@@ -757,6 +804,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Extending Cargo with Custom Commands',
             summary: 'Cách Cargo tự động phát hiện và chạy các subcommand dạng cargo-something trong PATH.',
             estimatedMinutes: 4,
+            isComplete: true,
             keywords: ['custom commands', 'cargo subcommand'],
           },
         ],
@@ -768,6 +816,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Smart Pointers',
         summary: 'Làm chủ quản lý bộ nhớ nâng cao với Box, Rc, RefCell, hai trait Deref/Drop và cách phòng tránh rò rỉ bộ nhớ do tham chiếu vòng.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['smart pointers', 'con tro thong minh', 'box', 'rc', 'refcell', 'ch15'],
         sections: [
           {
@@ -777,6 +826,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Using Box<T> to Point to Data on the Heap',
             summary: 'Cấp phát trên Heap với Box<T> và xây dựng kiểu dữ liệu đệ quy (Cons List) có kích thước xác định lúc biên dịch.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['box', 'heap', 'recursive type', 'cons list'],
           },
           {
@@ -786,6 +836,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Treating Smart Pointers Like Regular References',
             summary: 'Triển khai trait Deref, toán tử * và cơ chế tự động Deref Coercion trong tham số hàm.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['deref', 'deref coercion', 'smart pointer'],
           },
           {
@@ -795,6 +846,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Running Code on Cleanup with the Drop Trait',
             summary: 'Tự động giải phóng tài nguyên RAII khi biến rời khỏi phạm vi và giải phóng sớm bằng std::mem::drop.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['drop', 'raii', 'cleanup', 'destructor'],
           },
           {
@@ -804,6 +856,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Rc<T>, the Reference Counted Smart Pointer',
             summary: 'Chia sẻ quyền sở hữu bất biến cho nhiều chủ sở hữu trên đơn luồng với Rc::clone.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['rc', 'reference counting', 'shared ownership'],
           },
           {
@@ -813,6 +866,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'RefCell<T> and the Interior Mutability Pattern',
             summary: 'Kiểm tra quy tắc mượn lúc chạy (runtime borrow checking) và kết hợp Rc<RefCell<T>>.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['refcell', 'interior mutability', 'borrow_mut'],
           },
           {
@@ -822,6 +876,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Reference Cycles Can Leak Memory',
             summary: 'Nhận diện memory leak do tham chiếu vòng và dùng Weak<T> để phá vỡ chu trình sở hữu.',
             estimatedMinutes: 11,
+            isComplete: true,
             keywords: ['memory leak', 'weak', 'reference cycle', 'ro ri bo nho'],
           },
         ],
@@ -833,6 +888,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Fearless Concurrency',
         summary: 'Viết mã đa luồng hiệu năng cao mà trình biên dịch tự động ngăn chặn Data Race trước khi chương trình chạy.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['concurrency', 'da luong', 'threads', 'mutex', 'arc', 'ch16'],
         sections: [
           {
@@ -842,6 +898,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Using Threads to Run Code Simultaneously',
             summary: 'Khởi tạo luồng bằng thread::spawn, chờ hoàn thành bằng JoinHandle và chuyển dữ liệu bằng move closures.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['thread', 'spawn', 'join', 'move closure'],
           },
           {
@@ -851,6 +908,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Transfer Data Between Threads with Message Passing',
             summary: 'Giao tiếp an toàn qua kênh std::sync::mpsc (Multiple Producer, Single Consumer).',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['channel', 'mpsc', 'message passing', 'truyen thong diep'],
           },
           {
@@ -860,6 +918,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Shared-State Concurrency',
             summary: 'Bảo vệ dữ liệu chia sẻ giữa các luồng với Mutex<T> và con trỏ nguyên tử Arc<T>.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['mutex', 'arc', 'lock', 'shared state', 'deadlock'],
           },
           {
@@ -869,6 +928,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Extensible Concurrency with Send and Sync',
             summary: 'Hai marker trait cốt lõi của hệ thống kiểu Rust quy định kiểu nào chuyển được giữa các luồng.',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['send', 'sync', 'marker traits'],
           },
         ],
@@ -880,6 +940,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Fundamentals of Asynchronous Programming: Async, Await, Futures, and Streams',
         summary: 'Chương mới trọng điểm của Rust 2024 Edition: lập trình bất đồng bộ với async/await, Future, Stream và tích hợp runtime.',
         estimatedMinutes: 5,
+        isComplete: true,
         keywords: ['async', 'await', 'future', 'stream', 'bat dong bo', 'rust 2024', 'ch17'],
         sections: [
           {
@@ -889,6 +950,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Futures and the Async Syntax',
             summary: 'Hiểu trait Future, cách viết hàm async fn, từ khóa .await và vai trò của async runtime.',
             estimatedMinutes: 11,
+            isComplete: true,
             keywords: ['future', 'async fn', 'await', 'runtime'],
           },
           {
@@ -898,6 +960,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Applying Concurrency with Async',
             summary: 'Chạy đồng thời các tác vụ bất đồng bộ với spawn_task, join và giao tiếp qua async channels.',
             estimatedMinutes: 11,
+            isComplete: true,
             keywords: ['async concurrency', 'join', 'async channel'],
           },
           {
@@ -905,8 +968,9 @@ const RAW_TRACKS: RawTrack[] = [
             number: '17.3',
             title: 'Làm việc với nhiều Futures bất kỳ',
             originalTitle: 'Working With Any Number of Futures',
-            summary: 'Kết hợp động nhiều Future, cơ chế Pin/Unpin, race/select và nhường quyền điều khiển (yielding).',
+            summary: 'Nhường quyền điều khiển cho runtime để tránh bỏ đói tác vụ, dùng yield_now và tự xây dựng timeout bằng select.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['pin', 'race', 'select', 'join_all', 'yield'],
           },
           {
@@ -914,8 +978,9 @@ const RAW_TRACKS: RawTrack[] = [
             number: '17.4',
             title: 'Streams: Futures nối tiếp theo thời gian',
             originalTitle: 'Streams: Futures in Sequence',
-            summary: 'Xử lý luồng sự kiện bất đồng bộ với Stream, timeout, throttle và ghép nhiều stream.',
+            summary: 'Tạo luồng giá trị bất đồng bộ từ Iterator bằng stream_from_iter và đọc từng mục với StreamExt::next().await.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['stream', 'streamext', 'timeout', 'throttle'],
           },
           {
@@ -925,6 +990,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'A Closer Look at the Traits for Async',
             summary: 'Phân tích chi tiết Future::poll, Pin<P>, Unpin và Stream để hiểu cơ chế bên dưới async/await.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['poll', 'pin', 'unpin', 'future trait'],
           },
           {
@@ -934,6 +1000,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Futures, Tasks, and Threads',
             summary: 'So sánh mô hình Threads và Async Tasks và cách kết hợp cả hai cho hệ thống thực tế.',
             estimatedMinutes: 9,
+            isComplete: true,
             keywords: ['tasks', 'threads', 'async vs threads'],
           },
         ],
@@ -956,6 +1023,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Object Oriented Programming Features',
         summary: 'Tìm hiểu cách Rust hỗ trợ đóng gói, đa hình bằng Trait Objects và cách thiết kế mẫu hướng đối tượng theo phong cách Rust.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['oop', 'huong doi tuong', 'trait objects', 'ch18'],
         sections: [
           {
@@ -965,6 +1033,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Characteristics of Object-Oriented Languages',
             summary: 'So sánh đối tượng, đóng gói (encapsulation) và kế thừa giữa OOP truyền thống và Rust.',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['encapsulation', 'inheritance', 'polymorphism'],
           },
           {
@@ -974,6 +1043,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Using Trait Objects to Abstract over Shared Behavior',
             summary: 'Sử dụng Box<dyn Trait>, dynamic dispatch vs static dispatch và điều kiện tương thích dyn.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['dyn trait', 'trait object', 'dynamic dispatch'],
           },
           {
@@ -983,6 +1053,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Implementing an Object-Oriented Design Pattern',
             summary: 'Cài đặt State Pattern và so sánh với cách mã hóa trạng thái vào hệ thống kiểu của Rust.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['state pattern', 'design pattern', 'type state'],
           },
         ],
@@ -994,6 +1065,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Patterns and Matching',
         summary: 'Làm chủ toàn bộ cú pháp khớp mẫu mạnh mẽ của Rust: từ phá vỡ cấu trúc (destructuring) đến match guards.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['patterns', 'matching', 'khop mau', 'ch19'],
         sections: [
           {
@@ -1003,6 +1075,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'All the Places Patterns Can Be Used',
             summary: 'Tổng hợp vị trí dùng pattern: match, if let, while let, for, câu lệnh let và tham số hàm.',
             estimatedMinutes: 8,
+            isComplete: true,
             keywords: ['while let', 'let destructuring', 'match arms'],
           },
           {
@@ -1012,6 +1085,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Refutability: Whether a Pattern Might Fail to Match',
             summary: 'Phân biệt pattern có thể thất bại (refutable) và luôn khớp (irrefutable) để hiểu lỗi biên dịch.',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['refutable', 'irrefutable'],
           },
           {
@@ -1021,6 +1095,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Pattern Syntax',
             summary: 'Khớp literal, dải giá trị (..=), destructuring struct/enum, bỏ qua với _ / .., match guards và toán tử @.',
             estimatedMinutes: 13,
+            isComplete: true,
             keywords: ['destructuring', 'match guard', 'bindings', 'pattern syntax'],
           },
         ],
@@ -1032,6 +1107,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Advanced Features',
         summary: 'Mở khóa các công cụ mạnh nhất của Rust cho thư viện hệ thống: Unsafe Rust, Traits nâng cao, Kiểu nâng cao và Macros.',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['advanced', 'unsafe', 'macros', 'nang cao', 'ch20'],
         sections: [
           {
@@ -1041,6 +1117,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Unsafe Rust',
             summary: '5 siêu năng lực của khối unsafe: raw pointers, hàm unsafe, FFI extern, biến static mut và unsafe traits.',
             estimatedMinutes: 14,
+            isComplete: true,
             keywords: ['unsafe', 'raw pointer', 'ffi', 'extern'],
           },
           {
@@ -1050,6 +1127,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Advanced Traits',
             summary: 'Associated types, nạp chồng toán tử mặc định, cú pháp đầy đủ phân định hàm trùng tên, supertraits và newtype pattern.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['associated types', 'supertraits', 'newtype', 'operator overloading'],
           },
           {
@@ -1059,6 +1137,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Advanced Types',
             summary: 'Type aliases, kiểu Never (!), kiểu kích thước động (DST) và trait Sized.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['type alias', 'never type', 'dst', 'sized'],
           },
           {
@@ -1068,6 +1147,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Advanced Functions and Closures',
             summary: 'Con trỏ hàm fn và kỹ thuật trả về Closures từ hàm.',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['function pointer', 'returning closures'],
           },
           {
@@ -1077,6 +1157,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Macros',
             summary: 'Metaprogramming trong Rust: Declarative macros (macro_rules!) và 3 loại Procedural macros (derive, attribute-like, function-like).',
             estimatedMinutes: 13,
+            isComplete: true,
             keywords: ['macro', 'macro_rules', 'procedural macro', 'derive'],
           },
         ],
@@ -1088,6 +1169,7 @@ const RAW_TRACKS: RawTrack[] = [
         originalTitle: 'Final Project: Building a Multithreaded Web Server',
         summary: 'Xây dựng máy chủ HTTP từ con số 0 bằng TCP listener, triển khai ThreadPool tùy chỉnh và tắt máy chủ êm ái (Graceful Shutdown).',
         estimatedMinutes: 4,
+        isComplete: true,
         keywords: ['web server', 'http', 'tcp', 'threadpool', 'du an cuoi khoa', 'ch21'],
         sections: [
           {
@@ -1097,6 +1179,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Building a Single-Threaded Web Server',
             summary: 'Lắng nghe kết nối TCP bằng TcpListener, đọc yêu cầu HTTP và phản hồi trang HTML.',
             estimatedMinutes: 12,
+            isComplete: true,
             keywords: ['tcplistener', 'http', 'single-threaded'],
           },
           {
@@ -1106,6 +1189,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'From Single-Threaded to Multithreaded Server',
             summary: 'Thiết kế ThreadPool với Worker, Arc<Mutex<Receiver<Job>>> để xử lý nhiều yêu cầu đồng thời an toàn.',
             estimatedMinutes: 15,
+            isComplete: true,
             keywords: ['threadpool', 'worker', 'multithreaded', 'da luong'],
           },
           {
@@ -1115,6 +1199,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'Graceful Shutdown and Cleanup',
             summary: 'Triển khai trait Drop cho ThreadPool để đóng kênh và chờ các luồng Worker hoàn tất công việc trước khi thoát.',
             estimatedMinutes: 10,
+            isComplete: true,
             keywords: ['graceful shutdown', 'drop', 'cleanup'],
           },
         ],
@@ -1167,6 +1252,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'C - Derivable Traits',
             summary: 'Tổng hợp các trait chuẩn dùng với #[derive(...)]: Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash, Default.',
             estimatedMinutes: 7,
+            isComplete: true,
             keywords: ['derive', 'debug', 'clone', 'copy', 'partialeq', 'default', 'hash'],
           },
           {
@@ -1176,6 +1262,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'D - Useful Development Tools',
             summary: 'Các công cụ chính thức hỗ trợ lập trình Rust: rustfmt, rustfix, Clippy và rust-analyzer.',
             estimatedMinutes: 6,
+            isComplete: true,
             keywords: ['rustfmt', 'clippy', 'rustfix', 'rust-analyzer', 'cong cu'],
           },
           {
@@ -1185,6 +1272,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'E - Editions',
             summary: 'Cách Rust phát triển liên tục không phá vỡ tương thích ngược qua các mốc Edition 2015, 2018, 2021 và 2024.',
             estimatedMinutes: 5,
+            isComplete: true,
             keywords: ['editions', 'rust 2024', '2021', '2018', 'tuong thich'],
           },
           {
@@ -1194,6 +1282,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'F - Translations of the Book',
             summary: 'Thông tin cộng đồng dịch thuật The Rust Programming Language sang nhiều ngôn ngữ trên thế giới.',
             estimatedMinutes: 3,
+            isComplete: true,
             keywords: ['translations', 'ban dich', 'cong dong'],
           },
           {
@@ -1203,6 +1292,7 @@ const RAW_TRACKS: RawTrack[] = [
             originalTitle: 'G - How Rust is Made and “Nightly Rust”',
             summary: 'Chu kỳ phát hành 6 tuần (train model), ba kênh Nightly/Beta/Stable và quy trình RFC.',
             estimatedMinutes: 6,
+            isComplete: true,
             keywords: ['nightly', 'beta', 'stable', 'rfc', 'release cycle'],
           },
         ],

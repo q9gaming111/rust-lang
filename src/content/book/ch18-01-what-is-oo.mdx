@@ -5,28 +5,149 @@ chapterNumber: "18.1"
 track: "advanced"
 estimatedMinutes: 7
 summary: "So sánh đối tượng, đóng gói (encapsulation) và kế thừa giữa OOP truyền thống và Rust."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["struct","method","module","trait","generics","mutable"]
 officialSlug: "ch18-01-what-is-oo"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch18-01-what-is-oo.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Characteristics of Object-Oriented Languages ↗</a>.
+OOP mô tả nhiều ý tưởng khác nhau. Rust có thể tổ chức dữ liệu và hành vi cùng nhau, tạo ranh giới truy cập và cung cấp nhiều cách đa hình. Hãy xét từng ý tưởng dựa trên hợp đồng mà chương trình cần.
+
+Ranh giới <Term client:load id="module">module</Term> giúp kiểm soát nơi được truy cập trường. Với phương thức nhận tham chiếu <Term client:load id="mutable">khả biến</Term>, người dùng chỉ có quyền thay đổi dữ liệu qua các thao tác public đã chọn.
+
+## Đối tượng chứa dữ liệu và hành vi
+
+Kiểu <Term client:load id="struct">struct</Term> giữ trường dữ liệu, còn khối impl gắn <Term client:load id="method">phương thức</Term> với kiểu. Receiver `&self` đọc dữ liệu, `&mut self` yêu cầu quyền sửa, và `self` nhận ownership. Điểm này làm thay đổi trạng thái và quyền truy cập hiện ngay trong chữ ký.
+
+<RustCodeBlock client:load
+  listing="Listing 18-1"
+  filename="src/lib.rs"
+  code={`pub struct AveragedCollection {
+    list: Vec<i32>,
+    average: f64,
+}
+# fn main() {
+#     let collection = AveragedCollection { list: vec![4], average: 4.0 };
+#     assert_eq!(collection.list.len(), 1);
+#     assert_eq!(collection.average, 4.0);
+# }`}
+/>
+
+## Đóng gói để ẩn chi tiết triển khai
+
+`AveragedCollection` giữ vector và bản trung bình lưu sẵn. Để việc gọi `average()` trả dữ liệu đúng, mọi phép thêm và xóa phần tử phải cập nhật cả hai. Nếu mã bên ngoài sửa được vector trực tiếp thì bất biến này dễ bị phá vỡ.
+
+<RustCodeBlock client:load
+  listing="Listing 18-2"
+  filename="src/lib.rs"
+  code={`mod measurements {
+    pub struct AveragedCollection {
+        list: Vec<i32>,
+        average: f64,
+    }
+    impl AveragedCollection {
+        pub fn new() -> Self {
+            Self { list: Vec::new(), average: 0.0 }
+        }
+        pub fn add(&mut self, value: i32) {
+            self.list.push(value);
+            self.update_average();
+        }
+        pub fn remove(&mut self) -> Option<i32> {
+            let removed = self.list.pop();
+            if removed.is_some() { self.update_average(); }
+            removed
+        }
+        pub fn average(&self) -> f64 { self.average }
+        fn update_average(&mut self) {
+            self.average = if self.list.is_empty() { 0.0 } else {
+                self.list.iter().map(|&n| f64::from(n)).sum::<f64>() / self.list.len() as f64
+            };
+        }
+    }
+}
+
+fn main() {
+    let mut samples = measurements::AveragedCollection::new();
+    samples.add(2);
+    samples.add(8);
+    assert_eq!(samples.average(), 5.0);
+    assert_eq!(samples.remove(), Some(8));
+    assert_eq!(samples.average(), 2.0);
+    assert_eq!(samples.remove(), Some(2));
+    assert_eq!(samples.average(), 0.0);
+    assert_eq!(samples.remove(), None);
+}`}
+/>
+
+Kiểu và các thao tác hợp lệ là public. Trường và hàm cập nhật vẫn thuộc module. Ví dụ chọn quy ước trung bình 0 cho tập rỗng và xác minh khi xóa phần tử cuối. Trong API cần phân biệt rỗng với trung bình thật sự bằng 0, có thể dùng `Option<f64>`.
+
+<Callout type="tip" title="Thử ranh giới truy cập">
+  Từ main, thêm dòng đọc samples.list hoặc gọi samples.update_average(). Compiler sẽ chỉ ra quyền truy cập, dù main và module đang ở cùng tệp. Gọi average() để lấy kết quả cần dùng.
 </Callout>
 
-## Mục tiêu bài học
+## Kế thừa để chia sẻ mã và tổ chức hệ thống kiểu
 
-So sánh đối tượng, đóng gói (encapsulation) và kế thừa giữa OOP truyền thống và Rust.
+### Giới hạn của mô hình lớp cha và lớp con
 
-## Nội dung trọng tâm sẽ nắm vững
+Rust không dùng kiểu lớp dẫn xuất để thừa hưởng bố cục hay tự động thay thế cho lớp cha. Thay vào đó, ghép dữ liệu bằng field và triển khai các hợp đồng hành vi riêng. Điều này cho phép mỗi kiểu giữ quyền sở hữu và bất biến của chính nó.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `encapsulation`, `inheritance`, `polymorphism`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+### Phương thức mặc định và đa hình có ràng buộc
 
-## Tài liệu gốc để đối chiếu ngay
+Phương thức mặc định trên <Term client:load id="trait">trait</Term> chia sẻ thuật toán. Kiểu triển khai cung cấp phần khác biệt, có thể ghi đè phương thức mặc định nếu hợp đồng cho phép. Hàm generic đòi một hoặc nhiều trait để gọi cùng hành vi trên các kiểu độc lập.
 
-- Trang chính thức của mục này: [Characteristics of Object-Oriented Languages — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch18-01-what-is-oo.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Chia sẻ mặc định qua trait"
+  code={`trait Described {
+    fn name(&self) -> &str;
+    fn describe(&self) -> String { format!("Thiết bị: {}", self.name()) }
+}
+struct Thermometer;
+struct Scale;
+impl Described for Thermometer { fn name(&self) -> &str { "nhiệt kế" } }
+impl Described for Scale { fn name(&self) -> &str { "cân" } }
+fn label(item: &impl Described) -> String { item.describe() }
+fn main() {
+    assert_eq!(label(&Thermometer), "Thiết bị: nhiệt kế");
+    assert_eq!(label(&Scale), "Thiết bị: cân");
+}`}
+/>
+
+## Đa hình
+
+Hàm trên chỉ cần hợp đồng Described. Kiểu cụ thể được biết ở lần gọi, nên compiler có thể chuyên biệt hóa thân hàm. Nếu một collection phải giữ các kiểu khác nhau được lựa lúc chạy, ta cần dạng biểu diễn chung như trait object. Bài kế tiếp sẽ phân biệt hai cách gọi.
+
+<Callout type="concept" title="Đóng gói bảo vệ bất biến">
+  Nếu list được public, mã gọi có thể push trực tiếp và làm average lỗi thời. Giữ các trường private; public những thao tác cập nhật cả dữ liệu và giá trị trung bình.
+</Callout>
+
+**Kiểm tra bất biến**. Thêm hai giá trị âm và dương rồi xóa từng giá trị. Thử bảo đảm trung bình giữ đúng sau mỗi lần xóa, thay vì chỉ kiểm tra khi tạo tập hợp. Ví dụ dùng f64 để hợp đồng đầu ra rõ ràng và tránh tràn số nguyên khi cộng nhiều phần tử.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao AveragedCollection giữ list và average ở chế độ private?",
+      options: ["Để cấm nơi gọi đọc kết quả.","Để mọi thay đổi đi qua các thao tác cập nhật giá trị trung bình.","Để buộc lưu kiểu này trong Box."],
+      correctIndex: 1,
+      explanation: "Module giữ bất biến giữa hai trường qua add, remove và update_average."
+    },
+    {
+      question: "Rust thay hai vai trò của kế thừa bằng cơ chế nào?",
+      options: ["Struct con tự nhận mọi field của struct cha.","Mọi kiểu đều phải có một trait object.","Phương thức mặc định và composition để chia sẻ mã; generics hoặc trait object cho đa hình."],
+      correctIndex: 2,
+      explanation: "Trait có thể cung cấp mã mặc định; nơi gọi chọn điều phối theo kiểu cụ thể hoặc lúc chạy."
+    },
+    {
+      question: "Mã ngoài module có thể gọi gì trên AveragedCollection?",
+      options: ["average()","update_average()","Truy cập samples.list trực tiếp."],
+      correctIndex: 0,
+      explanation: "Phương thức average là public, còn trường và hàm duy trì bất biến nằm trong module."
+    }
+  ]}
+/>
+
+Tiếp theo, [giữ các kiểu khác nhau trong cùng một màn hình](/book/ch18-02-trait-objects).

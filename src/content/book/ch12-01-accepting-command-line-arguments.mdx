@@ -5,28 +5,117 @@ chapterNumber: "12.1"
 track: "practical"
 estimatedMinutes: 7
 summary: "Đọc tham số CLI từ std::env::args và lưu trữ cấu hình truy vấn."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["cargo","vector","iterator","utf-8","macro"]
 officialSlug: "ch12-01-accepting-command-line-arguments"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch12-01-accepting-command-line-arguments.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Accepting Command Line Arguments ↗</a>.
+Giao diện dự kiến là `minigrep <query> <file_path>`. Ta bắt đầu bằng việc nhìn vào dữ liệu mà tiến trình nhận, rồi gắn tên cho hai giá trị cần dùng. Chạy các Listing của bài này trong dự án Cargo cục bộ để thay đổi tham số.
+
+## Đọc giá trị tham số dòng lệnh
+
+`env::args()` trả về một <Term client:load id="iterator">iterator</Term> phát ra từng `String`. `collect()` nhận kiểu đích `Vec<String>` từ khai báo. Macro `dbg!` in giá trị và vị trí lệnh ra stderr, thích hợp để xem nhanh cấu trúc của danh sách.
+
+<RustCodeBlock client:load
+  listing="Listing 12-1"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::env;
+
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    dbg!(args);
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="So sánh hai cách gọi"
+  language="bash"
+  runnable={false}
+  code={`cargo run
+cargo run -- needle haystack`}
+/>
+
+Khi không có tham số thêm, `args` thông thường có một phần tử biểu thị tên hoặc đường dẫn tới chương trình. Với lệnh thứ hai, hai phần tử tiếp theo là `needle` và `haystack`. Dấu `--` dừng việc Cargo đọc cờ của nó, nên phần sau được chuyển cho binary.
+
+<Callout type="tip" title="Chuỗi có dấu cách">
+  Dùng dấu ngoặc kép ở shell, ví dụ cargo run -- "hai từ" poem.txt. Nếu không, shell có thể tách truy vấn thành hai tham số.
 </Callout>
 
-## Mục tiêu bài học
+### env::args và dữ liệu Unicode không hợp lệ
 
-Đọc tham số CLI từ std::env::args và lưu trữ cấu hình truy vấn.
+`String` cần <Term client:load id="utf-8">UTF-8</Term> hợp lệ. Trên hệ điều hành có thể nhận tham số không biểu diễn được thành `String`; iterator `args` sẽ panic khi gặp mục đó. Khi làm việc với đường dẫn tùy ý, ưu tiên `args_os()` để nhận `OsString` và chuyển đường dẫn sang `PathBuf` mà không ép Unicode.
 
-## Nội dung trọng tâm sẽ nắm vững
+## Lưu tham số vào biến
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `env::args`, `cli arguments`, `tham so dong lenh`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Phiên bản thử dùng chỉ số `1` và `2`, rồi mượn phần tử từ <Term client:load id="vector">Vec</Term>. Chỉ số `0` không phải truy vấn người dùng nhập. Ta không cần clone tại bước này vì cả hai biến chỉ được dùng khi vector còn sống.
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock client:load
+  listing="Listing 12-2"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::env;
 
-- Trang chính thức của mục này: [Accepting Command Line Arguments — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch12-01-accepting-command-line-arguments.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+fn main() {
+    let args: Vec<String> = env::args().collect();
+    let query = &args[1];
+    let file_path = &args[2];
+    println!("Searching for {query}");
+    println!("In file {file_path}");
+}`}
+/>
+
+<Callout type="warning" title="Phiên bản thử yêu cầu đủ tham số">
+  Chạy cargo run -- test sample.txt. Nếu bỏ đường dẫn, chỉ số 2 vượt biên và chương trình panic. Bài 12.3 sẽ chuyển kiểm tra này sang API trả Result.
+</Callout>
+
+**Kiểm tra trước khi đi tiếp**
+
+Lần lượt chạy `cargo run` và `cargo run -- test sample.txt` trên Listing 12-1. Ở lần đầu, đếm một phần tử; ở lần hai, đếm ba. Đường dẫn binary có thể khác giữa Windows và Linux, nhưng vị trí của truy vấn và đường dẫn vẫn là `1` và `2`.
+
+Với Listing 12-2, thử truyền truy vấn có khoảng trắng và quan sát cả cụm còn nguyên khi đã đặt trong ngoặc kép. Sau đó thử bỏ ngoặc kép: shell sẽ tách các từ thành các phần tử riêng, và chương trình thử nghiệm chưa kiểm tra đối số dư.
+
+| Dòng lệnh sau dấu -- | Số đối số của chương trình | Truy vấn mà bản thử đọc |
+| --- | ---: | --- |
+| `test sample.txt` | 3 | `test` |
+| `"hai từ" sample.txt` | 3 | `hai từ` |
+| `hai từ sample.txt` | 4 | `hai` |
+
+Các phép mượn `&args[1]` và `&args[2]` hợp lệ đến lúc dùng cuối cùng trong `main`. Khi chuyển logic vào thư viện, hãy quyết định thư viện cần mượn hay sở hữu dữ liệu. Chương 13 sẽ cho thấy cách tránh cấp phát vector tạm khi chỉ cần vài đối số đầu.
+
+**Đường dẫn, dấu gạch và lựa chọn của CLI**
+
+Đường dẫn có khoảng trắng cũng cần đặt trong ngoặc kép. Truy vấn bắt đầu bằng dấu gạch có thể đứng sau dấu `--` của Cargo vì bản thử của chúng ta chỉ đọc vị trí, chưa phân tích cờ riêng.
+
+```bash
+cargo run -- "hai từ" "dữ liệu mẫu.txt"
+cargo run -- "-needle" poem.txt
+```
+
+Trong lệnh đầu, cả `hai từ` và `dữ liệu mẫu.txt` đều là một đối số. Lệnh thứ hai minh họa rằng truy vấn có thể chứa ký tự mà một công cụ CLI khác dành cho tên cờ.
+
+Khi dự án cần `--help` hay các lựa chọn như `--ignore-case`, giao diện phải có quy tắc phân biệt cờ với giá trị. Trong bài này, hai vị trí cố định làm hợp đồng dễ kiểm tra hơn.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Với cargo run -- rust poem.txt, args[0] và args[1] là gì?",
+      options: ["Tên hoặc đường dẫn binary, rồi rust.","rust, rồi poem.txt.","cargo, rồi run."],
+      correctIndex: 0,
+      explanation: "Cargo chuyển phần sau dấu -- tới tiến trình con."
+    },
+    {
+      question: "Vì sao cần nêu kiểu Vec<String> cho collect trong ví dụ?",
+      options: ["args không trả String.","collect có nhiều kiểu đích nên cần ngữ cảnh để chọn.","Vec luôn là kiểu mặc định của collect."],
+      correctIndex: 1,
+      explanation: "Ghi kiểu ở biến hoặc dùng collect::<Vec<_>>() đều tạo ngữ cảnh."
+    }
+  ]}
+/>
+
+Tiếp theo, [đọc tệp theo đường dẫn đã nhận](/book/ch12-02-reading-a-file).

@@ -5,28 +5,192 @@ chapterNumber: "10.1"
 track: "practical"
 estimatedMinutes: 9
 summary: "Viết hàm, struct, enum và method tổng quát <T> và hiểu cơ chế Monomorphization giúp không giảm hiệu năng."
-status: "draft"
-terms: ["enum"]
+status: "complete"
+terms: ["generics","trait-bound","monomorphization","zero-cost-abstraction","struct","enum"]
 officialSlug: "ch10-01-syntax"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch10-01-syntax.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Generic Data Types ↗</a>.
+<Term client:load id="generics">Generics</Term> cho phép cùng một định nghĩa làm việc với nhiều kiểu. Trong một chữ ký, mỗi lần xuất hiện của cùng tên tham số kiểu biểu thị cùng một kiểu cụ thể ở lần dùng đó.
+
+## Trong định nghĩa hàm
+
+### Từ hai hàm đến largest tổng quát
+
+Hai phiên bản tìm giá trị lớn nhất đều nhận lát cắt, đi qua từng phần tử và trả lại tham chiếu đến phần tử thắng. Ép kiểu về một đại diện chung sẽ làm người gọi mất thông tin kiểu; tham số kiểu giữ nguyên thông tin đó.
+
+<RustCodeBlock client:load
+  listing="Listing 10-4"
+  code={`fn largest_i32(list: &[i32]) -> &i32 {
+    let mut best = &list[0];
+    for value in list {
+        if value > best { best = value; }
+    }
+    best
+}
+
+fn largest_char(list: &[char]) -> &char {
+    let mut best = &list[0];
+    for value in list {
+        if value > best { best = value; }
+    }
+    best
+}
+
+fn main() {
+    println!("{}", largest_i32(&[12, 7, 23]));
+    println!("{}", largest_char(&['h', 'm', 'a']));
+}`}
+/>
+
+### Vì sao largest tổng quát cần ràng buộc?
+
+Dấu `>` chỉ hợp lệ với kiểu có quan hệ thứ tự phù hợp. Chữ ký dưới đây cho phép mọi `T`, nên trình biên dịch báo E0369 ngay tại thân hàm. Dùng <Term client:load id="trait-bound">ràng buộc trait</Term> để thu hẹp tập kiểu.
+
+<RustCodeBlock client:load
+  listing="Listing 10-5"
+  status="does_not_compile"
+  code={`fn largest<T>(list: &[T]) -> &T {
+    let mut best = &list[0];
+    for value in list {
+        if value > best { best = value; }
+    }
+    best
+}
+fn main() {}`}
+/>
+
+<Callout type="warning" title="Kiểm tra điều kiện đầu vào">
+  Các ví dụ dùng phần tử đầu làm ứng viên. Truyền lát cắt rỗng sẽ panic. Có thể dùng split_first và kiểu trả về Option để biểu diễn trường hợp đó.
 </Callout>
 
-## Mục tiêu bài học
+## Trong định nghĩa struct
 
-Viết hàm, struct, enum và method tổng quát &lt;T&gt; và hiểu cơ chế Monomorphization giúp không giảm hiệu năng.
+### Một hay hai tham số kiểu
 
-## Nội dung trọng tâm sẽ nắm vững
+`Point<T>` thích hợp khi cả hai trục dùng chung một kiểu. Từng thực thể chọn một kiểu, nên hai giá trị `Point` khác nhau có thể chọn hai kiểu khác nhau.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `generics`, `monomorphization`, `kieu tong quat`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<RustCodeBlock client:load
+  listing="Listing 10-6"
+  code={`struct Point<T> {
+    x: T,
+    y: T,
+}
+fn main() {
+    let a = Point { x: 5, y: 10 };
+    let b = Point { x: 1.0, y: 4.0 };
+    println!("{} {} {} {}", a.x, a.y, b.x, b.y);
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+Với cùng một thực thể, `x` ở đây đã xác định `T` là kiểu số nguyên. Rust không tự biến `4.0` thành số nguyên.
 
-- Trang chính thức của mục này: [Generic Data Types — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch10-01-syntax.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Listing 10-7"
+  status="does_not_compile"
+  code={`struct Point<T> { x: T, y: T }
+fn main() {
+    let _point = Point { x: 5, y: 4.0 };
+}`}
+/>
+
+Khai báo `Point<T, U>` nếu mỗi trục có vai trò hoặc kiểu độc lập. Hai tham số vẫn có thể nhận cùng một kiểu.
+
+<RustCodeBlock client:load
+  listing="Listing 10-8"
+  code={`struct Point<T, U> { x: T, y: U }
+fn main() {
+    let whole = Point { x: 1, y: 2 };
+    let real = Point { x: 1.0, y: 2.0 };
+    let mixed = Point { x: 1, y: 2.5 };
+    println!("{}, {}; {}, {}; {}, {}", whole.x, whole.y, real.x, real.y, mixed.x, mixed.y);
+}`}
+/>
+
+## Trong định nghĩa enum
+
+### Cấu tạo của Option và Result
+
+`Option<T>` có `Some(T)` hoặc `None`; chỉ nhánh có giá trị mới chứa `T`. `Result<T, E>` có `Ok(T)` hoặc `Err(E)`. Hai tham số độc lập cho phép cùng một kiểu lỗi phục vụ nhiều kiểu giá trị thành công. Xem lại [luồng lan truyền lỗi ở bài 9.2](/book/ch09-02-recoverable-errors-with-result).
+
+## Trong định nghĩa phương thức
+
+### Khối impl tổng quát và khối cho kiểu cụ thể
+
+`impl<T> Point<T>` khai báo `T` để phương thức dùng được với mọi điểm. Phép tính khoảng cách dưới đây chỉ có trên `Point<f32>`. Việc lấy `x` vẫn khả dụng với `Point<i32>`.
+
+<RustCodeBlock client:load
+  listing="Listing 10-9 và 10-10"
+  code={`struct Point<T> { x: T, y: T }
+impl<T> Point<T> {
+    fn x(&self) -> &T { &self.x }
+}
+impl Point<f32> {
+    fn distance_from_origin(&self) -> f32 { self.x.hypot(self.y) }
+}
+fn main() {
+    assert_eq!(*Point { x: 12, y: 5 }.x(), 12);
+    let point = Point { x: 3.0_f32, y: 4.0 };
+    assert_eq!(point.distance_from_origin(), 5.0);
+}`}
+/>
+
+### Tham số kiểu riêng của phương thức
+
+`mixup` nhận kiểu thứ hai của điểm khác ngay trên phương thức. Hai điểm được chuyển quyền sở hữu vào hàm, và kết quả lấy `x` từ điểm thứ nhất, `y` từ điểm thứ hai.
+
+<RustCodeBlock client:load
+  listing="Listing 10-11"
+  code={`struct Point<X1, Y1> { x: X1, y: Y1 }
+impl<X1, Y1> Point<X1, Y1> {
+    fn mixup<X2, Y2>(self, other: Point<X2, Y2>) -> Point<X1, Y2> {
+        Point { x: self.x, y: other.y }
+    }
+}
+fn main() {
+    let first = Point { x: 5, y: 10.4 };
+    let second = Point { x: "chào", y: 'c' };
+    let mixed = first.mixup(second);
+    assert_eq!((mixed.x, mixed.y), (5, 'c'));
+}`}
+/>
+
+## Hiệu năng của mã dùng Generics
+
+<Term client:load id="monomorphization">Monomorphization</Term> chuyên biệt hóa phiên bản được dùng ở lúc biên dịch. Rust biết kích thước và phép toán của kiểu cụ thể mà không cần tra kiểu lúc chạy. Có thể đánh đổi thời gian biên dịch và số lượng mã sinh ra khi dùng nhiều kiểu khác nhau.
+
+<MemoryDiagram variant="monomorphization" caption="Một khai báo Option<T> dùng với i32 và f64 cho phép trình biên dịch sử dụng bố cục riêng của từng kiểu." />
+
+<Callout type="compare" title="Đối chiếu với template C++">
+  Cả hai mô hình đều có thể chuyên biệt hóa lúc biên dịch. Trong Rust, chữ ký generic nêu các trait cần để kiểm tra thân hàm ngay cả trước khi biết kiểu cụ thể.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Point<T> có nhận x là i32 và y là f64 không?",
+      options: ["Có, Rust tự đổi kiểu.","Không, dùng Point<T, U> nếu muốn hai kiểu độc lập.","Có, vì mỗi trường tự suy luận riêng."],
+      correctIndex: 1,
+      explanation: "Hai trường cùng dùng T nên phải có cùng kiểu."
+    },
+    {
+      question: "Kiểu nào gọi được distance_from_origin trong impl Point<f32>?",
+      options: ["Mọi Point<T>.","Chỉ Point<f32>.","Chỉ Point<i32>."],
+      correctIndex: 1,
+      explanation: "Khối impl chuyên biệt chỉ cấp phương thức cho kiểu được nêu."
+    },
+    {
+      question: "Khi nào mã generic được chuyên biệt hóa?",
+      options: ["Mỗi lần gọi hàm.","Lần đầu chạy ứng dụng.","Lúc biên dịch."],
+      correctIndex: 2,
+      explanation: "Kiểu cụ thể đã biết khi trình biên dịch sinh mã."
+    }
+  ]}
+/>
+
+Sang [bài 10.2](/book/ch10-02-traits), ta sẽ dùng trait để hoàn tất hàm tìm giá trị lớn nhất.

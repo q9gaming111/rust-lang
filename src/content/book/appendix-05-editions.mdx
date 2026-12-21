@@ -5,28 +5,97 @@ chapterNumber: "E"
 track: "appendix"
 estimatedMinutes: 5
 summary: "Cách Rust phát triển liên tục không phá vỡ tương thích ngược qua các mốc Edition 2015, 2018, 2021 và 2024."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["edition","crate","cargo"]
 officialSlug: "appendix-05-editions"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Tra cứu nhanh (Phụ lục A – G)</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/appendix-05-editions.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — E - Editions ↗</a>.
+Mỗi <Term client:load id="crate">crate</Term> chọn <Term client:load id="edition">Edition</Term> để quy định cách compiler hiểu cú pháp và một số quy tắc ngữ nghĩa. Khi nâng Rust, bạn có thể thử compiler mới trên mã hiện tại rồi chọn thời điểm di trú từng crate.
+
+<ReferenceTable client:load
+  symbolHeader="Edition"
+  placeholder="Lọc theo năm Edition hoặc tính năng (VD: 2024, async, gen, unsafe extern)..."
+  rows={[
+    {"symbol":"Rust 2015","category":"Nền tảng","meaning":"Bản ổn định đầu tiên, cũng là mặc định nếu bỏ trường edition.","example":"edition = \"2015\"","note":"Rust 1.0.0 là mốc phát hành của Edition 2015."},
+    {"symbol":"Rust 2018","category":"Hiện đại hóa","meaning":"Đường dẫn module thuận tiện hơn; các từ khóa async, await, dyn và NLL.","example":"edition = \"2018\"","note":"rustc 1.31.0; cú pháp async/await ổn định từ 1.39.0."},
+    {"symbol":"Rust 2021","category":"Tối ưu hóa","meaning":"Closure bắt giữ theo trường, IntoIterator theo giá trị cho mảng và prelude mở rộng.","example":"edition = \"2021\"","note":"rustc 1.56.0 trở lên cho Edition này."},
+    {"symbol":"Rust 2024","category":"Mới nhất","meaning":"Từ khóa dự trữ gen, unsafe extern, thay đổi phạm vi drop và Future trong prelude.","example":"edition = \"2024\"","note":"rustc 1.85.0 trở lên cho Edition này."}
+  ]}
+/>
+
+## Rust Edition là gì?
+
+Rust phát hành compiler ổn định theo chu kỳ khoảng sáu tuần. Cứ vài năm, một Edition mới gom các thay đổi cần người dùng chủ động chọn, chẳng hạn đặt trước từ khóa làm tên biến cũ không còn hợp lệ trong Edition mới. Khi giữ Edition của crate, bạn vẫn nhận được các cải tiến compiler và thư viện áp dụng chung.
+
+<Callout type="concept" title="Phân biệt phiên bản rustc và Edition">
+  `1.85.0` là phiên bản công cụ. `2024` là lựa chọn quy tắc ngôn ngữ của crate. Giá trị `rust-version` trong manifest có thể ghi yêu cầu compiler tối thiểu của dự án, kể cả mức cao hơn mốc Edition.
 </Callout>
 
-## Mục tiêu bài học
+2018 đưa Non-Lexical Lifetimes vào lần phát hành Edition và cải thiện module, giảm nhu cầu viết `extern crate`. 2021 thêm `TryFrom`, `TryInto`, `FromIterator` vào prelude và thống nhất format string của `panic!`. Trong 2024, `Future` và `IntoFuture` vào prelude; `if let` thu hẹp phạm vi một số giá trị tạm; `impl Trait` ở vị trí kiểu trả về mặc định bắt giữ thêm lifetime trong phạm vi và `use<...>` cho phép chỉ định chính xác.
 
-Cách Rust phát triển liên tục không phá vỡ tương thích ngược qua các mốc Edition 2015, 2018, 2021 và 2024.
+Về unsafe, Rust 2024 yêu cầu `unsafe extern`, đánh dấu các thuộc tính như `#[unsafe(no_mangle)]` và mặc định cấm lấy tham chiếu tới `static mut` qua lint `static_mut_refs`. Xem các ví dụ trong [Chương 20.1](/book/ch20-01-unsafe-rust) và các thay đổi còn lại trong [Rust Edition Guide](https://doc.rust-lang.org/edition-guide/rust-2024/).
 
-## Nội dung trọng tâm sẽ nắm vững
+## Khả năng tương tác xuyên Edition
 
-- **Bối cảnh trong lộ trình**: Thuộc **Phụ lục** (Phụ lục A – G).
-- **Khái niệm & từ khóa chính**: `editions`, `rust 2024`, `2021`, `2018`, `tuong thich`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Một binary Edition 2024 có thể gọi hàm công khai của thư viện Edition 2018. Compiler áp dụng quy tắc của từng crate khi xử lý mã nguồn và liên kết chúng vào cùng chương trình. Toolchain vẫn phải đáp ứng phiên bản tối thiểu và các API thực tế mà từng crate yêu cầu.
 
-## Tài liệu gốc để đối chiếu ngay
+<Callout type="compare" title="Một chương trình có thể dùng nhiều Edition">
+  Khi nghĩ đến việc nâng cấp đồng loạt như một dự án Python 2 sang Python 3, hãy xét ranh giới crate của Rust. Thư viện có thể chọn Edition mới riêng, còn các ứng dụng phụ thuộc cập nhật theo lịch của mình.
+</Callout>
 
-- Trang chính thức của mục này: [E - Editions — doc.rust-lang.org/book](https://doc.rust-lang.org/book/appendix-05-editions.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+## Khai báo Edition trong Cargo.toml
+
+Khai báo Edition dưới `[package]` để <Term client:load id="cargo">Cargo</Term> chuyển lựa chọn cho compiler. Manifest cũ thiếu trường này vẫn được hiểu là Rust 2015.
+
+<RustCodeBlock client:load
+  listing="Ví dụ E-1 · Manifest Rust 2024"
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[package]
+name = "edition_demo"
+version = "0.1.0"
+edition = "2024"`}
+/>
+
+## Nâng cấp dự án bằng cargo fix --edition
+
+Bắt đầu trên một checkout sạch với bộ test đang đạt. Giữ các cập nhật dependency riêng để dễ xem lại. Từ 2021, chạy lệnh sửa tương thích trước, kiểm tra diff, rồi đặt Edition 2024 trong manifest. Sau đó kiểm tra, chạy test và định dạng lại. Nếu dự án đi từ 2015, nâng qua từng Edition; xem đầy đủ [hướng dẫn di trú](https://doc.rust-lang.org/edition-guide/editions/transitioning-an-existing-project-to-a-new-edition.html).
+
+<RustCodeBlock client:load
+  listing="Ví dụ E-2 · Di trú từ 2021 lên 2024"
+  language="bash"
+  runnable={false}
+  code={`rustup update stable
+cargo +stable test
+cargo +stable fix --edition
+# Sửa Cargo.toml: edition = "2024"
+cargo +stable build
+cargo +stable test
+cargo +stable fmt`}
+/>
+
+Ví dụ, `gen` có thể được chuyển thành `r#gen` để giữ tên cũ khi trở thành từ khóa dự trữ. Lệnh sửa không tự thay đổi `Cargo.toml` và có thể bỏ qua mã bị tắt theo feature hoặc target. Chạy thêm các cấu hình mà dự án hỗ trợ.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Crate Rust 2024 có thể dùng thư viện Edition 2018 không?",
+      options: ["Có, nếu toolchain hỗ trợ cả hai và đáp ứng yêu cầu thư viện.","Cargo buộc hạ cả dự án về 2018.","Chỉ được nếu bỏ khóa edition."],
+      correctIndex: 0,
+      explanation: "Edition thuộc từng crate, nên các crate có thể được liên kết chung."
+    },
+    {
+      question: "Lệnh nào chuyển mã sang cú pháp tương thích trước khi sửa Cargo.toml?",
+      options: ["cargo upgrade --edition","cargo fix --edition","rustup edition migrate"],
+      correctIndex: 1,
+      explanation: "Cargo áp dụng gợi ý sửa trước khi bạn đổi trường edition."
+    }
+  ]}
+/>

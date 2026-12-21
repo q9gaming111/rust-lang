@@ -5,28 +5,126 @@ chapterNumber: "14.4"
 track: "performance"
 estimatedMinutes: 4
 summary: "Cài đặt công cụ dòng lệnh viết bằng Rust trực tiếp từ Crates.io."
-status: "draft"
-terms: ["crate", "cargo"]
+status: "complete"
+terms: ["cargo","package","crate"]
 officialSlug: "ch14-04-installing-binaries"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch14-04-installing-binaries.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Installing Binaries with cargo install ↗</a>.
+Thêm thư viện vào `[dependencies]` để chương trình của mình dùng API. Cài binary bằng <Term client:load id="cargo">Cargo</Term> để người dùng gọi công cụ trực tiếp trong terminal.
+
+## Cách hoạt động của cargo install
+
+`cargo install` tìm package có binary target, dựng binary cho máy hiện tại rồi chép tệp thực thi tới thư mục cài đặt. Package chỉ có library không cung cấp binary cho lệnh này. Có thể chọn `--version` hoặc `--bin`; `--locked` yêu cầu Cargo dùng lockfile đi cùng gói nếu có.
+
+<RustCodeBlock client:load
+  listing="Xem lựa chọn và công cụ đã cài"
+  language="bash"
+  runnable={false}
+  code={`cargo install --help
+cargo install --list`}
+/>
+
+Cài từ mã nguồn nên lần đầu có thể mất thời gian tải và biên dịch dependency. Phiên bản Rust cần phù hợp với yêu cầu package. Với chương trình cục bộ có `Cargo.toml` và binary target, dùng `cargo install --path .` để kiểm chứng trên chính dự án.
+
+Cargo dùng profile release mặc định khi cài. Trong log, phân biệt cập nhật metadata của registry, biên dịch package và ghi binary. Lỗi biên dịch có nguyên nhân khác với việc shell chọn sai tệp sau khi cài.
+
+## Cài ripgrep và chạy rg
+
+Package tên `ripgrep` cài binary tên `rg`. Trong công việc thật, tra cứu tên package và nguồn mà bạn định tin dùng trước khi cài. Dùng tệp mẫu của [bài minigrep](/book/ch12-02-reading-a-file) để kiểm tra lệnh tìm kiếm.
+
+<RustCodeBlock client:load
+  listing="Cài và thử ripgrep"
+  language="bash"
+  runnable={false}
+  code={`cargo install ripgrep --locked
+rg --version
+rg -n "frog" poem.txt`}
+/>
+
+Ở đây `-n` in số dòng. Nếu tên binary khác tên package, dùng tên binary khi gọi hằng ngày, và dùng tên package khi gỡ bằng `cargo uninstall ripgrep`. Lệnh gỡ chỉ dành cho công cụ bạn đã cài qua Cargo.
+
+## Đường dẫn cài đặt và PATH
+
+Mặc định tệp thực thi nằm ở thư mục `bin` bên dưới root cài đặt của Cargo, thường là `~/.cargo/bin`. Đổi root bằng `--root` nếu cần thử ở thư mục riêng. Shell tìm lệnh qua `PATH`; vì thế cài thành công chưa đủ nếu thư mục chưa được tìm hoặc một bản cũ đứng trước.
+
+<RustCodeBlock client:load
+  listing="Xác định binary mà shell chọn"
+  language="bash"
+  runnable={false}
+  code={`command -v rg
+cargo install --list`}
+/>
+
+<Callout type="tip" title="Kiểm tra PATH trên Windows">
+  Dùng Get-Command rg trong PowerShell để thấy tệp đang chạy. Nếu vừa thay PATH, mở terminal mới rồi kiểm tra lại.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="warning" title="Phân biệt cài công cụ và thêm dependency">
+  Package chỉ có library, như serde, không cung cấp binary cho cargo install. Muốn gọi API library, khai báo dependency của package hiện tại.
+</Callout>
 
-Cài đặt công cụ dòng lệnh viết bằng Rust trực tiếp từ Crates.io.
+**Chẩn đoán từng bước**. Nếu `rg --version` thất bại, chạy `cargo install --list` để xem package được ghi nhận chưa. Nếu có, tìm binary theo root cài đặt rồi kiểm tra thứ tự PATH. Nếu chưa có, đọc lỗi Cargo từ lần dựng và kiểm tra phiên bản Rust, lockfile hoặc dependency hệ thống. Khi máy có nhiều bản `rg`, đối chiếu đường dẫn và phiên bản trước khi tiếp tục.
 
-## Nội dung trọng tâm sẽ nắm vững
+**Thử cách cài cục bộ**. Mở package CLI nhỏ từ Chương 12. Chọn một thư mục thử làm root, cài bằng `cargo install --path . --root ./trial-install`, rồi gọi binary trong `trial-install/bin`. Cách này cho thấy sự khác nhau giữa binary trong `target` và bản đã được cài.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `cargo install`, `binary`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Tạo một package thử nếu thư mục hiện tại chỉ chứa library. Ví dụ chương trình dưới đây có tên package và tên binary giống nhau. Khi đã xem cơ chế hoạt động, bạn có thể cấu hình nhiều binary rồi chọn một bằng `--bin`.
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock client:load
+  listing="Binary thử cài cục bộ"
+  filename="src/main.rs"
+  runnable={false}
+  code={`fn main() {
+    let title = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "Cargo".to_owned());
+    println!("Chào {title}");
+}`}
+/>
 
-- Trang chính thức của mục này: [Installing Binaries with cargo install — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch14-04-installing-binaries.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="So sánh build và install"
+  language="bash"
+  runnable={false}
+  code={`cargo new install-demo
+cd install-demo
+# Đặt ví dụ trên vào src/main.rs.
+cargo build
+cargo install --path . --root ./trial-install
+./trial-install/bin/install-demo Rust`}
+/>
+
+Trên PowerShell, tệp thực thi tương ứng là `./trial-install/bin/install-demo.exe`. Lệnh gọi với đường dẫn rõ ràng cho phép thử binary dù chưa sửa PATH. Đối chiếu với `cargo run -- Rust`: kết quả giống nhau, nhưng `cargo run` làm việc trong dự án còn binary đã cài có thể gọi từ thư mục khác.
+
+**Chọn bản cài phù hợp**. Khi hướng dẫn đồng đội cài một công cụ, ghi rõ package, binary và phiên bản đã thử. Nếu phiên bản mới không hỗ trợ toolchain đang dùng, hãy đọc yêu cầu `rust-version` rồi chọn bản phù hợp thay vì đoán theo lỗi biên dịch cuối cùng.
+
+Một số công cụ khác: fd-find tìm tên tệp, bat xem tệp có tô màu và cargo-expand hỗ trợ xem kết quả mở rộng macro. Công cụ cài qua trình quản lý hệ điều hành có thể được cập nhật qua chính trình quản lý đó.
+
+| Câu hỏi khi chẩn đoán | Kiểm tra |
+| --- | --- |
+| Đã cài binary chưa? | `cargo install --list` |
+| Shell tìm thấy bản nào? | `command -v rg` hoặc `Get-Command rg` |
+| Bản đó có đúng phiên bản không? | `rg --version` |
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Cargo cài được loại package nào?",
+      options: ["Package có ít nhất một binary target.","Chỉ library crate.","Mọi package kể cả khi không sinh binary."],
+      correctIndex: 0,
+      explanation: "cargo install cần một tệp thực thi để đặt vào thư mục bin."
+    },
+    {
+      question: "Cài xong nhưng shell không tìm thấy lệnh, nên xem gì trước?",
+      options: ["Bảng profile.release.","Thư mục bin của root cài đặt và PATH.","Cấu hình doc test."],
+      correctIndex: 1,
+      explanation: "Shell dò tên lệnh theo PATH."
+    }
+  ]}
+/>
+
+Tiếp theo, [thêm lệnh con tùy chỉnh cho Cargo](/book/ch14-05-extending-cargo).

@@ -5,28 +5,116 @@ chapterNumber: "G"
 track: "appendix"
 estimatedMinutes: 6
 summary: "Chu kỳ phát hành 6 tuần (train model), ba kênh Nightly/Beta/Stable và quy trình RFC."
-status: "draft"
-terms: ["module"]
+status: "complete"
+terms: ["rfc","edition","cargo"]
 officialSlug: "appendix-07-nightly-rust"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Tra cứu nhanh (Phụ lục A – G)</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/appendix-07-nightly-rust.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — G - How Rust is Made and “Nightly Rust” ↗</a>.
+Bạn có thể nâng compiler ổn định để nhận bản sửa lỗi, thử Beta để phát hiện hồi quy hoặc dùng Nightly khi cần kiểm tra một tính năng đang phát triển. Bảng tra cứu giúp chọn kênh phù hợp và hiểu cách một thay đổi đi từ đề xuất đến phát hành.
+
+<ReferenceTable client:load
+  symbolHeader="Kênh / Khái niệm"
+  placeholder="Lọc kênh phát hành hoặc quy trình (VD: nightly, beta, stable, RFC, 6 tuan)..."
+  rows={[
+    {"symbol":"nightly","category":"Kênh phát hành","meaning":"Bản dựng tự động từ nhánh chính; có thể thử tính năng chưa ổn định.","example":"cargo +nightly test","note":"rustup override set nightly đặt riêng toolchain cho thư mục."},
+    {"symbol":"beta","category":"Kênh phát hành","meaning":"Bản ứng viên của chuyến phát hành tiếp theo để phát hiện hồi quy.","example":"cargo +beta test"},
+    {"symbol":"stable","category":"Kênh phát hành","meaning":"Bản phát hành ổn định cho công việc thông thường.","example":"cargo +stable test"},
+    {"symbol":"#![feature(...)]","category":"Cơ chế phát triển","meaning":"Thuộc tính cấp crate để bật một tính năng chưa ổn định trên Nightly.","example":"#![feature(try_blocks)]"},
+    {"symbol":"RFC Process","category":"Cơ chế phát triển","meaning":"Đề xuất thiết kế và thảo luận công khai cho thay đổi lớn.","example":"rust-lang/rfcs"},
+    {"symbol":"6-Week Train Model","category":"Cơ chế phát triển","meaning":"Chuyến tàu 6 tuần đưa Beta thành Stable và tách Beta mới.","example":"Nightly → Beta → Stable"}
+  ]}
+/>
+
+## Ổn định mà không trì trệ
+
+Cam kết của Stable giúp mã đã dùng tính năng ổn định vẫn có thể nâng compiler với ít gián đoạn. Thay đổi có khả năng ảnh hưởng mã nguồn có đường áp dụng qua <Term client:load id="edition">Edition</Term>. Mã đã phát hành vẫn có thể gặp một số điều chỉnh cần thiết như sửa lỗi nghiêm trọng hoặc thay đổi có ảnh hưởng tương thích được dự án xử lý riêng. Dùng Nightly cho thử nghiệm để kiểm tra thiết kế trước khi cam kết duy trì dài hạn.
+
+## Ba kênh phát hành: Nightly, Beta và Stable
+
+**Nightly** theo dõi nhánh chính qua các bản dựng tự động. **Beta** là nơi kiểm thử bản ứng viên trước khi phát hành. **Stable** là chuyến đã qua thử nghiệm và là lựa chọn thường dùng cho sản phẩm. Nếu có CI, có thể chạy thêm Beta để báo hồi quy trước khi công cụ đến người dùng Stable.
+
+### Mô hình chuyến tàu sáu tuần
+
+Mỗi chu kỳ, Beta hiện tại trở thành Stable; đồng thời cắt một Beta mới từ nhánh chính. Nightly vẫn tiếp tục nhận thay đổi. Tính năng còn chưa ổn định không được mở trên Beta hoặc Stable và có thể đợi một chuyến sau. Dự án sử dụng kiểm thử hệ sinh thái, chẳng hạn Crater, để phát hiện hồi quy.
+
+<Callout type="concept" title="Một đường đi từ đề xuất đến Stable">
+  Ý tưởng có thể bắt đầu bằng RFC, được triển khai sau feature gate trên Nightly, được xem xét ổn định, rồi đi qua giai đoạn Beta trước chuyến phát hành Stable.
 </Callout>
 
-## Mục tiêu bài học
+## Bảo trì giữa các chuyến phát hành
 
-Chu kỳ phát hành 6 tuần (train model), ba kênh Nightly/Beta/Stable và quy trình RFC.
+Trong khi nhánh chính nhận tính năng mới, đội phát hành có thể đưa bản sửa quan trọng từ Nightly sang Beta. Bản Stable cũng có thể nhận bản sửa lỗi khẩn qua bản phát hành vá. Chuyến sáu tuần là nhịp phát hành chính; bản vá có thể xuất hiện giữa hai chuyến.
 
-## Nội dung trọng tâm sẽ nắm vững
+## Bật tính năng thử nghiệm trên Nightly
 
-- **Bối cảnh trong lộ trình**: Thuộc **Phụ lục** (Phụ lục A – G).
-- **Khái niệm & từ khóa chính**: `nightly`, `beta`, `stable`, `rfc`, `release cycle`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Thuộc tính `#![feature(...)]` đặt ở cấp crate để yêu cầu tính năng chưa ổn định. Chữ ký và hành vi của tính năng thử nghiệm có thể thay đổi. Ví dụ dùng `try_blocks` để tạo một `Result` từ khối có toán tử `?`. Stable chủ ý từ chối thuộc tính này với `E0554`.
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock client:load
+  listing="Ví dụ G-1 · Feature gate báo E0554 trên Stable"
+  filename="src/main.rs"
+  runnable={false}
+  status="does_not_compile"
+  code={`#![feature(try_blocks)]
 
-- Trang chính thức của mục này: [G - How Rust is Made and “Nightly Rust” — doc.rust-lang.org/book](https://doc.rust-lang.org/book/appendix-07-nightly-rust.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+fn main() {
+    let parsed: Result<i32, std::num::ParseIntError> = try {
+        "42".parse::<i32>()?
+    };
+    assert_eq!(parsed.unwrap(), 42);
+}`}
+/>
+
+## Quản lý toolchain và vai trò Nightly với rustup
+
+`rustup` quản lý các toolchain song song. Dùng dấu cộng để <Term client:load id="cargo">Cargo</Term> chọn kênh cho một lệnh, hoặc dùng override khi một thư mục luôn cần cùng kênh. Mở thư mục chứa ví dụ rồi chọn các lệnh phù hợp với máy đang dùng.
+
+<RustCodeBlock client:load
+  listing="Ví dụ G-2 · Chọn và quản lý Nightly"
+  language="bash"
+  runnable={false}
+  code={`rustup toolchain install nightly
+cargo +nightly test
+rustup component add miri --toolchain nightly
+cargo +nightly miri test
+rustup override set nightly
+# Bỏ override khi thử xong
+rustup override unset
+rustup default stable`}
+/>
+
+<Callout type="tip" title="Thử Nightly cho một lệnh">
+  Giữ Stable làm mặc định. Chạy `cargo +nightly miri test` trong dự án cần Miri và chỉ tạo override nếu cả thư mục thực sự dùng Nightly. `rustup show` cho biết toolchain hiện được chọn.
+</Callout>
+
+## Quy trình RFC và vai trò của các nhóm phát triển
+
+<Term client:load id="rfc">RFC (Request for Comments)</Term> giúp cộng đồng thảo luận công khai về những thay đổi lớn của ngôn ngữ hoặc hệ sinh thái. Đề xuất nêu vấn đề, đánh đổi và lựa chọn khác để nhóm phụ trách như Lang, Libs, Compiler hoặc Cargo xem xét. Khi cần, nhóm dùng Final Comment Period (FCP) để thông báo quyết định dự kiến và nhận ý kiến cuối. Chấp thuận thiết kế, triển khai thử và quyết định ổn định là các mốc riêng. Quy trình cụ thể tùy thay đổi; xem [Rust RFC Book](https://rust-lang.github.io/rfcs/introduction.html) và [kho RFC](https://github.com/rust-lang/rfcs).
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Khoảng bao lâu Rust phát hành một bản Stable theo lịch chính?",
+      options: ["Sáu tuần.","Ba năm.","Mỗi ngày."],
+      correctIndex: 0,
+      explanation: "Nightly dựng thường xuyên; Beta trải qua chu kỳ thử nghiệm trước khi thành Stable."
+    },
+    {
+      question: "Stable xử lý #![feature(try_blocks)] thế nào?",
+      options: ["Chạy bình thường và ghi cảnh báo.","Từ chối biên dịch với E0554 vì feature attribute cần kênh Nightly.","Tự tải Nightly cho crate."],
+      correctIndex: 1,
+      explanation: "Muốn thử tính năng này, người dùng chủ động chọn toolchain hỗ trợ."
+    },
+    {
+      question: "Thảo luận thiết kế chính thức về một thay đổi lớn dùng quy trình nào?",
+      options: ["cargo publish","rustup override","RFC (Request for Comments)."],
+      correctIndex: 2,
+      explanation: "RFC ghi lại mục tiêu, đánh đổi và phản hồi của cộng đồng trước quyết định của nhóm phụ trách."
+    }
+  ]}
+/>
