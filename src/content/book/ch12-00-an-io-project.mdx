@@ -5,37 +5,30 @@ chapterNumber: "12."
 track: "practical"
 estimatedMinutes: 4
 summary: "Tổng hợp kiến thức từ Chương 1 đến Chương 11 để xây dựng công cụ tìm kiếm văn bản minigrep giống grep."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["cargo","result","trait","lifetime","crate"]
 officialSlug: "ch12-00-an-io-project"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch12-00-an-io-project.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — An I/O Project: Building a Command Line Program ↗</a>.
+Bạn sẽ xây dựng `minigrep`, một chương trình nhỏ nhận chuỗi truy vấn và đường dẫn tệp. Nó đọc văn bản và in các dòng có chứa truy vấn. Dự án này nối kiến thức về thiết kế kiểu, lỗi và kiểm thử vào một công cụ có thể chạy trong terminal.
+
+## Những kỹ năng bạn sẽ tổng hợp qua dự án minigrep
+
+Đọc tham số, mở tệp, chuyển lỗi từ thư viện về CLI, rồi dùng kiểm thử như một công cụ thiết kế. Hãy nghĩ về hai nhóm người gọi: người dùng terminal cần lỗi dễ đọc, còn mã test cần hàm nhận dữ liệu trực tiếp và trả kết quả có thể kiểm tra.
+
+<Callout type="concept" title="Tách I/O khỏi logic tìm kiếm">
+  Chỉ phần rìa đọc tham số, biến môi trường và tệp. Hàm tìm kiếm làm việc với hai chuỗi, nên test không cần tạo tệp hoặc khởi động binary.
 </Callout>
 
-## Mục tiêu bài học
+## Lộ trình 6 bước xây dựng minigrep
 
-Tổng hợp kiến thức từ Chương 1 đến Chương 11 để xây dựng công cụ tìm kiếm văn bản minigrep giống grep.
+Khởi tạo dự án bằng `cargo new minigrep`, sau đó mở thư mục `minigrep`. Mỗi bài tiếp tục từ phiên bản cuối của bài trước.
 
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `minigrep`, `cli`, `io project`, `du an`, `ch12`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[12.1 Nhận tham số dòng lệnh](/book/ch12-01-accepting-command-line-arguments)**: Đọc tham số CLI từ std::env::args và lưu trữ cấu hình truy vấn.
-- **[12.2 Đọc tệp tin](/book/ch12-02-reading-a-file)**: Đọc toàn bộ nội dung tệp văn bản với std::fs::read_to_string.
-- **[12.3 Tái cấu trúc để Cải thiện Tính Mô-đun và Xử lý Lỗi](/book/ch12-03-improving-error-handling-and-modularity)**: Tách logic sang lib.rs, nhóm cấu hình vào struct Config và trả về Result&lt;_, Box&lt;dyn Error&gt;&gt;.
-- **[12.4 Thêm tính năng với Test-Driven Development (TDD)](/book/ch12-04-testing-the-librarys-functionality)**: Viết test thất bại trước rồi cài đặt hàm search có chú thích lifetime rõ ràng.
-- **[12.5 Làm việc với Biến Môi trường](/book/ch12-05-working-with-environment-variables)**: Hỗ trợ tìm kiếm không phân biệt hoa thường thông qua biến môi trường IGNORE_CASE và std::env::var.
-- **[12.6 Chuyển hướng Lỗi sang Standard Error](/book/ch12-06-writing-to-stderr-instead-of-stdout)**: Phân biệt stdout và stderr bằng macro eprintln! để người dùng chuyển hướng đầu ra dòng lệnh sạch sẽ.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [An I/O Project: Building a Command Line Program — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch12-00-an-io-project.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+1. [Đọc tham số dòng lệnh](/book/ch12-01-accepting-command-line-arguments)
+2. [Đọc tệp văn bản](/book/ch12-02-reading-a-file)
+3. [Tách library và xử lý lỗi](/book/ch12-03-improving-error-handling-and-modularity)
+4. [Thêm tìm kiếm bằng TDD](/book/ch12-04-testing-the-librarys-functionality)
+5. [Cấu hình bằng biến môi trường](/book/ch12-05-working-with-environment-variables)
+6. [Tách stdout và stderr](/book/ch12-06-writing-to-stderr-instead-of-stdout)

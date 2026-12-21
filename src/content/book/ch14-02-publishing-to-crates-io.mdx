@@ -5,28 +5,191 @@ chapterNumber: "14.2"
 track: "performance"
 estimatedMinutes: 10
 summary: "Viết doc comments, tạo tài liệu với cargo doc, xuất bản với cargo publish và thu hồi phiên bản bằng cargo yank."
-status: "draft"
-terms: ["crate", "cargo"]
+status: "complete"
+terms: ["cargo","crate","package","module","doc-test"]
 officialSlug: "ch14-02-publishing-to-crates-io"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch14-02-publishing-to-crates-io.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Publishing a Crate to Crates.io ↗</a>.
+Một <Term client:load id="crate">crate</Term> công khai cần cách cài đặt, hợp đồng API và ví dụ đủ để người mới bắt đầu. Hãy chuẩn bị cả ba trước khi đưa phiên bản lên Crates.io.
+
+## Viết chú thích tài liệu hữu ích
+
+Khác chú thích `//` giải thích nội bộ, `///` được rustdoc gắn vào item tiếp theo và hỗ trợ Markdown. Chạy `cargo doc --open` để xem tài liệu người dùng thấy. Viết một câu mô tả chức năng trước, sau đó ghi điều kiện và kết quả.
+
+### Các đề mục tài liệu thường dùng
+
+`Examples` cho cách gọi tiêu biểu. `Panics` mô tả điều kiện panic, `Errors` mô tả các nhánh lỗi, và `Safety` giải thích nghĩa vụ khi gọi API unsafe. Chỉ thêm mục áp dụng cho item. Ví dụ dưới đây kiểm tra tràn thay vì lệ thuộc chế độ debug.
+
+<RustCodeBlock client:load
+  listing="Listing 14-1"
+  filename="src/lib.rs"
+  code={`/// Tăng một đơn vị.
+///
+/// # Panics
+///
+/// Hàm panic nếu đầu vào bằng i32::MAX.
+///
+/// # Examples
+///
+/// \`\`\`
+/// use my_crate::add_one;
+/// assert_eq!(add_one(5), 6);
+/// \`\`\`
+pub fn add_one(x: i32) -> i32 {
+    x.checked_add(1).expect("Kết quả phải nằm trong miền i32")
+}
+# fn main() {
+#     assert_eq!(add_one(5), 6);
+# }`}
+/>
+
+### Chạy ví dụ trong tài liệu như kiểm thử
+
+<Term client:load id="doc-test">Doc test</Term> chạy code fence Rust bên trong chú thích khi gọi `cargo test` hoặc `cargo test --doc`. Với ví dụ trên, package thư viện cục bộ mang tên `my_crate`. Nút Chạy thử gọi hàm minh họa từ `main` ẩn; harness doc test của Cargo mới chạy đoạn Markdown như mã của người dùng thư viện.
+
+### Chú thích phần tử bao quanh
+
+`//!` mô tả crate hoặc module bao quanh, hữu ích cho mục tiêu thư viện, cách dùng và ví dụ đầu tiên.
+
+<RustCodeBlock client:load
+  listing="Listing 14-2"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`//! Công cụ minh họa tài liệu crate.
+//!
+//! Dùng add_one để tăng số một đơn vị.
+
+pub fn add_one(x: i32) -> i32 {
+    x.checked_add(1).expect("Kết quả phải nằm trong miền i32")
+}`}
+/>
+
+## Xuất public API tiện lợi với pub use
+
+Dự án `art` chia kiểu màu và phép trộn thành các module riêng. Cách sắp xếp đó có ích cho người bảo trì, nhưng người dùng chỉ cần một đường dẫn ổn định từ gốc crate.
+
+<RustCodeBlock client:load
+  listing="Listing 14-3"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub mod kinds {
+    #[derive(Debug, PartialEq, Eq)]
+    pub enum PrimaryColor { Red, Yellow, Blue }
+    #[derive(Debug, PartialEq, Eq)]
+    pub enum SecondaryColor { Orange, Green, Purple }
+}
+
+pub mod utils {
+    use crate::kinds::{PrimaryColor, SecondaryColor};
+    pub fn mix(a: PrimaryColor, b: PrimaryColor) -> Option<SecondaryColor> {
+        use PrimaryColor::*;
+        match (a, b) {
+            (Red, Yellow) | (Yellow, Red) => Some(SecondaryColor::Orange),
+            (Blue, Yellow) | (Yellow, Blue) => Some(SecondaryColor::Green),
+            (Red, Blue) | (Blue, Red) => Some(SecondaryColor::Purple),
+            _ => None,
+        }
+    }
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 14-4"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use art::{kinds::PrimaryColor, utils::mix};
+
+fn main() {
+    println!("{:?}", mix(PrimaryColor::Red, PrimaryColor::Yellow));
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 14-5: thêm vào gốc thư viện"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub use self::kinds::{PrimaryColor, SecondaryColor};
+pub use self::utils::mix;`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 14-6"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use art::{mix, PrimaryColor};
+
+fn main() {
+    println!("{:?}", mix(PrimaryColor::Red, PrimaryColor::Yellow));
+}`}
+/>
+
+<Callout type="tip" title="Thiết kế đường dẫn công khai">
+  Tái xuất các kiểu liên quan cùng hàm chính. Nếu đường dẫn cũ đã là API được cam kết, giữ tương thích hoặc ghi rõ thay đổi khi tăng phiên bản.
 </Callout>
 
-## Mục tiêu bài học
+## Thiết lập tài khoản Crates.io
 
-Viết doc comments, tạo tài liệu với cargo doc, xuất bản với cargo publish và thu hồi phiên bản bằng cargo yank.
+Crates.io dùng tài khoản và API token để cấp quyền cho Cargo. Tạo token có phạm vi cần dùng, giữ token trong trình quản lý thông tin xác thực, không đưa vào repo hoặc ảnh chụp log. Lệnh `cargo login` nhận token qua nhắc nhập; chỉ làm với tài khoản của bạn.
 
-## Nội dung trọng tâm sẽ nắm vững
+## Thêm metadata cho crate mới
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `publish`, `crates.io`, `cargo doc`, `doc comments`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Điền tên chưa sử dụng, phiên bản SemVer, mô tả và giấy phép phù hợp với mã bạn sở hữu. `repository` và `readme` giúp người dùng tìm hướng dẫn. Nếu thử trên máy, không cần đặt tên thật lên registry.
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock client:load
+  listing="Manifest mẫu"
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[package]
+name = "my_crate"
+version = "0.1.0"
+edition = "2024"
+description = "Ví dụ Rust có doc test"
+license = "MIT OR Apache-2.0"`}
+/>
 
-- Trang chính thức của mục này: [Publishing a Crate to Crates.io — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch14-02-publishing-to-crates-io.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+## Xuất bản lên Crates.io
+
+Trước khi phát hành, chạy `cargo package --list` và `cargo publish --dry-run` để biết nội dung gói và kiểm tra bản dựng. Lệnh không có `--dry-run` mới gửi bản phát hành thật. Kiểm tra tên, license, tệp được gói và các dependency trước khi dùng lệnh đó.
+
+## Xuất bản phiên bản mới
+
+Sửa mã, cập nhật `version` theo SemVer, kiểm tra lại tài liệu và compatibility. Một phiên bản đã tải lên không thể bị ghi đè bằng mã khác cùng số phiên bản. Người dùng có thể khóa phiên bản qua Cargo.lock.
+
+## Thu hồi phiên bản bằng yank
+
+`cargo yank --vers 0.1.0` khiến phiên bản bị loại khỏi các lần phân giải mới. Các dự án khóa đúng phiên bản vẫn dùng được. Có thể phục hồi với `--undo` nếu phù hợp. Chỉ thao tác trên crate bạn có quyền và sau khi đã quyết định cách báo người dùng.
+
+<Callout type="warning" title="Yank giữ tính tái lập">
+  Yank không xóa mã đã tải lên. Sửa lỗi bằng bản mới và ghi chú lý do để người dùng có đường nâng cấp.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Chú thích nào mô tả crate bao quanh?",
+      options: ["//!","///","//"],
+      correctIndex: 0,
+      explanation: "Inner doc comment gắn vào item chứa nó."
+    },
+    {
+      question: "cargo test làm gì với code fence Rust trong doc comment?",
+      options: ["Chỉ in ví dụ.","Biên dịch và chạy thành doc test.","Bỏ qua mọi code fence."],
+      correctIndex: 1,
+      explanation: "Ví dụ trong tài liệu cũng có thể xác minh hành vi."
+    },
+    {
+      question: "Yank ảnh hưởng gì tới Cargo.lock hiện có?",
+      options: ["Tự động xóa file nguồn.","Bắt buộc dùng phiên bản lớn nhất.","Các lockfile đã ghim vẫn dùng được bản đó."],
+      correctIndex: 2,
+      explanation: "Yank chủ yếu thay đổi kết quả phân giải mới."
+    }
+  ]}
+/>
+
+Tiếp theo, [quản lý package phụ thuộc nhau trong workspace](/book/ch14-03-cargo-workspaces).

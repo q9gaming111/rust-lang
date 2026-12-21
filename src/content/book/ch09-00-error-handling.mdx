@@ -4,35 +4,29 @@ originalTitle: "Error Handling"
 chapterNumber: "9."
 track: "practical"
 estimatedMinutes: 4
-summary: "Cách Rust phân tách rõ lỗi không thể phục hồi (panic!) và lỗi có thể phục hồi (Result<T, E>) thay cho try/catch."
-status: "draft"
-terms: ["result", "panic"]
+summary: "Phân biệt lỗi có thể xử lý bằng Result với lỗi dẫn đến panic, rồi áp dụng sự phân biệt đó khi thiết kế API."
+status: "complete"
+terms: ["panic", "result", "option", "error-propagation"]
 officialSlug: "ch09-00-error-handling"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch09-00-error-handling.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Error Handling ↗</a>.
+Một chương trình có thể gặp tệp cấu hình bị thiếu, kết nối mạng bị ngắt hoặc chỉ số vector vượt giới hạn. Với tệp bị thiếu, chương trình có thể dùng cấu hình mặc định. Với chỉ số vượt giới hạn do lỗi lập trình, việc dừng tại điểm phát hiện lỗi giúp ta lần ra giả định đã sai.
+
+Rust phân biệt hai tình huống bằng hai cơ chế. <Term client:load id="result">`Result&lt;T, E&gt;`</Term> biểu diễn một thao tác có thể thành công hoặc thất bại. <Term client:load id="panic">`panic!`</Term> dừng luồng thực thi hiện tại khi chương trình gặp tình huống mà mã tại đó không thể tiếp tục.
+
+<Callout type="compare" title="Rust không dùng try/catch/throw như Java, JavaScript hay Python">
+  Lỗi có thể phục hồi đi qua giá trị trả về. Chữ ký <code>Result&lt;T, E&gt;</code> cho nơi gọi biết cần tính đến cả <code>Ok</code> và <code>Err</code> trước khi lấy giá trị thành công.
 </Callout>
 
-## Mục tiêu bài học
+Người gọi có thể xử lý lỗi tại chỗ hoặc chuyển lỗi lên tầng có đủ ngữ cảnh để quyết định. Chẳng hạn, hàm mở tệp chỉ biết hệ điều hành từ chối truy cập, còn ứng dụng mới biết nên xin người dùng chọn đường dẫn khác hay kết thúc tác vụ.
 
-Cách Rust phân tách rõ lỗi không thể phục hồi (panic!) và lỗi có thể phục hồi (Result&lt;T, E&gt;) thay cho try/catch.
+## Các bài trong chương
 
-## Nội dung trọng tâm sẽ nắm vững
+1. [9.1 Lỗi không thể phục hồi với panic!](/book/ch09-01-unrecoverable-errors-with-panic) — đọc vị trí panic và dùng backtrace để lần tới mã đã kích hoạt lỗi.
+2. [9.2 Lỗi có thể phục hồi với Result](/book/ch09-02-recoverable-errors-with-result) — phân loại lỗi I/O và chuyển lỗi tới nơi gọi bằng toán tử `?`.
+3. [9.3 Khi nào nên panic! và khi nào không](/book/ch09-03-to-panic-or-not-to-panic) — chọn cách báo lỗi cho API và dùng kiểu dữ liệu để bảo vệ bất biến.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `error handling`, `xu ly loi`, `panic`, `result`, `ch09`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[9.1 Lỗi không thể phục hồi với panic!](/book/ch09-01-unrecoverable-errors-with-panic)**: Cơ chế unwinding vs abort khi panic!, đọc RUST_BACKTRACE để truy vết nguồn gốc lỗi.
-- **[9.2 Lỗi có thể phục hồi với Result](/book/ch09-02-recoverable-errors-with-result)**: Xử lý Result&lt;T, E&gt;, phân biệt unwrap/expect và lan truyền lỗi siêu gọn với toán tử ?.
-- **[9.3 Khi nào nên panic! và khi nào không](/book/ch09-03-to-panic-or-not-to-panic)**: Nguyên tắc thiết kế API đáng tin cậy: khi nào trả về Result, khi nào panic và cách dùng kiểu dữ liệu tùy chỉnh để kiểm tra ràng buộc.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Error Handling — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch09-00-error-handling.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Đối chiếu với [Error Handling trong Rust Book](https://doc.rust-lang.org/book/ch09-00-error-handling.html).

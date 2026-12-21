@@ -5,28 +5,149 @@ chapterNumber: "C"
 track: "appendix"
 estimatedMinutes: 7
 summary: "Tổng hợp các trait chuẩn dùng với #[derive(...)]: Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash, Default."
-status: "draft"
-terms: ["trait", "clone", "copy"]
+status: "complete"
+terms: ["trait","clone","copy","drop","macro"]
 officialSlug: "appendix-03-derivable-traits"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Tra cứu nhanh (Phụ lục A – G)</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/appendix-03-derivable-traits.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — C - Derivable Traits ↗</a>.
+Đặt `#[derive(...)]` trên struct hoặc enum để compiler tạo phần triển khai <Term client:load id="trait">trait</Term> theo quy tắc sẵn có. Bảng dưới đây liệt kê chín trait chuẩn của thư viện chuẩn có thể derive. Kiểu của các trường tham gia vào phần triển khai phải đáp ứng các trait bound tương ứng.
+
+<ReferenceTable client:load
+  symbolHeader="Trait"
+  placeholder="Lọc trait (VD: Debug, Eq, Ord, Copy, Hash, Default)..."
+  rows={[
+    {"symbol":"Debug","category":"Gỡ lỗi","meaning":"Hiển thị cấu trúc và giá trị để chẩn đoán.","example":"println!(\"{point:?}\")","note":"Hữu ích với dbg! và thông báo khi assert_eq! thất bại."},
+    {"symbol":"PartialEq","category":"So sánh","meaning":"So sánh bằng; các trường tương ứng phải bằng nhau.","example":"a == b","note":"So sánh bằng có thể không phản xạ, như NaN."},
+    {"symbol":"Eq","category":"So sánh","meaning":"Đánh dấu phép so sánh bằng có quan hệ tương đương.","example":"#[derive(PartialEq, Eq)]","note":"Yêu cầu PartialEq. f32 và f64 không có Eq; khóa HashMap cần Eq và Hash."},
+    {"symbol":"PartialOrd","category":"So sánh","meaning":"So sánh thứ tự, có thể không so sánh được.","example":"a.partial_cmp(&b)","note":"Yêu cầu PartialEq; kết quả là Option<Ordering>."},
+    {"symbol":"Ord","category":"So sánh","meaning":"Xác định thứ tự toàn phần, dùng trong BTreeMap và BTreeSet.","example":"items.sort()","note":"Yêu cầu PartialOrd và Eq, kéo theo PartialEq. f32 và f64 không có Ord."},
+    {"symbol":"Clone","category":"Sao chép","meaning":"Nhân bản tường minh; có thể sao chép dữ liệu heap hoặc chia sẻ qua bộ đếm.","example":"value.clone()","note":"Kiểu quyết định ngữ nghĩa và chi phí sao chép."},
+    {"symbol":"Copy","category":"Sao chép","meaning":"Sao chép ngầm khi gán hoặc truyền giá trị.","example":"let b = a;","note":"Yêu cầu Clone; mọi trường phải Copy và kiểu không được triển khai Drop."},
+    {"symbol":"Hash","category":"Băm","meaning":"Đưa dữ liệu dùng để so sánh vào bộ băm.","example":"#[derive(PartialEq, Eq, Hash)]","note":"Hai giá trị bằng nhau phải có cùng kết quả với cùng cấu hình bộ băm."},
+    {"symbol":"Default","category":"Mặc định","meaning":"Tạo một giá trị mặc định hợp lệ.","example":"Point { x: 4, ..Default::default() }","note":"Với derive trên enum, đánh dấu đúng một biến thể đơn vị bằng #[default]."}
+  ]}
+/>
+
+## Debug để in cấu trúc khi gỡ lỗi
+
+`{:?}` in dạng gọn; `{:#?}` xuống dòng và thụt lề để xem dữ liệu lồng nhau. `assert_eq!` cũng dùng Debug để in hai vế khi kiểm tra thất bại. Với dữ liệu cần hiển thị cho người dùng, chọn định dạng `Display` phù hợp; compiler không có derive mặc định cho `Display`. Thư viện có thể tự cung cấp derive bằng <Term client:load id="macro">macro thủ tục</Term> như ở [Chương 20.5](/book/ch20-05-macros).
+
+## PartialEq và Eq để so sánh bằng
+
+`PartialEq` cung cấp `==` và `!=`. Bản derive trên struct đối sánh các trường tương ứng; enum cần cùng biến thể và các giá trị đi kèm phải bằng nhau. `Eq` là marker trait bổ sung hợp đồng rằng mỗi giá trị luôn bằng chính nó. `f32::NAN` và `f64::NAN` không đáp ứng tính phản xạ.
+
+## PartialOrd và Ord để so sánh thứ tự
+
+`PartialOrd::partial_cmp` trả `Option<Ordering>`. Ví dụ, so sánh `NaN` với một số cho `None`. `Ord::cmp` luôn trả `Less`, `Equal` hoặc `Greater`. Dùng thứ tự toàn phần cho `slice::sort()`, `BTreeSet` và khóa của `BTreeMap`.
+
+<Callout type="warning" title="Thứ tự khai báo trường ảnh hưởng kết quả sắp xếp">
+  Với `struct Point { x: i32, y: i32 }`, x quyết định trước, y chỉ được xét khi x bằng nhau. Đổi thứ tự khai báo có thể đổi kết quả `<` hoặc `sort()`. Với enum không gán discriminant tường minh, các biến thể được sắp theo thứ tự khai báo.
 </Callout>
 
-## Mục tiêu bài học
+<RustCodeBlock client:load
+  listing="Ví dụ C-3 · Xếp thứ tự biến thể và chọn mặc định"
+  code={`fn main() {
+    #[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+    enum Priority {
+        #[default]
+        Low,
+        Medium,
+        High,
+    }
 
-Tổng hợp các trait chuẩn dùng với #[derive(...)]: Debug, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash, Default.
+    assert_eq!(Priority::default(), Priority::Low);
+    assert!(Priority::Low < Priority::Medium);
+    assert!(Priority::Medium < Priority::High);
+    println!("{:?} < {:?}", Priority::Low, Priority::High);
+}`}
+/>
 
-## Nội dung trọng tâm sẽ nắm vững
+## Clone và Copy để nhân bản giá trị
 
-- **Bối cảnh trong lộ trình**: Thuộc **Phụ lục** (Phụ lục A – G).
-- **Khái niệm & từ khóa chính**: `derive`, `debug`, `clone`, `copy`, `partialeq`, `default`, `hash`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<Term client:load id="clone">Clone</Term> tạo bản sao qua `.clone()`. Clone một String cấp phát bộ đệm mới; Clone một Rc tăng bộ đếm và vẫn dùng chung dữ liệu. <Term client:load id="copy">Copy</Term> cho phép sao chép ngầm và tiếp tục dùng nguồn. Nó mô tả cách sao chép bit ở cấp giá trị, không ràng buộc biến phải nằm trên stack. Kiểu có trường không Copy, hoặc cần <Term client:load id="drop">Drop</Term> riêng, không được derive Copy.
 
-## Tài liệu gốc để đối chiếu ngay
+## Hash để tra cứu trong HashMap và HashSet
 
-- Trang chính thức của mục này: [C - Derivable Traits — doc.rust-lang.org/book](https://doc.rust-lang.org/book/appendix-03-derivable-traits.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+`Hash` đưa các trường vào bộ băm; kết quả không phải định danh bền vững giữa chương trình hoặc cấu hình. Với cùng bộ băm, hai khóa bằng nhau phải có cùng mã băm. Nếu `PartialEq` thủ công chỉ so sánh ID, triển khai `Hash` theo chính ID đó để phép tìm khóa tương thích.
+
+## Default để khởi tạo giá trị mặc định
+
+`Default` cung cấp `Type::default()`. Các mặc định thường gặp gồm số 0, `false`, String rỗng và `None`. Với struct update syntax, điền riêng các trường cần đổi rồi lấy các trường còn lại từ mặc định. Trên enum, derive Default yêu cầu một biến thể đơn vị được đánh dấu `#[default]`, như `Low` trong C-3.
+
+## Ma trận phụ thuộc và cách chọn bộ derive
+
+| Mục đích | Bộ trait cần cân nhắc |
+| --- | --- |
+| Gỡ lỗi và kiểm thử | `Debug`, `PartialEq` |
+| Khóa bảng băm | `PartialEq`, `Eq`, `Hash` |
+| Khóa có thứ tự | `PartialEq`, `Eq`, `PartialOrd`, `Ord` |
+| Giá trị nhỏ sao chép ngầm | `Clone`, `Copy` |
+| Cấu hình ban đầu | `Default` |
+
+<Callout type="tip" title="Chọn derive theo hợp đồng công khai">
+  Cân nhắc `Debug`, `Clone` và `PartialEq` cho kiểu công khai khi các hành vi đó có ích. Chỉ thêm `Eq` và `Hash` khi quan hệ so sánh bằng phù hợp với cách dùng khóa.
+</Callout>
+
+<RustCodeBlock client:load
+  listing="Ví dụ C-1 · Point dùng chung chín trait"
+  code={`use std::collections::HashMap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn main() {
+    let origin = Point::default();
+    let east = Point { x: 1, ..Default::default() };
+    let mut places = HashMap::new();
+    places.insert(east, "phía đông");
+    assert!(origin < east);
+    assert_eq!(places.get(&east), Some(&"phía đông"));
+    println!("{east:?}");
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Ví dụ C-2 · Eq trên f64 và Copy trên String"
+  status="does_not_compile"
+  code={`#[derive(PartialEq, Eq)]
+struct Score { points: f64 }
+
+#[derive(Clone, Copy)]
+struct Name { text: String }
+
+fn main() {}`}
+/>
+
+Ví dụ C-2 chứa hai lỗi độc lập. `Eq` trên `Score` bị từ chối vì `f64` thiếu `Eq`. `Copy` trên `Name` bị từ chối vì `String` sở hữu bộ đệm và không triển khai `Copy`.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao Score chứa f64 không derive được Eq?",
+      options: ["f64 thiếu Eq vì NaN không bằng chính nó.","Eq không dùng chung với PartialEq.","Mỗi struct chỉ được derive một trait."],
+      correctIndex: 0,
+      explanation: "Derive Eq yêu cầu các trường cũng hỗ trợ quan hệ bằng phản xạ."
+    },
+    {
+      question: "Cần trait nào khi derive Copy cho Point?",
+      options: ["Drop","Clone","Default"],
+      correctIndex: 1,
+      explanation: "Copy có Clone là supertrait; có thể derive hai trait cùng nhau."
+    },
+    {
+      question: "Khi nào cần cân nhắc tự triển khai Hash?",
+      options: ["Khi struct có hơn ba trường.","Khi khóa có thể in bằng Debug.","Khi PartialEq thủ công bỏ qua một số trường."],
+      correctIndex: 2,
+      explanation: "Các giá trị mà PartialEq xem là bằng nhau phải có cùng kết quả băm."
+    }
+  ]}
+/>

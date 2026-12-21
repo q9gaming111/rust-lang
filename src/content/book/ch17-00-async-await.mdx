@@ -5,37 +5,65 @@ chapterNumber: "17."
 track: "performance"
 estimatedMinutes: 5
 summary: "Chương mới trọng điểm của Rust 2024 Edition: lập trình bất đồng bộ với async/await, Future, Stream và tích hợp runtime."
-status: "draft"
-terms: ["async-future"]
+status: "complete"
+terms: ["async-future","stream","thread","channel"]
 officialSlug: "ch17-00-async-await"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-00-async-await.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Fundamentals of Asynchronous Programming: Async, Await, Futures, and Streams ↗</a>.
+Khi một chương trình chờ dữ liệu qua mạng, đọc thêm tệp hoặc nghe sự kiện, trong lúc chờ nó có thể tiếp tục việc khác. Rust biểu diễn việc chưa hoàn tất bằng <Term client:load id="async-future">Future</Term> và chuỗi dữ liệu đến dần bằng <Term client:load id="stream">Stream</Term>.
+
+## Song song và đồng thời
+
+Đồng thời (concurrency) nghĩa là nhiều công việc đang tiến triển trong cùng khoảng thời gian, có thể thay lượt trên một luồng. Song song (parallelism) nghĩa là thật sự chạy cùng thời điểm, ví dụ trên hai lõi CPU. Một bếp có thể chuẩn bị nguyên liệu trong khi chờ nước sôi; có hai người làm cùng lúc mới là song song.
+
+<MemoryDiagram variant="concurrency-vs-parallelism" caption="Đọc theo trục thời gian: nhiều tác vụ có thể xen kẽ trên một luồng, còn chạy đồng thời về mặt vật lý cần tài nguyên riêng." />
+
+**Đọc ba trường hợp trong hình**
+
+- Một luồng xen kẽ công việc A và B khi mỗi bên có lúc nhường. Tổng số bước vẫn chạy trên cùng một tài nguyên.
+- Hai lõi xử lý A và B cùng thời điểm, miễn là mỗi công việc có đầu vào.
+- Hai việc chạy song song một đoạn, sau đó A phải chờ kết quả của B. Đây là song song một phần do phụ thuộc dữ liệu.
+
+Ví dụ, công cụ đọc hai tệp rồi ghép kết quả có thể khởi động cả hai lượt đọc trước khi ghép. Bước ghép vẫn phải đợi cả hai lượt xong.
+
+**Xác định chương trình chờ ở đâu**
+
+| Tình huống | Điều đang chiếm thời gian | Mô hình có thể thử |
+| --- | --- | --- |
+| Tải siêu dữ liệu cho nhiều URL | Chờ mạng phản hồi | Nhiều task async có giới hạn |
+| Mã hóa hai video | Tính toán CPU liên tục | Luồng hoặc pool giới hạn theo số lõi |
+| Nhận yêu cầu và tạo ảnh thu nhỏ | Mạng lẫn xử lý CPU | Async cho đường I/O và worker riêng cho CPU |
+| Đọc bản ghi được gửi dần | Chờ từng mục | Async channel hoặc stream |
+
+Đo thời gian xử lý và thời gian chờ riêng. Một dịch vụ I/O có thể giữ nhiều kết nối cùng lúc với ít luồng hơn, còn việc CPU vẫn cần lượt thực thi thích hợp.
+
+Cú pháp `async` xây dựng trạng thái của công việc, `.await` cho phép chờ kết quả, còn runtime quyết định lúc thăm dò tiếp. Rust không ép dùng một runtime duy nhất; `trpl` của sách tập hợp các API để học mà không phải chọn thư viện cho sản phẩm thật.
+
+**Thử phân loại ba tình huống**. Khi tải hai trang, thời gian chính thường là I/O, nên một runtime có thể thay lượt để tận dụng thời gian chờ. Khi giải mã hai tệp bằng CPU, tăng số tác vụ async trên cùng một luồng không tạo thêm năng lực tính toán. Một server ảnh có thể dùng async cho mạng và một pool riêng cho công việc CPU.
+
+Chương này tiếp nối [luồng và channel](/book/ch16-00-concurrency). Đọc các ví dụ với hai câu hỏi: ai đang giữ dữ liệu, và công việc nào có thể tiến triển lúc một bên chờ? Các ví dụ cố ý lỗi hoặc chờ vô hạn có mô tả để phân biệt với chương trình đích.
+
+**Từ chờ một lần đến chờ theo dãy**
+
+Khi đợi một phản hồi HTTP, ta cần một kết quả. Khi đọc sự kiện từ hàng đợi, ta cần một mục rồi lại chờ. Future và Stream mô tả hai vòng đời đó. Ở bài 17.5, bạn sẽ thấy cả hai báo chưa sẵn sàng qua giao diện thăm dò.
+
+**Điểm giao giữa thiết kế và runtime**
+
+Runtime không biết điều kiện nghiệp vụ nào cho phép bỏ công việc. Người viết cần nói rõ khi nào chờ tất cả, khi nào chỉ lấy kết quả đầu tiên và khi nào chuyển việc sang luồng riêng.
+
+<Callout type="tip" title="Chuẩn bị môi trường thực hành">
+  Tạo cargo new hello-async, vào thư mục mới rồi chạy cargo add trpl. Các ví dụ dùng trpl cần Cargo và runtime của dự án; sao chép từng bản vào src/main.rs để chạy tại máy.
 </Callout>
 
-## Mục tiêu bài học
+## Lộ trình Chương 17
 
-Chương mới trọng điểm của Rust 2024 Edition: lập trình bất đồng bộ với async/await, Future, Stream và tích hợp runtime.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `async`, `await`, `future`, `stream`, `bat dong bo`, `rust 2024`, `ch17`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[17.1 Futures và Cú pháp Async](/book/ch17-01-futures-and-syntax)**: Hiểu trait Future, cách viết hàm async fn, từ khóa .await và vai trò của async runtime.
-- **[17.2 Áp dụng Đồng thời với Async](/book/ch17-02-concurrency-with-async)**: Chạy đồng thời các tác vụ bất đồng bộ với spawn_task, join và giao tiếp qua async channels.
-- **[17.3 Làm việc với nhiều Futures bất kỳ](/book/ch17-03-more-futures)**: Kết hợp động nhiều Future, cơ chế Pin/Unpin, race/select và nhường quyền điều khiển (yielding).
-- **[17.4 Streams: Futures nối tiếp theo thời gian](/book/ch17-04-streams)**: Xử lý luồng sự kiện bất đồng bộ với Stream, timeout, throttle và ghép nhiều stream.
-- **[17.5 Đi sâu vào các Traits cho Async](/book/ch17-05-traits-for-async)**: Phân tích chi tiết Future::poll, Pin&lt;P&gt;, Unpin và Stream để hiểu cơ chế bên dưới async/await.
-- **[17.6 Futures, Tasks và Threads](/book/ch17-06-futures-tasks-threads)**: So sánh mô hình Threads và Async Tasks và cách kết hợp cả hai cho hệ thống thực tế.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Fundamentals of Asynchronous Programming: Async, Await, Futures, and Streams — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-00-async-await.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+1. [Tạo và chờ Future](/book/ch17-01-futures-and-syntax)
+2. [Task, channel và join](/book/ch17-02-concurrency-with-async)
+3. [Nhường runtime và thiết kế timeout](/book/ch17-03-more-futures)
+4. [Đọc dãy bất đồng bộ bằng Stream](/book/ch17-04-streams)
+5. [Future, Pin và Stream ở cấp trait](/book/ch17-05-traits-for-async)
+6. [Kết hợp future, task và luồng](/book/ch17-06-futures-tasks-threads)

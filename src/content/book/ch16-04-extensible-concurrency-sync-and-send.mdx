@@ -5,28 +5,140 @@ chapterNumber: "16.4"
 track: "performance"
 estimatedMinutes: 7
 summary: "Hai marker trait cốt lõi của hệ thống kiểu Rust quy định kiểu nào chuyển được giữa các luồng."
-status: "draft"
-terms: ["trait"]
+status: "complete"
+terms: ["send-sync","trait","thread","smart-pointer","mutex"]
 officialSlug: "ch16-04-extensible-concurrency-sync-and-send"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import ReferenceTable from '@/components/learning/ReferenceTable.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch16-04-extensible-concurrency-sync-and-send.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Extensible Concurrency with Send and Sync ↗</a>.
+Send và Sync mô tả khả năng giao tiếp qua biên luồng ở cấp kiểu. Khi gặp lỗi ẩn trong closure của spawn, đọc xem compiler từ chối chuyển giá trị hay chia sẻ tham chiếu.
+
+## Chuyển giao quyền sở hữu với Send
+
+`T: Send` cho phép chuyển giá trị T tới luồng khác. Hầu hết kiểu sở hữu dữ liệu thông thường thỏa điều kiện này. Rc không Send vì các handle còn lại có thể cập nhật một bộ đếm không nguyên tử.
+
+<RustCodeBlock client:load
+  listing="Kiểm tra các kiểu Send"
+  code={`use std::{cell::RefCell, sync::Mutex};
+fn require_send<T: Send>() {}
+fn main() {
+    require_send::<String>();
+    require_send::<RefCell<String>>();
+    require_send::<Mutex<Vec<u8>>>();
+}`}
+/>
+
+## Chia sẻ tham chiếu với Sync
+
+`T: Sync` tương đương với `&T: Send`. Đây là khả năng đưa một tham chiếu bất biến đến luồng khác. RefCell có thể được chuyển sang một luồng, nhưng không thể được chia sẻ bằng `&RefCell<T>` vì trạng thái kiểm tra mượn bên trong không đồng bộ.
+
+<RustCodeBlock client:load
+  listing="RefCell không Sync"
+  status="does_not_compile"
+  code={`use std::cell::RefCell;
+fn require_sync<T: Sync>() {}
+fn main() {
+    require_sync::<RefCell<i32>>();
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Kiểm tra Arc và Mutex"
+  code={`use std::sync::{Arc, Mutex};
+fn require_both<T: Send + Sync>() {}
+fn main() {
+    require_both::<Arc<Mutex<String>>>();
+}`}
+/>
+
+<ReferenceTable client:load symbolHeader="Mục" rows={[
+  {
+    "symbol": "i32, String",
+    "category": "Giá trị",
+    "meaning": "Send: có · Sync: có.",
+    "example": "Dữ liệu sở hữu, truy cập đọc có thể chia sẻ."
+  },
+  {
+    "symbol": "Box<T>",
+    "category": "Sở hữu độc nhất",
+    "meaning": "Send theo T: Send · Sync theo T: Sync."
+  },
+  {
+    "symbol": "Rc<T>",
+    "category": "Đếm tham chiếu",
+    "meaning": "Send: không · Sync: không.",
+    "example": "Bộ đếm không nguyên tử."
+  },
+  {
+    "symbol": "RefCell<T>",
+    "category": "Mượn lúc chạy",
+    "meaning": "Send theo T: Send · Sync: không."
+  },
+  {
+    "symbol": "Arc<T>",
+    "category": "Đếm nguyên tử",
+    "meaning": "Send và Sync nếu T: Send + Sync."
+  },
+  {
+    "symbol": "Mutex<T>",
+    "category": "Khóa",
+    "meaning": "Send và Sync nếu T: Send."
+  },
+  {
+    "symbol": "MutexGuard<'a, T>",
+    "category": "Giữ khóa",
+    "meaning": "Send: không · Sync nếu T: Sync.",
+    "example": "Giữ và mở khóa trên luồng phù hợp API nền tảng."
+  },
+  {
+    "symbol": "*const T",
+    "category": "Con trỏ thô",
+    "meaning": "Send: không · Sync: không.",
+    "example": "An toàn của địa chỉ không tự được chứng minh."
+  }
+]} />
+
+## Tự triển khai Send và Sync là unsafe
+
+Đây là unsafe auto traits. Trình biên dịch thường suy ra chúng từ các field; một impl thủ công phải bảo đảm mọi phép dùng hợp lệ vẫn an toàn qua biên luồng. Với kiểu tự quản lý tài nguyên, chọn wrapper đồng bộ có sẵn trước khi cân nhắc cam kết này.
+
+<Callout type="warning" title="Đọc kiểu sâu nhất trong lỗi E0277">
+  Lần theo các dòng note để tìm field khiến closure không Send. Mutex bọc Rc không tự biến Rc thành Send; chuyển cấu trúc đếm sang Arc nếu dữ liệu cũng thỏa ràng buộc.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="concept" title="Send, Sync và quyền ghi">
+  Send nói về chuyển chủ, Sync nói về chia sẻ tham chiếu. Quyền ghi đồng thời vẫn phụ thuộc giao thức như một mutex guard hoặc thao tác nguyên tử.
+</Callout>
 
-Hai marker trait cốt lõi của hệ thống kiểu Rust quy định kiểu nào chuyển được giữa các luồng.
+## Tổng kết Chương 16
 
-## Nội dung trọng tâm sẽ nắm vững
+Spawn tạo luồng, join xác nhận luồng xong, kênh chuyển thông điệp, Arc và Mutex chia sẻ trạng thái theo quy tắc. Send và Sync kết nối các API này với thông tin kiểu để một số lỗi bị phát hiện trước khi chạy.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `send`, `sync`, `marker traits`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "T: Sync tương đương gì?",
+      options: ["&T: Send","T: Copy","&mut T: Clone"],
+      correctIndex: 0,
+      explanation: "Sync mô tả chia sẻ bằng tham chiếu bất biến."
+    },
+    {
+      question: "RefCell<i32> có thể Send nhưng không Sync nghĩa là gì?",
+      options: ["Có thể ghi đồng thời không khóa.","Có thể chuyển ownership, không thể chia sẻ &RefCell giữa luồng.","Không thể chuyển bất cứ dạng nào."],
+      correctIndex: 1,
+      explanation: "Bộ đếm mượn chỉ dùng an toàn trên một luồng tại một thời điểm."
+    },
+    {
+      question: "Vì sao impl Send thủ công là unsafe?",
+      options: ["Trait chỉ chạy trong debug.","Khai báo đó luôn tạo mutex.","Tác giả phải giữ các bất biến an toàn đa luồng."],
+      correctIndex: 2,
+      explanation: "Compiler không chứng minh thay cho cam kết của impl thủ công."
+    }
+  ]}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Extensible Concurrency with Send and Sync — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch16-04-extensible-concurrency-sync-and-send.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [tìm hiểu async, future và stream](/book/ch17-00-async-await).

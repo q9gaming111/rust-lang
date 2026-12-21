@@ -5,34 +5,26 @@ chapterNumber: "6."
 track: "core"
 estimatedMinutes: 4
 summary: "Biểu diễn dữ liệu có thể thuộc một trong nhiều biến thể, kết hợp kiểu Option<T> và biểu thức match vét cạn."
-status: "draft"
+status: "complete"
 terms: ["enum", "pattern-matching", "option"]
 officialSlug: "ch06-00-enums"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch06-00-enums.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Enums and Pattern Matching ↗</a>.
+Trong Chương 5, `struct` giúp bạn gom các trường dữ liệu liên quan theo quan hệ **VÀ** (một hình chữ nhật có chiều rộng *và* chiều cao). Sang Chương 6, bạn sẽ khám phá <Term client:load id="enum">Kiểu liệt kê (Enum)</Term> — kiểu dữ liệu biểu diễn quan hệ **HOẶC**, nơi một giá trị chỉ có thể là **một trong tập hợp hữu hạn các biến thể** (ví dụ: một địa chỉ IP chỉ có thể là IPv4 *hoặc* IPv6, không bao giờ là cả hai cùng lúc).
+
+Mỗi biến thể của enum có thể mang dữ liệu với kiểu riêng, nên enum là một dạng kiểu dữ liệu đại số (*algebraic data type*). Kiểu chuẩn <Term client:load id="option">`Option<T>`</Term> dùng hai biến thể để biểu diễn việc có hoặc vắng giá trị. Khi xử lý chúng bằng `match`, trình biên dịch kiểm tra rằng các nhánh <Term client:load id="pattern-matching">khớp mẫu</Term> bao phủ mọi trường hợp.
+
+Trong Chương 6, chúng ta sẽ đi qua ba bài học trọng tâm:
+
+1. **[6.1 Định nghĩa Enum](/book/ch06-01-defining-an-enum)**: Cách khai báo Enum kèm dữ liệu riêng cho từng biến thể, xem trực quan bố cục bộ nhớ *Tagged Union*, và hiểu cách `Option<T>` xóa sổ "sai lầm tỷ đô" của `null`.
+2. **[6.2 Luồng điều khiển match](/book/ch06-02-match)**: Làm chủ biểu thức `match` vét cạn, trích xuất dữ liệu gắn trong biến thể Enum, xử lý an toàn `Option<T>`, và sử dụng nhánh bắt tất cả (`other` và `_`).
+3. **[6.3 Điều khiển gọn với if let và let...else](/book/ch06-03-if-let)**: Viết mã ngắn gọn khi chỉ quan tâm một mẫu duy nhất bằng `if let`, kết hợp nhánh `else`, và giữ luồng chính thẳng hàng không lồng sâu với cú pháp hiện đại `let...else`.
+
+<Callout type="concept" title="Rust 2024 Edition có gì mới ở Chương 6?">
+  <p>
+    Ngoài bộ đôi kinh điển <code>match</code> và <code>if let</code>, bài 6.3 trong <strong>Rust Book 2024</strong> bổ sung trọng tâm cú pháp <strong><code>let...else</code></strong> — công cụ cực kỳ hữu ích giúp trích xuất dữ liệu từ Enum/<code>Option</code> ngay tại phạm vi hiện tại và thoát sớm an toàn khi không khớp mẫu, giữ mã nguồn đi thẳng theo <em>happy path</em> sạch sẽ.
+  </p>
 </Callout>
-
-## Mục tiêu bài học
-
-Biểu diễn dữ liệu có thể thuộc một trong nhiều biến thể, kết hợp kiểu Option&lt;T&gt; và biểu thức match vét cạn.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `enum`, `pattern matching`, `option`, `match`, `ch06`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[6.1 Định nghĩa Enum](/book/ch06-01-defining-an-enum)**: Khai báo Enum kèm dữ liệu riêng cho từng biến thể và hiểu cách Option&lt;T&gt; thay thế hoàn toàn giá trị null.
-- **[6.2 Luồng điều khiển match](/book/ch06-02-match)**: Khớp mẫu vét cạn với match, trích xuất giá trị từ biến thể Enum và dùng nhánh bắt tất cả (_) hoặc tên biến.
-- **[6.3 Điều khiển gọn với if let và let...else](/book/ch06-03-if-let)**: Viết mã ngắn gọn khi chỉ quan tâm một mẫu duy nhất bằng if let và xử lý thoát sớm với let...else.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Enums and Pattern Matching — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch06-00-enums.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

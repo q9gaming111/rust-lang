@@ -4,29 +4,139 @@ originalTitle: "Packages and Crates"
 chapterNumber: "7.1"
 track: "core"
 estimatedMinutes: 6
-summary: "Phân biệt binary crate, library crate, crate root và mối quan hệ giữa Package với Cargo.toml."
-status: "draft"
-terms: ["crate", "package", "cargo"]
+summary: "Phân biệt binary crate và library crate, hiểu vai trò của crate root và 3 quy tắc quan hệ giữa Cargo Package với Cargo.toml."
+status: "complete"
+terms: ["package", "crate", "cargo", "module"]
 officialSlug: "ch07-01-packages-and-crates"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch07-01-packages-and-crates.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Packages and Crates ↗</a>.
+Hai khái niệm đầu tiên trong hệ thống tổ chức mã của Rust là <Term client:load id="package">Package</Term> và <Term client:load id="crate">Crate</Term>. Nhiều lập trình viên mới thường dùng lẫn hai từ này, nhưng trong Rust chúng đại diện cho hai cấp độ hoàn toàn rạch ròi: **crate** là đơn vị của trình biên dịch `rustc`, còn **package** là đơn vị quản lý dự án của <Term client:load id="cargo">Cargo</Term>.
+
+## Crate là gì? Binary Crate vs. Library Crate
+
+Một **crate** là **đơn vị biên dịch nhỏ nhất** mà trình biên dịch Rust (`rustc`) xử lý tại một thời điểm. Ngay cả khi bạn chạy trực tiếp `rustc main.rs` cho một tệp mã nguồn đơn lẻ không dùng Cargo, trình biên dịch vẫn coi tệp đó là một crate. Một crate có thể chứa nhiều <Term client:load id="module">module</Term>, và các module đó có thể nằm trong nhiều tệp khác nhau cùng được biên dịch chung thành một khối duy nhất.
+
+Mỗi crate thuộc một trong hai dạng:
+
+- **Binary crate (Crate thực thi)**: Chương trình bạn biên dịch thành tệp thực thi để chạy trực tiếp (như công cụ dòng lệnh hay máy chủ web). Mọi binary crate **bắt buộc phải có hàm `fn main()`** làm điểm bắt đầu thực thi. Toàn bộ các chương trình bạn viết từ Chương 1 đến Chương 6 đều là binary crate.
+- **Library crate (Crate thư viện)**: Không có hàm `fn main()` và không biên dịch thành tệp chạy độc lập. Thay vào đó, nó định nghĩa các hàm, kiểu dữ liệu và hành vi dùng chung để nhiều dự án khác chia sẻ — ví dụ điển hình là crate `rand` bạn đã dùng trong [Game Đoán số](/book/ch02-00-guessing-game-tutorial). Trong cộng đồng Rust, khi ai đó nói ngắn gọn là *"crate"*, họ thường ám chỉ *library crate* (tương đương khái niệm *library* trong các ngôn ngữ khác).
+
+<RustCodeBlock
+  client:load
+  filename="src/main.rs"
+  caption="Một binary crate tối giản luôn có hàm fn main() làm điểm khởi chạy của chương trình"
+  code={`fn main() {
+    let project_name = "my-project";
+    println!("Đang chạy binary crate của gói: {project_name}");
+}`}
+/>
+
+## Crate Root — Điểm khởi đầu của trình biên dịch
+
+**Crate root** là tệp mã nguồn gốc mà trình biên dịch Rust bắt đầu đọc để xây dựng nên **module gốc (root module)** của crate. Từ tệp crate root này, trình biên dịch sẽ lần theo các khai báo `mod` để khám phá toàn bộ phần còn lại của cây module.
+
+- Với binary crate mặc định: crate root là `src/main.rs`.
+- Với library crate mặc định: crate root là `src/lib.rs`.
+
+## Package là gì và quy ước của Cargo
+
+Một **package** là một gói dự án chứa **một hoặc nhiều crate** cùng phục vụ một nhóm chức năng thống nhất. Mỗi package luôn đi kèm đúng một tệp **`Cargo.toml`** mô tả cách biên dịch các crate đó. Thậm chí chính công cụ `cargo` cũng là một package: nó chứa một binary crate để bạn gõ lệnh trên terminal và một library crate cung cấp logic mà binary crate đó (và các dự án khác) gọi lại.
+
+Hãy quan sát điều gì xảy ra khi bạn tạo mới một package bằng Cargo:
+
+```bash
+$ cargo new my-project
+     Created binary (application) `my-project` package
+$ ls my-project
+Cargo.toml
+src
+$ ls my-project/src
+main.rs
+```
+
+Mở tệp `Cargo.toml` vừa được sinh ra, bạn sẽ thấy nó hoàn toàn **không hề nhắc tới `src/main.rs`**:
+
+<RustCodeBlock
+  client:load
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  editable={false}
+  caption="Tệp Cargo.toml mặc định không cần khai báo tường minh đường dẫn tới src/main.rs"
+  code={`[package]
+name = "my-project"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]`}
+/>
+
+**Cách Cargo tự động ánh xạ tệp nguồn sang Crate**
+
+Cargo áp dụng triết lý **quy ước thay cho cấu hình (convention over configuration)** dựa vào vị trí tệp trong thư mục `src/`:
+
+- Nếu thư mục `src/` có `src/main.rs`, Cargo tự hiểu đó là crate root của một **binary crate** có cùng tên với package (`my-project`).
+- Nếu thư mục `src/` có `src/lib.rs`, Cargo tự hiểu đó là crate root của một **library crate** có cùng tên với package (`my-project`).
+- Nếu package chứa **cả `src/main.rs` lẫn `src/lib.rs`**, nó sở hữu đồng thời 1 library crate và 1 binary crate cùng mang tên package.
+- Nếu muốn có **nhiều binary crate** trong cùng một package, chỉ cần đặt thêm các tệp `.rs` vào thư mục `src/bin/`; mỗi tệp trong `src/bin/` sẽ là một binary crate độc lập (chạy bằng `cargo run --bin <tên_tệp>`).
+
+```text
+my-project/
+├── Cargo.toml
+└── src/
+    ├── lib.rs          # Crate root của library crate "my-project" (tối đa 1)
+    ├── main.rs         # Crate root của binary crate mặc định "my-project"
+    └── bin/
+        ├── tool_a.rs   # Binary crate bổ sung "tool_a"
+        └── tool_b.rs   # Binary crate bổ sung "tool_b"
+```
+
+<Callout type="concept" title="Tóm tắt 3 quy tắc vàng về số lượng Crate trong một Package">
+  <ol>
+    <li>Một package có thể chứa <strong>bao nhiêu binary crate tùy thích</strong> (qua <code>src/main.rs</code> và <code>src/bin/*.rs</code>).</li>
+    <li>Một package chỉ được chứa <strong>tối đa 1 library crate</strong> (<code>src/lib.rs</code>).</li>
+    <li>Một package bắt buộc phải chứa <strong>ít nhất 1 crate</strong> (hoặc binary, hoặc library).</li>
+  </ol>
 </Callout>
 
-## Mục tiêu bài học
+**Lợi ích đóng gói không gian tên (Namespace)**
 
-Phân biệt binary crate, library crate, crate root và mối quan hệ giữa Package với Cargo.toml.
+Tổ chức chức năng vào các crate riêng giúp tránh xung đột tên rất hiệu quả. Ví dụ, crate `rand` cung cấp trait `Rng`. Nếu dự án của bạn cũng tự định nghĩa một kiểu `Rng` của riêng mình, trình biên dịch vẫn phân biệt hoàn toàn rạch ròi vì `Rng` bên ngoài nằm dưới không gian tên `rand::Rng`, còn `Rng` của bạn nằm trong crate hiện tại.
 
-## Nội dung trọng tâm sẽ nắm vững
+<Callout type="tip" title="Kiến trúc chuẩn cho dự án Rust thực tế">
+  Khi xây dựng ứng dụng thực tế, cách tổ chức phổ biến nhất là kết hợp <strong><code>src/lib.rs</code></strong> (chứa toàn bộ logic cốt lõi và public API) với <strong><code>src/main.rs</code></strong> mỏng nhẹ chỉ làm nhiệm vụ phân tích tham số dòng lệnh rồi gọi lại library crate. Mô hình này vừa dễ viết test tích hợp, vừa giúp người khác tái sử dụng mã nguồn — ta sẽ áp dụng trực tiếp ở <a href="/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree">Bài 7.3</a> và dự án <code>minigrep</code> tại <a href="/book/ch12-03-improving-error-handling-and-modularity">Bài 12.3</a>.
+</Callout>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `package`, `crate`, `binary crate`, `library crate`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 7.1 (Packages & Crates)"
+  questions={[
+    {
+      question: "Một Cargo Package có thể chứa tối đa bao nhiêu library crate và bao nhiêu binary crate?",
+      options: [
+        "Tối đa 1 library crate và tối đa 1 binary crate",
+        "Tối đa 1 library crate và không giới hạn số lượng binary crate (tổng phải có ít nhất 1 crate)",
+        "Không giới hạn số lượng library crate nhưng chỉ tối đa 1 binary crate"
+      ],
+      correctIndex: 1,
+      explanation: "Quy tắc của Cargo cho phép một package có tối đa 1 library crate (src/lib.rs), bao nhiêu binary crate tùy ý (src/main.rs và các tệp trong src/bin/), và phải có ít nhất 1 crate."
+    },
+    {
+      question: "Theo quy ước mặc định của Cargo, hai tệp crate root tiêu chuẩn lần lượt cho binary crate và library crate là gì?",
+      options: [
+        "`src/app.rs` và `src/mod.rs`",
+        "`src/main.rs` và `src/lib.rs`",
+        "`main.rs` và `Cargo.toml`"
+      ],
+      correctIndex: 1,
+      explanation: "Cargo tự động nhận diện `src/main.rs` là crate root của binary crate và `src/lib.rs` là crate root của library crate cùng tên package mà không cần cấu hình thêm trong Cargo.toml."
+    }
+  ]}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Packages and Crates — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch07-01-packages-and-crates.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Sau khi đã rõ ranh giới giữa Package và Crate, ở bài tiếp theo [7.2 Kiểm soát Phạm vi và Quyền riêng tư với Modules](/book/ch07-02-defining-modules-to-control-scope-and-privacy), ta sẽ đi sâu vào bên trong một crate để xem cách trình biên dịch dựng nên cây module và bảo vệ chi tiết triển khai.

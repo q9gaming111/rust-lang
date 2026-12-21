@@ -4,29 +4,177 @@ originalTitle: "An Example Program Using Structs"
 chapterNumber: "5.2"
 track: "core"
 estimatedMinutes: 8
-summary: "Tái cấu trúc chương trình tính diện tích hình chữ nhật bằng Struct, dùng #[derive(Debug)] và macro dbg!."
-status: "draft"
-terms: ["macro"]
+summary: "Tái cấu trúc chương trình tính diện tích hình chữ nhật từng bước bằng Struct, mượn tham chiếu &Rectangle, dùng #[derive(Debug)] và macro dbg!."
+status: "complete"
+terms: ["struct", "borrowing", "reference", "trait", "macro", "ownership"]
 officialSlug: "ch05-02-example-structs"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch05-02-example-structs.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — An Example Program Using Structs ↗</a>.
+Để cảm nhận rõ thời điểm nào nên dùng <Term client:load id="struct">Struct</Term>, chúng ta sẽ xây dựng một chương trình nhỏ tính diện tích hình chữ nhật, rồi từng bước **tái cấu trúc (refactor)** từ các biến rời rạc sang Tuple và cuối cùng sang Struct.
+
+## Phiên bản ban đầu: Hai biến rời rạc
+
+Hãy bắt đầu bằng cách đơn giản nhất: lưu chiều rộng và chiều cao vào hai biến `u32` riêng biệt rồi truyền cả hai vào hàm `area`.
+
+<RustCodeBlock client:load listing="Listing 5-8" filename="src/main.rs"
+  caption="Tính diện tích hình chữ nhật bằng hai biến width1 và height1 tách rời"
+  code={`fn main() {
+    let width1 = 30;
+    let height1 = 50;
+
+    println!("Diện tích hình chữ nhật là {} pixel vuông.", area(width1, height1));
+}
+
+fn area(width: u32, height: u32) -> u32 {
+    width * height
+}`}
+/>
+
+Chương trình chạy đúng, nhưng chữ ký `fn area(width: u32, height: u32)` không hề thể hiện rằng hai con số này thuộc về **cùng một hình chữ nhật**. Khi mã nguồn phình to, bạn rất dễ truyền nhầm chiều rộng của hình A với chiều cao của hình B mà trình biên dịch không thể cảnh báo.
+
+## Tái cấu trúc bằng Tuple
+
+Ta có thể gom hai kích thước lại thành một cặp Tuple `(30, 50)` để hàm `area` chỉ nhận duy nhất một tham số:
+
+<RustCodeBlock client:load listing="Listing 5-9" filename="src/main.rs"
+  caption="Gom kích thước hình chữ nhật vào một Tuple — bớt rời rạc nhưng mất tên ngữ nghĩa"
+  code={`fn main() {
+    let rect1 = (30, 50);
+
+    println!("Diện tích hình chữ nhật là {} pixel vuông.", area(rect1));
+}
+
+fn area(dimensions: (u32, u32)) -> u32 {
+    dimensions.0 * dimensions.1
+}`}
+/>
+
+Tuple đã cải thiện cấu trúc phần nào, nhưng lại đánh mất sự rõ ràng: phần tử không có tên nên bạn phải truy cập bằng `.0` và `.1`. Với phép tính diện tích, đảo thứ tự có thể chưa gây sai; nhưng nếu sau này cần vẽ hình chữ nhật lên màn hình, việc quên mất `.0` là chiều rộng hay chiều cao sẽ sinh lỗi hiển thị rất khó phát hiện.
+
+## Tái cấu trúc bằng Struct: Thêm ngữ nghĩa rõ ràng
+
+Định nghĩa `struct Rectangle` với hai trường đặt tên rõ ràng `width` và `height` giải quyết trọn vẹn cả hai nhược điểm trên. Đồng thời, hãy chú ý chữ ký hàm `fn area(rectangle: &Rectangle) -> u32`: ta dùng <Term client:load id="borrowing">mượn bất biến</Term> thay vì nhận thẳng `Rectangle`.
+
+Tại sao cần truyền <Term client:load id="reference">tham chiếu `&Rectangle`</Term>? Vì ta muốn hàm `main` vẫn giữ <Term client:load id="ownership">quyền sở hữu</Term> `rect1` để tiếp tục dùng sau khi tính diện tích. Lưu ý rằng đọc các trường của một Struct đang được mượn không hề làm move giá trị trường đó.
+
+<RustCodeBlock client:load listing="Listing 5-10" filename="src/main.rs"
+  caption="Định nghĩa struct Rectangle và truyền tham chiếu bất biến &Rectangle vào hàm area"
+  code={`struct Rectangle {
+    width: u32,
+    height: u32,
+}
+
+fn main() {
+    let rect1 = Rectangle { width: 30, height: 50 };
+
+    println!("Diện tích hình chữ nhật là {} pixel vuông.", area(&rect1));
+    // rect1 vẫn hợp lệ trong main vì area chỉ mượn bất biến
+    println!("Chiều rộng gốc vẫn giữ nguyên: {}", rect1.width);
+}
+
+fn area(rectangle: &Rectangle) -> u32 {
+    rectangle.width * rectangle.height
+}`}
+/>
+
+## Thêm khả năng in gỡ lỗi với Derived Traits (`Debug` và `dbg!`)
+
+Trong quá trình lập trình, ta rất hay muốn in toàn bộ trạng thái của `rect1` ra màn hình để kiểm tra. Nhưng nếu thử viết `println!("rect1 là {rect1}");`, trình biên dịch lập tức báo lỗi `E0277`: kiểu `Rectangle` không triển khai <Term client:load id="trait">trait</Term> `std::fmt::Display`.
+
+Lý do rất hợp lý: với kiểu nguyên thủy như `i32` chỉ có một cách hiển thị duy nhất, nhưng với Struct tùy chỉnh thì có vô số cách trình bày cho người dùng cuối (có dấu phẩy hay không, có ngoặc nhọn hay không?). Rust từ chối đoán mò và không tự triển khai `Display`. Thay vào đó, ta dùng bộ định dạng gỡ lỗi `{rect1:?}` của trait **`Debug`**. Tuy nhiên, Struct vẫn cần kích hoạt tường minh `Debug` — hãy bấm **Chạy thử** khối lỗi sau để xem gợi ý cực kỳ tận tâm của `rustc`:
+
+<RustCodeBlock client:load listing="Listing 5-11" filename="src/main.rs" status="does_not_compile"
+  caption="Thử in rect1 bằng định dạng Debug khi chưa gắn attribute #[derive(Debug)]"
+  code={`struct Rectangle {
+    width: u32,
+    height: u32,
+}
+
+fn main() {
+    let rect1 = Rectangle { width: 30, height: 50 };
+    println!("rect1 là {rect1:?}");
+}`}
+/>
+
+Làm đúng theo hướng dẫn của trình biên dịch, ta đặt outer attribute `#[derive(Debug)]` ngay phía trên `struct Rectangle`. Khi đó bạn có hai lựa chọn định dạng: `{rect1:?}` in gọn trên một dòng, và `{rect1:#?}` in đẹp nhiều dòng có thụt lề cho những Struct lớn:
+
+<RustCodeBlock client:load listing="Listing 5-12" filename="src/main.rs"
+  caption="Gắn #[derive(Debug)] và so sánh định dạng một dòng {:?} với định dạng thụt lề {:#?}"
+  code={`#[derive(Debug)]
+struct Rectangle {
+    width: u32,
+    height: u32,
+}
+
+fn main() {
+    let rect1 = Rectangle { width: 30, height: 50 };
+    println!("In gọn một dòng: {rect1:?}");
+    println!("In đẹp nhiều dòng:");
+    println!("{rect1:#?}");
+    assert_eq!(rect1.width * rect1.height, 1500);
+}`}
+/>
+
+<Callout type="concept" title="Attribute #[derive(...)] hoạt động thế nào?">
+  Rust cung cấp sẵn một số trait chuẩn có thể tự sinh mã triển khai ngay lúc biên dịch thông qua <code>#[derive(...)]</code> — như <code>Debug</code>, <code>Clone</code>, <code>Copy</code>, <code>PartialEq</code> hay <code>Default</code>. Bạn có thể xem danh sách đầy đủ tại <a href="/book/appendix-03-derivable-traits">Phụ lục C: Các Trait có thể Derive</a> và học sâu về cơ chế Trait ở <a href="/book/ch10-02-traits">Chương 10</a>.
 </Callout>
 
-## Mục tiêu bài học
+Ngoài `println!`, Rust còn cung cấp một <Term client:load id="macro">macro</Term> gỡ lỗi cực kỳ lợi hại là **`dbg!`**. Khác với `println!` in ra luồng chuẩn **stdout**, `dbg!` in ra luồng lỗi **stderr**, tự động kèm tên tệp, số dòng và chính biểu thức đang đánh giá.
 
-Tái cấu trúc chương trình tính diện tích hình chữ nhật bằng Struct, dùng #[derive(Debug)] và macro dbg!.
+Đặc biệt, hãy chú ý cơ chế **Ownership** của `dbg!`: macro này **chiếm quyền sở hữu** của biểu thức truyền vào, in thông tin ra `stderr`, rồi **trả lại nguyên vẹn quyền sở hữu** của giá trị đó! Nhờ vậy bạn có thể chèn `dbg!(30 * scale)` thẳng vào giữa phép gán mà không đổi kết quả; còn khi chỉ muốn xem `rect1` mà không muốn mất quyền sở hữu, hãy truyền tham chiếu `dbg!(&rect1);`:
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load listing="Listing 5-13" filename="src/main.rs"
+  caption="Dùng dbg!(30 * scale) ngay trong biểu thức khởi tạo và dbg!(&rect1) để giữ nguyên quyền sở hữu"
+  code={`#[derive(Debug)]
+struct Rectangle {
+    width: u32,
+    height: u32,
+}
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `debug`, `dbg`, `derive`, `rectangle`, `vi du struct`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+fn main() {
+    let scale = 2;
+    let rect1 = Rectangle {
+        width: dbg!(30 * scale),
+        height: 50,
+    };
 
-## Tài liệu gốc để đối chiếu ngay
+    dbg!(&rect1);
+    println!("Sau khi dbg!(&rect1), rect1 vẫn hợp lệ: {}x{}", rect1.width, rect1.height);
+}`}
+/>
 
-- Trang chính thức của mục này: [An Example Program Using Structs — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch05-02-example-structs.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<Callout type="tip" title="Chọn giữa println! và dbg! khi gỡ lỗi">
+  Hãy dùng <code>println!</code> khi in kết quả hiển thị chính thức ra <code>stdout</code>. Khi cần soi nhanh giá trị trung gian của một biểu thức đang nghi ngờ có bug, <code>dbg!</code> tiện hơn hẳn vì tự ghi kèm số dòng vào <code>stderr</code> và trả lại giá trị — chỉ cần nhớ truyền <code>&amp;biến</code> nếu không muốn <code>dbg!</code> chiếm quyền sở hữu biến đó.
+</Callout>
+
+<LessonQuiz client:load title="Kiểm tra nhanh Bài 5.2 (Struct & Debug)"
+  questions={[
+    {
+      question: "Vì sao hàm `fn area(rectangle: &Rectangle) -> u32` nhận `&Rectangle` thay vì `Rectangle`?",
+      options: [
+        "Vì Struct trong Rust không bao giờ có thể truyền theo giá trị vào hàm",
+        "Để mượn bất biến hình chữ nhật, giúp hàm `main` vẫn giữ quyền sở hữu và tiếp tục dùng `rect1` sau khi gọi `area(&rect1)`",
+        "Vì `&Rectangle` tự động triển khai trait `Debug`"
+      ],
+      correctIndex: 1,
+      explanation: "Truyền `&Rectangle` chỉ mượn dữ liệu để đọc `width` và `height`, tránh move `rect1` vào hàm `area` và làm mất hiệu lực biến gốc ở `main`."
+    },
+    {
+      question: "Điểm khác biệt quan trọng về Ownership giữa `dbg!(rect1)` và `println!(\"{rect1:?}\")` là gì?",
+      options: [
+        "`dbg!(rect1)` chiếm quyền sở hữu của `rect1` rồi trả lại nó (nên nếu không gán lại hoặc không truyền `&rect1` thì `rect1` bị move), còn `println!` chỉ mượn bất biến",
+        "Cả hai đều luôn sao chép sâu (`clone`) giá trị trước khi in",
+        "`println!` chiếm quyền sở hữu, còn `dbg!` chỉ mượn tham chiếu"
+      ],
+      correctIndex: 0,
+      explanation: "`dbg!` nhận giá trị theo ownership và trả về lại giá trị đó để bạn có thể lồng trực tiếp vào biểu thức như `width: dbg!(30 * scale)`. Nếu không muốn move `rect1`, phải truyền `&rect1`."
+    }
+  ]}
+/>
+
+Hàm `area` hiện tại chỉ phục vụ riêng kiểu `Rectangle`, nhưng nó vẫn nằm rời bên ngoài như một hàm tự do. Ở [Bài 5.3](/book/ch05-03-method-syntax), ta sẽ gắn trực tiếp `area` và nhiều hành vi khác vào `Rectangle` bằng cú pháp **Phương thức (Methods)**!

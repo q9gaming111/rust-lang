@@ -5,28 +5,246 @@ chapterNumber: "18.3"
 track: "advanced"
 estimatedMinutes: 12
 summary: "Cài đặt State Pattern và so sánh với cách mã hóa trạng thái vào hệ thống kiểu của Rust."
-status: "draft"
-terms: ["pattern-matching"]
+status: "complete"
+terms: ["trait-object","struct","ownership","move","trait","option","lifetime","shadowing"]
 officialSlug: "ch18-03-oo-design-patterns"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch18-03-oo-design-patterns.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Implementing an Object-Oriented Design Pattern ↗</a>.
+Bài viết đi từ nháp sang đang duyệt rồi xuất bản. Chỉ phiên bản đã xuất bản mới trả nội dung. Ta dùng một kịch bản cụ thể để so hai thiết kế có cùng quy tắc nghiệp vụ.
+
+Bản OOP nêu một <Term client:load id="trait">trait</Term> State và giữ một <Term client:load id="trait-object">trait object</Term> trong <Term client:load id="option">Option</Term>. Khi chuyển trạng thái, Post lấy <Term client:load id="ownership">quyền sở hữu</Term> của box cũ; khi đọc, <Term client:load id="lifetime">lifetime</Term> của dữ liệu theo thời gian mượn Post. Với typestate, <Term client:load id="shadowing">shadowing</Term> cho phép giữ tên post khi kiểu đổi qua từng bước.
+
+## Bài toán quy trình xuất bản bài viết
+
+Listing đầu mô tả API mong muốn trước khi hoàn thành thư viện. Viết assertion ở mỗi điểm chuyển để biết tính năng nào còn thiếu. Bản nháp và bản chờ duyệt vẫn giữ dữ liệu nhưng trả chuỗi rỗng cho người đọc.
+
+<RustCodeBlock client:load
+  listing="Listing 18-11: kịch bản API"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use blog::Post;
+fn main() {
+    let mut post = Post::new();
+    post.add_text("Bản tin Rust");
+    assert_eq!(post.content(), "");
+    post.request_review();
+    assert_eq!(post.content(), "");
+    post.approve();
+    assert_eq!(post.content(), "Bản tin Rust");
+}`}
+/>
+
+## Triển khai State Pattern theo phong cách OOP
+
+### Định nghĩa Post và tạo bản nháp
+
+Post giữ nội dung và một trạng thái hiện hành. Mỗi trạng thái có kiểu riêng triển khai State. Field Option hỗ trợ lúc cần tạm lấy quyền sở hữu Box trong phương thức của Post.
+
+### Lưu văn bản bằng add_text
+
+Thêm nội dung luôn tác động tới String bên trong Post. Khi triển khai thử ban đầu, chữ ký yêu cầu `&mut self` để sửa field.
+
+### Giữ nội dung bản nháp ở chế độ ẩn
+
+Trước khi có trạng thái xuất bản, content có thể trả chuỗi rỗng cố định. Bản đơn giản dưới đây giữ ba bước đầu và kiểm tra hợp đồng của Draft.
+
+<RustCodeBlock client:load
+  listing="Listing 18-12, 18-13 và 18-14"
+  filename="src/lib.rs"
+  code={`pub struct Post { state: Option<Box<dyn State>>, content: String }
+trait State {}
+struct Draft;
+impl State for Draft {}
+impl Post {
+    pub fn new() -> Self {
+        Self { state: Some(Box::new(Draft)), content: String::new() }
+    }
+    pub fn add_text(&mut self, text: &str) { self.content.push_str(text); }
+    pub fn content(&self) -> &str { "" }
+}
+fn main() {
+    let mut post = Post::new();
+    post.add_text("Bản nháp");
+    assert!(post.state.is_some());
+    assert!(post.content().is_empty());
+}`}
+/>
+
+### Yêu cầu duyệt bài và chuyển trạng thái
+
+`Option::take` lấy Box đang giữ, đồng thời đặt field thành None để không cố move trực tiếp ra khỏi `&mut self`. Phương thức State nhận `self: Box<Self>` rồi trả một Box cho trạng thái tiếp theo. Draft tạo PendingReview; request_review lặp trên trạng thái khác trả lại chính nó.
+
+### Approve và nội dung đã xuất bản
+
+Approve ở PendingReview tạo Published. Trạng thái chưa được duyệt giữ mặc định chuỗi rỗng. Đầu ra của State::content mượn string bên trong post, nên lifetime của đầu ra gắn với `&Post`.
+
+<RustCodeBlock client:load
+  listing="Listing 18-15, 18-16, 18-17 và 18-18"
+  filename="src/lib.rs"
+  code={`pub struct Post {
+    state: Option<Box<dyn State>>,
+    content: String,
+}
+trait State {
+    fn request_review(self: Box<Self>) -> Box<dyn State>;
+    fn approve(self: Box<Self>) -> Box<dyn State>;
+    fn content<'a>(&self, _post: &'a Post) -> &'a str { "" }
+}
+struct Draft;
+struct PendingReview;
+struct Published;
+impl State for Draft {
+    fn request_review(self: Box<Self>) -> Box<dyn State> { Box::new(PendingReview) }
+    fn approve(self: Box<Self>) -> Box<dyn State> { self }
+}
+impl State for PendingReview {
+    fn request_review(self: Box<Self>) -> Box<dyn State> { self }
+    fn approve(self: Box<Self>) -> Box<dyn State> { Box::new(Published) }
+}
+impl State for Published {
+    fn request_review(self: Box<Self>) -> Box<dyn State> { self }
+    fn approve(self: Box<Self>) -> Box<dyn State> { self }
+    fn content<'a>(&self, post: &'a Post) -> &'a str { &post.content }
+}
+impl Post {
+    pub fn new() -> Self {
+        Self { state: Some(Box::new(Draft)), content: String::new() }
+    }
+    pub fn add_text(&mut self, text: &str) { self.content.push_str(text); }
+    pub fn request_review(&mut self) {
+        if let Some(state) = self.state.take() {
+            self.state = Some(state.request_review());
+        }
+    }
+    pub fn approve(&mut self) {
+        if let Some(state) = self.state.take() {
+            self.state = Some(state.approve());
+        }
+    }
+    pub fn content(&self) -> &str {
+        self.state.as_ref().map_or("", |state| state.content(self))
+    }
+}
+fn main() {
+    let mut post = Post::new();
+    post.add_text("Bản tin Rust");
+    assert_eq!(post.content(), "");
+    post.request_review();
+    assert_eq!(post.content(), "");
+    post.approve();
+    assert_eq!(post.content(), "Bản tin Rust");
+}`}
+/>
+
+<Callout type="concept" title="Lấy Box hiện tại bằng self.state.take()">
+  Option::take đặt `None` ngay khi lấy box. Trường state vẫn có giá trị hợp lệ trong lúc phương thức `self: Box<Self>` tiêu thụ trạng thái cũ. Thử approve trước request_review để thấy phiên bản OOP giữ nguyên bản nháp.
 </Callout>
 
-## Mục tiêu bài học
+## Vì sao không dùng enum?
 
-Cài đặt State Pattern và so sánh với cách mã hóa trạng thái vào hệ thống kiểu của Rust.
+Một enum trạng thái hợp lý khi tập trạng thái kín. Match cho thấy mọi nhánh và compiler hỗ trợ xét đủ. Trait object hữu ích khi muốn đặt hành vi cạnh từng kiểu trạng thái. Muốn thêm trạng thái trong hai mô hình, hãy xét nơi phải đổi: các match hay các impl.
 
-## Nội dung trọng tâm sẽ nắm vững
+## Đánh đổi của State Pattern kiểu OOP
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `state pattern`, `design pattern`, `type state`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Post không biết nhiều chi tiết chuyển trạng thái, nhưng mọi thao tác vẫn xuất hiện trên cùng kiểu Post. Thứ tự gọi sai được giải quyết lúc chạy. Box thêm cấp phát và điều phối động; đổi lại, cùng biến Post có thể giữ giá trị ở mọi bước.
 
-## Tài liệu gốc để đối chiếu ngay
+## Mã hóa trạng thái và hành vi vào kiểu
 
-- Trang chính thức của mục này: [Implementing an Object-Oriented Design Pattern — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch18-03-oo-design-patterns.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+### Tách Post, DraftPost và PendingReviewPost
+
+Giờ Post là kiểu đã xuất bản. Hàm Post::new trả DraftPost; chỉ DraftPost có add_text và request_review. PendingReviewPost chỉ có approve. Người gọi tìm được thao tác hợp lệ ngay từ tính năng hoàn thành mã của IDE.
+
+### Chuyển trạng thái bằng cách tiêu thụ self
+
+Phương thức lấy quyền sở hữu của trạng thái trước, chuyển String sang trạng thái kế tiếp thay vì sao chép. Shadowing bằng `let post = ...` giữ tên biến trong khi kiểu thay đổi. Compiler ngăn đọc content trên DraftPost vì không có phương thức đó.
+
+<RustCodeBlock client:load
+  listing="Listing 18-19, 18-20 và 18-21"
+  filename="src/main.rs"
+  code={`pub struct Post { content: String }
+pub struct DraftPost { content: String }
+pub struct PendingReviewPost { content: String }
+impl Post {
+    pub fn new() -> DraftPost { DraftPost { content: String::new() } }
+    pub fn content(&self) -> &str { &self.content }
+}
+impl DraftPost {
+    pub fn add_text(&mut self, text: &str) { self.content.push_str(text); }
+    pub fn request_review(self) -> PendingReviewPost {
+        PendingReviewPost { content: self.content }
+    }
+}
+impl PendingReviewPost {
+    pub fn approve(self) -> Post { Post { content: self.content } }
+}
+fn main() {
+    let mut post = Post::new();
+    post.add_text("Bản tin Rust");
+    let post = post.request_review();
+    let post = post.approve();
+    assert_eq!(post.content(), "Bản tin Rust");
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Kiểm tra DraftPost chưa có content"
+  status="does_not_compile"
+  code={`pub struct Post { content: String }
+pub struct DraftPost { content: String }
+pub struct PendingReviewPost { content: String }
+impl Post {
+    pub fn new() -> DraftPost { DraftPost { content: String::new() } }
+    pub fn content(&self) -> &str { &self.content }
+}
+impl DraftPost {
+    pub fn add_text(&mut self, text: &str) { self.content.push_str(text); }
+    pub fn request_review(self) -> PendingReviewPost {
+        PendingReviewPost { content: self.content }
+    }
+}
+impl PendingReviewPost {
+    pub fn approve(self) -> Post { Post { content: self.content } }
+}
+fn main() {
+    let post = Post::new();
+    println!("{}", post.content());
+}`}
+/>
+
+## So sánh hai kiểu tổ chức và tổng kết Chương 18
+
+Chọn một kiểu Post thống nhất nếu trạng thái cần được chọn linh hoạt lúc chạy và thường xuyên lưu chung. Chọn typestate khi thứ tự thao tác cần được kiểm tra ở chữ ký. Thiết kế cũng có thể kết hợp: kiểu khác nhau cho ranh giới quan trọng, enum hoặc trait object cho phần linh hoạt bên trong.
+
+<Callout type="tip" title="Biểu diễn chỉ các trạng thái hợp lệ">
+  Dùng quyền sở hữu để đưa dữ liệu sang trạng thái mới. Nếu một bước thất bại và cần thử lại, API có thể trả cả lỗi và giá trị ở trạng thái trước để người dùng không mất dữ liệu.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao trường state là Option<Box<dyn State>>?",
+      options: ["Để take lấy Box ra theo giá trị và tạm thay bằng None.","Để các trạng thái tự clone khi chuyển.","Để luôn giữ cả ba trạng thái."],
+      correctIndex: 0,
+      explanation: "State nhận Box<Self> để chuyển quyền sở hữu sang bước kế tiếp."
+    },
+    {
+      question: "Typestate có lợi thế lớn gì trong quy trình bài viết?",
+      options: ["Mọi giai đoạn xuất hiện dưới một kiểu Post như cũ.","Compiler chặn thao tác ở sai giai đoạn, như gọi content trên DraftPost.","Bản nháp luôn gọi được approve trực tiếp."],
+      correctIndex: 1,
+      explanation: "Mỗi kiểu chỉ công khai những thao tác hợp lệ ở giai đoạn của nó."
+    },
+    {
+      question: "Vì sao DraftPost::request_review nhận self?",
+      options: ["Nó cần trả về tham chiếu tới bản nháp cũ.","Để nhân bản String bắt buộc.","Nó chuyển nội dung vào PendingReviewPost và tiêu thụ bản nháp cũ."],
+      correctIndex: 2,
+      explanation: "Sau lời gọi, kiểu cũ hết quyền sử dụng, nên nơi gọi không thể tiếp tục sửa nó."
+    }
+  ]}
+/>
+
+Tiếp theo, [dùng pattern để diễn đạt cấu trúc dữ liệu](/book/ch19-00-patterns).

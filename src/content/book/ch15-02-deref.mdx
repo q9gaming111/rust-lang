@@ -5,28 +5,175 @@ chapterNumber: "15.2"
 track: "performance"
 estimatedMinutes: 10
 summary: "Triển khai trait Deref, toán tử * và cơ chế tự động Deref Coercion trong tham số hàm."
-status: "draft"
-terms: ["reference", "trait", "smart-pointer"]
+status: "complete"
+terms: ["smart-pointer","reference","deref-coercion","trait","associated-type","mutable"]
 officialSlug: "ch15-02-deref"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch15-02-deref.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Treating Smart Pointers Like Regular References ↗</a>.
+Phép giải tham chiếu đọc giá trị được trỏ tới. Với kiểu bọc, trait `Deref` chỉ cho Rust cách tìm giá trị đó và giúp API nhận tham chiếu hoạt động qua nhiều lớp bọc.
+
+## Lần theo con trỏ tới giá trị gốc
+
+`&x` tạo <Term client:load id="reference">tham chiếu</Term> đến x. Dấu `*` đọc giá trị mà tham chiếu trỏ tới. Rust kiểm tra an toàn phép mượn, nên tham chiếu thông thường không đi đến vùng dữ liệu đã hết đời.
+
+<RustCodeBlock client:load
+  listing="Listing 15-6"
+  code={`fn main() {
+    let x = 5;
+    let y = &x;
+    assert_eq!(5, x);
+    assert_eq!(5, *y);
+}`}
+/>
+
+## Dùng Box như một tham chiếu
+
+`*box` cũng cho phép đọc số nguyên. `Box::new(x)` nhận x theo giá trị; `i32` có Copy nên ví dụ vẫn đọc được biến x. Kiểu không Copy sẽ được move vào box.
+
+<RustCodeBlock client:load
+  listing="Listing 15-7"
+  code={`fn main() {
+    let x = 5;
+    let y = Box::new(x);
+    assert_eq!(5, x);
+    assert_eq!(5, *y);
+}`}
+/>
+
+## Tự định nghĩa kiểu bọc MyBox
+
+Tuple struct dưới đây giữ dữ liệu ngay trong field của nó. Tên MyBox chỉ là mô hình dạy Deref; chính kiểu bọc này không tự cấp phát heap.
+
+<RustCodeBlock client:load
+  listing="Listing 15-8"
+  code={`struct MyBox<T>(T);
+impl<T> MyBox<T> {
+    fn new(value: T) -> Self { Self(value) }
+}
+fn main() {
+    let b = MyBox::new(5);
+    assert_eq!(b.0, 5);
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 15-9"
+  status="does_not_compile"
+  code={`struct MyBox<T>(T);
+impl<T> MyBox<T> {
+    fn new(value: T) -> Self { Self(value) }
+}
+fn main() {
+    let y = MyBox::new(5);
+    assert_eq!(5, *y);
+}`}
+/>
+
+## Triển khai trait Deref
+
+`Deref::Target` là <Term client:load id="associated-type">kiểu liên kết</Term> mà kiểu bọc trỏ tới. `deref` trả `&T` thay vì chuyển sở hữu, nên truy cập qua tham chiếu có thời hạn hợp lệ.
+
+<RustCodeBlock client:load
+  listing="Listing 15-10"
+  code={`struct MyBox<T>(T);
+impl<T> MyBox<T> {
+    fn new(value: T) -> Self { Self(value) }
+}
+impl<T> std::ops::Deref for MyBox<T> {
+    type Target = T;
+    fn deref(&self) -> &T { &self.0 }
+}
+fn main() {
+    let y = MyBox::new(5);
+    assert_eq!(5, *y);
+}`}
+/>
+
+Phép `*y` ở trường hợp này về ý tưởng là `*(y.deref())`. Compiler chỉ áp dụng một lớp triển khai Deref để tính phép giải tham chiếu tương ứng, không liên tục gọi chính phép `*` vào kiểu ban đầu.
+
+## Deref coercion trong hàm và phương thức
+
+<Term client:load id="deref-coercion">Deref coercion</Term> chuyển tham chiếu kiểu nguồn sang tham chiếu kiểu đích khi chữ ký cần nó. `&MyBox<String>` thành `&String` rồi `&str`. Cách viết tường minh giúp nhìn rõ hai bước đó.
+
+<RustCodeBlock client:load
+  listing="Listing 15-11, 15-12 và 15-13"
+  code={`struct MyBox<T>(T);
+impl<T> MyBox<T> {
+    fn new(value: T) -> Self { Self(value) }
+}
+impl<T> std::ops::Deref for MyBox<T> {
+    type Target = T;
+    fn deref(&self) -> &T { &self.0 }
+}
+fn hello(name: &str) { println!("Chào {name}"); }
+fn main() {
+    let name = MyBox::new(String::from("Rust"));
+    hello(&name);
+    hello(&(*name)[..]);
+}`}
+/>
+
+<MemoryDiagram variant="deref-coercion" caption="Compiler xâu chuỗi phép đổi kiểu của tham chiếu để hello nhận &str." />
+
+## Deref coercion và tính khả biến
+
+Deref dẫn `&T` tới `&U`. Cùng với `DerefMut`, Rust có thể dẫn `&mut T` tới `&mut U` khi wrapper cho phép. `&mut T` cũng có thể mượn lại bất biến dưới dạng `&U`. Các phép này vẫn tuân theo tính duy nhất của tham chiếu khả biến.
+
+<RustCodeBlock client:load
+  listing="Ghi qua DerefMut"
+  code={`struct MyBox<T>(T);
+impl<T> MyBox<T> {
+    fn new(value: T) -> Self { Self(value) }
+}
+impl<T> std::ops::Deref for MyBox<T> {
+    type Target = T;
+    fn deref(&self) -> &T { &self.0 }
+}
+impl<T> std::ops::DerefMut for MyBox<T> {
+    fn deref_mut(&mut self) -> &mut T { &mut self.0 }
+}
+fn main() {
+    let mut number = MyBox::new(5);
+    *number += 1;
+    assert_eq!(*number, 6);
+}`}
+/>
+
+<Callout type="concept" title="Kiểu đích phải ổn định">
+  Deref phù hợp cho wrapper có ý nghĩa như con trỏ. Người gọi có thể dựa vào cùng một kiểu đích mỗi lần, nên đừng dùng Deref như hàm chuyển đổi tốn kém hoặc có điều kiện.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="warning" title="Không biến &T thành &mut U">
+  Tham chiếu bất biến có thể được chia sẻ. Tạo quyền ghi độc quyền từ một tham chiếu đọc sẽ vi phạm quy tắc mượn.
+</Callout>
 
-Triển khai trait Deref, toán tử * và cơ chế tự động Deref Coercion trong tham số hàm.
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Deref::deref trả gì trong MyBox<T>?",
+      options: ["&T","T","Box<T>"],
+      correctIndex: 0,
+      explanation: "Chỉ mượn dữ liệu, wrapper vẫn sở hữu nó."
+    },
+    {
+      question: "Chuỗi coercion của &MyBox<String> khi hàm nhận &str?",
+      options: ["Sao chép String rồi move.","&MyBox<String> → &String → &str.","Tạo một Box<str> mới."],
+      correctIndex: 1,
+      explanation: "Trình biên dịch áp dụng các lớp Deref thích hợp."
+    },
+    {
+      question: "Trait nào cho phép truy cập &mut T qua wrapper?",
+      options: ["Drop","Copy","DerefMut"],
+      correctIndex: 2,
+      explanation: "DerefMut bổ sung phép mượn khả biến."
+    }
+  ]}
+/>
 
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `deref`, `deref coercion`, `smart pointer`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Treating Smart Pointers Like Regular References — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch15-02-deref.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [tự dọn dẹp tài nguyên với Drop](/book/ch15-03-drop).

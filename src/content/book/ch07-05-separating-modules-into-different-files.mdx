@@ -4,29 +4,141 @@ originalTitle: "Separating Modules into Different Files"
 chapterNumber: "7.5"
 track: "core"
 estimatedMinutes: 6
-summary: "Tổ chức mã nguồn sạch sẽ qua nhiều file .rs và thư mục con theo cấu trúc chuẩn của Rust hiện đại."
-status: "draft"
-terms: ["module"]
+summary: "Tổ chức cây module sạch sẽ qua nhiều tệp .rs và thư mục con theo cấu trúc chuẩn Rust 2024, đồng thời so sánh với phong cách mod.rs truyền thống."
+status: "complete"
+terms: ["module", "crate", "edition"]
 officialSlug: "ch07-05-separating-modules-into-different-files"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Separating Modules into Different Files ↗</a>.
+Cho đến lúc này, mọi ví dụ nhà hàng đều chứa toàn bộ <Term client:load id="module">module</Term> trong một tệp `src/lib.rs` duy nhất. Khi các module phình to, bạn nên tách từng định nghĩa sang các tệp `.rs` riêng để dễ điều hướng và cộng tác — trong khi vẫn giữ nguyên **100% cây module và các lời gọi hàm** không hề thay đổi!
+
+## Tách module `front_of_house` sang tệp riêng
+
+Ta bắt đầu từ Listing 7-17 của bài trước. Để đưa phần thân của `front_of_house` ra tệp riêng, chỉ cần thay cặp ngoặc nhọn `{ ... }` trong `src/lib.rs` bằng một dấu chấm phẩy `;`:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 7-21"
+  filename="src/lib.rs"
+  runnable={false}
+  caption="Khai báo mod front_of_house; bằng dấu chấm phẩy báo cho trình biên dịch nạp nội dung từ tệp src/front_of_house.rs"
+  code={`mod front_of_house;
+
+pub use crate::front_of_house::hosting;
+
+pub fn eat_at_restaurant() {
+    hosting::add_to_waitlist();
+}`}
+/>
+
+Sau đó, tạo tệp mới `src/front_of_house.rs` và dán phần thân bên trong của `front_of_house` vào đó (lưu ý **không** bọc lại `mod front_of_house { ... }` lần nữa, vì chính tên tệp đã đại diện cho module `front_of_house`):
+
+<RustCodeBlock
+  client:load
+  listing="Listing 7-22"
+  filename="src/front_of_house.rs"
+  runnable={false}
+  caption="Nội dung bên trong module front_of_house được đặt gọn trong tệp src/front_of_house.rs"
+  code={`pub mod hosting {
+    pub fn add_to_waitlist() {}
+}`}
+/>
+
+Chỉ vậy thôi! Bạn không cần sửa câu lệnh `pub use crate::front_of_house::hosting;` hay bất kỳ lời gọi nào trong `eat_at_restaurant()`. Cây module đối với trình biên dịch vẫn giống hệt như khi viết trong một tệp.
+
+## Tách tiếp submodule `hosting` vào thư mục con
+
+Nếu `hosting` cũng lớn dần, ta tiếp tục lặp lại đúng quy tắc trên ở cấp con:
+
+1. Sửa `src/front_of_house.rs` để chỉ còn duy nhất khai báo `pub mod hosting;` kết thúc bằng dấu chấm phẩy:
+
+<RustCodeBlock
+  client:load
+  filename="src/front_of_house.rs"
+  runnable={false}
+  caption="Tệp src/front_of_house.rs khai báo submodule hosting nằm ở thư mục con cùng tên"
+  code={`pub mod hosting;`}
+/>
+
+2. Tạo thư mục `src/front_of_house/` trùng tên với module cha, rồi tạo tệp `src/front_of_house/hosting.rs` chứa phần thân của `hosting`:
+
+<RustCodeBlock
+  client:load
+  filename="src/front_of_house/hosting.rs"
+  runnable={false}
+  caption="Định nghĩa hàm add_to_waitlist nằm gọn trong tệp src/front_of_house/hosting.rs"
+  code={`pub fn add_to_waitlist() {}`}
+/>
+
+Chú ý: nếu bạn đặt nhầm `hosting.rs` thẳng vào `src/hosting.rs`, khai báo `pub mod hosting;` trong `src/front_of_house.rs` vẫn yêu cầu tệp `src/front_of_house/hosting.rs` hoặc `src/front_of_house/hosting/mod.rs`. Nếu cả hai đều thiếu, Rust báo `E0583`. Để dùng `src/hosting.rs` làm module `crate::hosting`, bạn phải khai báo `mod hosting;` trong crate root.
+
+<Callout type="warning" title="Đừng dùng mod như lệnh import ở mọi tệp!">
+  Đây là hiểu lầm phổ biến nhất của người mới chuyển từ C/C++, JS hay Python sang Rust. Từ khóa <code>mod</code> <strong>KHÔNG phải lệnh include/import</strong> để lặp lại ở nhiều nơi! Bạn chỉ khai báo <code>mod ten_module;</code> <strong>duy nhất một lần</strong> tại module cha để gắn tệp vào cây module của <Term client:load id="crate">crate</Term>. Mọi tệp khác trong dự án muốn dùng phần tử bên trong chỉ cần tham chiếu qua đường dẫn <code>crate::...</code> hoặc <code>use</code>.
 </Callout>
 
-## Mục tiêu bài học
+## Kiểu đặt tệp thay thế (`mod.rs`) và khuyến nghị của Rust hiện đại
 
-Tổ chức mã nguồn sạch sẽ qua nhiều file .rs và thư mục con theo cấu trúc chuẩn của Rust hiện đại.
+Bên cạnh phong cách hiện đại ở trên (được khuyên dùng từ <Term client:load id="edition">Rust Edition</Term> 2018 đến 2024), trình biên dịch Rust vẫn hỗ trợ **kiểu đặt tệp cũ dùng `mod.rs`** cho các module có module con:
 
-## Nội dung trọng tâm sẽ nắm vững
+```text
+# Phong cách hiện đại (Khuyên dùng — Rust 2018 / 2021 / 2024)
+src/
+├── lib.rs
+├── front_of_house.rs
+└── front_of_house/
+    └── hosting.rs
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `tach file`, `module files`, `project structure`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+# Phong cách truyền thống (Vẫn được hỗ trợ)
+src/
+├── lib.rs
+└── front_of_house/
+    ├── mod.rs
+    └── hosting.rs
+```
 
-## Tài liệu gốc để đối chiếu ngay
+Hai cách bố trí trên tạo ra **cùng một cây module** hoàn toàn tương đương. Tuy nhiên, lý do Rust hiện đại khuyến nghị `src/front_of_house.rs` thay vì `src/front_of_house/mod.rs` rất thực tế: khi dự án có hàng chục module, mở nhiều tệp cùng lúc trên trình soạn thảo sẽ tạo ra hàng loạt tab đều mang tên `mod.rs` cực kỳ khó phân biệt!
 
-- Trang chính thức của mục này: [Separating Modules into Different Files — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<Callout type="tip" title="Chọn một phong cách nhất quán và tránh xung đột tệp">
+  <ul>
+    <li><strong>Lỗi biên dịch nghiêm trọng</strong>: Bạn <strong>không bao giờ được để tồn tại đồng thời</strong> cả <code>src/front_of_house.rs</code> lẫn <code>src/front_of_house/mod.rs</code> cho cùng một module — <code>rustc</code> sẽ báo lỗi mơ hồ (<em>file for module found at both...</em>).</li>
+    <li>Trong cùng một dự án, bạn có thể gặp cả hai phong cách khi đọc mã nguồn cộng đồng lâu năm, nhưng với dự án mới hãy ưu tiên phong cách hiện đại <code>ten_module.rs</code> + <code>ten_module/con.rs</code> một cách nhất quán.</li>
+  </ul>
+</Callout>
+
+## Tổng kết Chương 7
+
+Bạn đã hoàn tất toàn bộ nền tảng tổ chức dự án quy mô lớn trong Rust: gom nhiều crate thành một package bằng Cargo, chia nhỏ crate thành cây module để kiểm soát phạm vi và quyền riêng tư với `pub`, rút gọn và tái xuất API bằng `use` / `pub use`, và tách gọn mã nguồn sang nhiều tệp `.rs` mà không phá vỡ cấu trúc gọi hàm.
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 7.5 (Tách Modules sang nhiều tệp)"
+  questions={[
+    {
+      question: "Trong một library crate theo phong cách Rust hiện đại, nếu `src/lib.rs` có `mod front_of_house;` và `src/front_of_house.rs` có `pub mod hosting;`, thì mã nguồn của `hosting` nằm ở tệp nào?",
+      options: [
+        "`src/hosting.rs`",
+        "`src/front_of_house/hosting.rs`",
+        "`src/lib/front_of_house/hosting.rs`"
+      ],
+      correctIndex: 1,
+      explanation: "Submodule khai báo bên trong `src/front_of_house.rs` được trình biên dịch tìm trong thư mục con trùng tên module cha: `src/front_of_house/hosting.rs`."
+    },
+    {
+      question: "Điều gì xảy ra nếu trong thư mục `src/` tồn tại đồng thời cả `src/front_of_house.rs` và `src/front_of_house/mod.rs` cho khai báo `mod front_of_house;`?",
+      options: [
+        "Trình biên dịch tự động gộp nội dung của cả hai tệp lại thành một module",
+        "Trình biên dịch ưu tiên dùng `src/front_of_house.rs` và bỏ qua `mod.rs`",
+        "Trình biên dịch báo lỗi vì không xác định được phải chọn tệp nào cho module đó"
+      ],
+      correctIndex: 2,
+      explanation: "Rust cấm cùng một module có đồng thời hai tệp định nghĩa (`foo.rs` và `foo/mod.rs`) để tránh mơ hồ — bạn chỉ được chọn một trong hai cách cho mỗi module."
+    }
+  ]}
+/>
+
+Đã đến lúc bước sang Chặng 3 — [Chương 8: Các Bộ sưu tập Phổ biến (Collections)](/book/ch08-00-common-collections) — để làm chủ `Vec<T>`, `String` UTF-8 (đặc biệt hữu ích cho tiếng Việt!) và `HashMap<K, V>`.

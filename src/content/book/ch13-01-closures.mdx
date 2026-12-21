@@ -5,28 +5,199 @@ chapterNumber: "13.1"
 track: "performance"
 estimatedMinutes: 12
 summary: "Hàm ẩn danh bắt giữ môi trường, từ khóa move và ba trait Fn, FnMut, FnOnce."
-status: "draft"
-terms: ["mutable", "trait", "move", "closure"]
+status: "complete"
+terms: ["closure","move","borrowing","mutable","trait","option"]
 officialSlug: "ch13-01-closures"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch13-01-closures.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Closures ↗</a>.
+Ta có thể cất một <Term client:load id="closure">closure</Term> vào biến, truyền nó vào API hoặc tạo nó tại nơi cần. Closure khác hàm thông thường ở chỗ có thể sử dụng giá trị từ phạm vi xung quanh ngay trong phần thân.
+
+## Bắt giữ môi trường với Closure
+
+### Bài toán tặng áo thun
+
+Hồ sơ khách có thể chọn màu. Nếu có sở thích, trả màu đó; nếu thiếu thì tính màu tồn nhiều nhất. `unwrap_or_else` chỉ tính giá trị dự phòng khi <Term client:load id="option">Option</Term> là `None`. Closure mượn `self` để đọc kho, tránh phải truyền cả kho qua tham số.
+
+<RustCodeBlock client:load
+  listing="Listing 13-1"
+  code={`#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ShirtColor { Red, Blue }
+struct Inventory { shirts: Vec<ShirtColor> }
+
+impl Inventory {
+    fn giveaway(&self, preference: Option<ShirtColor>) -> ShirtColor {
+        preference.unwrap_or_else(|| self.most_stocked())
+    }
+    fn most_stocked(&self) -> ShirtColor {
+        let mut red = 0;
+        let mut blue = 0;
+        for color in &self.shirts {
+            match color {
+                ShirtColor::Red => red += 1,
+                ShirtColor::Blue => blue += 1,
+            }
+        }
+        if red > blue { ShirtColor::Red } else { ShirtColor::Blue }
+    }
+}
+
+fn main() {
+    use ShirtColor::{Blue, Red};
+    let store = Inventory { shirts: vec![Blue, Red, Blue] };
+    assert_eq!(store.giveaway(Some(Red)), Red);
+    assert_eq!(store.giveaway(None), Blue);
+}`}
+/>
+
+## Suy luận kiểu và chú thích kiểu
+
+### So sánh fn và closure
+
+`|num: u32| -> u32 { ... }` ghi kiểu tường minh. Với biểu thức đơn có ngữ cảnh rõ, bỏ ngoặc và để compiler suy luận. Chữ ký hàm thường phải ghi kiểu, vì đó là hợp đồng độc lập với nơi gọi.
+
+<RustCodeBlock client:load
+  listing="Listing 13-2"
+  code={`fn add_one_v1(x: u32) -> u32 { x + 1 }
+fn main() {
+    let add_one_v2 = |x: u32| -> u32 { x + 1 };
+    let add_one_v3 = |x| { let next = x + 1; next };
+    let add_one_v4 = |x| x + 1;
+    let expensive_closure = |num: u32| -> u32 { num * 2 };
+    assert_eq!([add_one_v1(1), add_one_v2(1), add_one_v3(1_u32), add_one_v4(1_u32)], [2; 4]);
+    assert_eq!(expensive_closure(3), 6);
+}`}
+/>
+
+### Khóa kiểu ở lần sử dụng
+
+Suy luận chọn đúng một kiểu cho giá trị closure này. Sau khi lời gọi với `String` xác định kiểu, lời gọi với số nguyên báo E0308. Muốn dùng cùng thuật toán cho nhiều kiểu, khai báo một hàm generic.
+
+<RustCodeBlock client:load
+  listing="Listing 13-3"
+  status="does_not_compile"
+  code={`fn main() {
+    let example_closure = |x| x;
+    let _text = example_closure(String::from("hello"));
+    let _number = example_closure(5);
+}`}
+/>
+
+## Bắt giữ tham chiếu hay di chuyển quyền sở hữu
+
+### Mượn bất biến, mượn khả biến và move
+
+Closure chỉ đọc thường mượn bất biến. Nếu phần thân thêm phần tử, nó cần <Term client:load id="mutable">mượn khả biến</Term>. Dùng <Term client:load id="move">move</Term> để chuyển quyền sở hữu của giá trị như vector vào closure, ví dụ khi chuyển công việc sang luồng mới.
+
+<RustCodeBlock client:load
+  listing="Listing 13-4, 13-5 và 13-6"
+  code={`fn main() {
+    // 13-4: closure mượn bất biến.
+    let list = vec![1, 2, 3];
+    let only_borrows = || println!("{list:?}");
+    println!("{list:?}");
+    only_borrows();
+    println!("{list:?}");
+
+    // 13-5: closure mượn khả biến đến lần gọi cuối.
+    let mut list = vec![1, 2, 3];
+    let mut borrows_mutably = || list.push(7);
+    borrows_mutably();
+    assert_eq!(list, vec![1, 2, 3, 7]);
+
+    // 13-6: thread nhận closure sở hữu list.
+    let list = vec![1, 2, 3];
+    std::thread::spawn(move || println!("{list:?}")).join().unwrap();
+}`}
+/>
+
+<MemoryDiagram variant="closure-capture" title="Ba cách closure bắt giữ dữ liệu" caption="move quyết định cách closure nhận dữ liệu. FnOnce là yêu cầu tối thiểu của thread::spawn; một closure move chỉ đọc dữ liệu đã bắt giữ như Listing 13-6 còn có thể triển khai Fn." />
+
+<Callout type="warning" title="Chú ý khoảng mượn khả biến">
+  Thử thêm println với list giữa khai báo borrows_mutably và lần gọi cuối. Compiler chặn phép đọc vì closure đang giữ quyền mượn khả biến.
 </Callout>
 
-## Mục tiêu bài học
+## Di chuyển giá trị đã bắt giữ và các trait Fn
 
-Hàm ẩn danh bắt giữ môi trường, từ khóa move và ba trait Fn, FnMut, FnOnce.
+### Phân biệt FnOnce, FnMut và Fn
 
-## Nội dung trọng tâm sẽ nắm vững
+Mọi closure gọi được ít nhất một lần nên thỏa `FnOnce`. Closure có thể gọi lặp lại qua phép mượn khả biến thỏa `FnMut`. Nếu nó cũng gọi được qua tham chiếu bất biến, nó thỏa `Fn`. Closure `move` vẫn có thể thỏa `Fn` nếu thân chỉ đọc dữ liệu đã chuyển vào.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `closure`, `fn`, `fnmut`, `fnonce`, `move`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+### unwrap_or_else và sort_by_key
 
-## Tài liệu gốc để đối chiếu ngay
+`unwrap_or_else` chỉ cần gọi tối đa một lần, nên chấp nhận `FnOnce`. `sort_by_key` có thể gọi nhiều lần, nên đòi `FnMut`. Đẩy cùng một `String` ra khỏi closure bằng `push` sẽ chuyển nó đi ngay lần đầu và bị từ chối.
 
-- Trang chính thức của mục này: [Closures — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch13-01-closures.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Listing 13-7"
+  code={`#[derive(Debug)]
+struct Rectangle { width: u32, height: u32 }
+fn main() {
+    let mut list = [Rectangle { width: 4, height: 6 }, Rectangle { width: 2, height: 8 }];
+    list.sort_by_key(|r| r.width);
+    assert_eq!(list[0].height, 8);
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 13-8"
+  status="does_not_compile"
+  code={`fn main() {
+    let mut widths = [4, 2, 8];
+    let mut operations = Vec::new();
+    let value = String::from("by width");
+    widths.sort_by_key(|width| {
+        operations.push(value);
+        *width
+    });
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 13-9"
+  code={`#[derive(Debug)]
+struct Rectangle { width: u32, height: u32 }
+fn main() {
+    let mut list = [Rectangle { width: 4, height: 6 }, Rectangle { width: 2, height: 8 }];
+    let mut num_sort_operations = 0;
+    list.sort_by_key(|r| {
+        num_sort_operations += 1;
+        r.width
+    });
+    assert_eq!(list[0].height, 8);
+    println!("{num_sort_operations} lần gọi");
+}`}
+/>
+
+<Callout type="tip" title="Đếm hoặc ghi log mà không chuyển sở hữu">
+  Tăng bộ đếm, ghi vào danh sách bằng giá trị mới, hoặc mượn thông báo. Những cách đó cho phép sort_by_key gọi closure nhiều lần.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Gọi closure |x| x bằng String rồi bằng số nguyên sẽ ra sao?",
+      options: ["Lần gọi thứ hai lỗi kiểu.","Closure tự trở thành generic.","Số nguyên tự đổi sang String."],
+      correctIndex: 0,
+      explanation: "Suy luận đã chọn một kiểu tham số cho giá trị closure này."
+    },
+    {
+      question: "Vì sao không thể push cùng String bắt giữ vào vector từ sort_by_key?",
+      options: ["String luôn chỉ mượn được.","push chuyển String ra khỏi closure, làm nó chỉ gọi được một lần.","sort_by_key không cho side effect."],
+      correctIndex: 1,
+      explanation: "FnMut phải có thể chạy lặp lại."
+    },
+    {
+      question: "Closure move chỉ đọc dữ liệu có thể thỏa Fn không?",
+      options: ["Không, move luôn chỉ có FnOnce.","Có, nhưng chỉ với u32.","Có, vì gọi không cần sửa hay chuyển dữ liệu ra."],
+      correctIndex: 2,
+      explanation: "Cách bắt giữ và cách dùng giá trị sau khi bắt giữ là hai việc khác nhau."
+    }
+  ]}
+/>
+
+Sang [bài 13.2](/book/ch13-02-iterators), ta truyền closure cho các bước xử lý của iterator.

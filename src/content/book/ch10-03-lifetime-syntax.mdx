@@ -5,28 +5,217 @@ chapterNumber: "10.3"
 track: "practical"
 estimatedMinutes: 14
 summary: "Hiểu chú thích vòng đời ('a), borrow checker, quy tắc Lifetime Elision và vòng đời 'static."
-status: "draft"
-terms: ["borrowing", "reference", "lifetime"]
+status: "complete"
+terms: ["lifetime","lifetime-elision","borrow-checker","borrowing","reference","trait-bound"]
 officialSlug: "ch10-03-lifetime-syntax"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Validating References with Lifetimes ↗</a>.
+Chữ ký có thể nói nơi tham chiếu trả về lấy dữ liệu từ đâu. <Term client:load id="lifetime">Vòng đời (lifetime)</Term> mô tả lúc tham chiếu được phép dùng, giúp Rust kiểm tra mà không chèn bộ đếm vào chương trình.
+
+## Ngăn tham chiếu lơ lửng
+
+Tham chiếu đến biến bên trong khối không thể dùng sau khi biến hết phạm vi. Khai báo `let r;` tạo một biến chưa khởi tạo; bản thân nó không tạo giá trị null.
+
+<RustCodeBlock client:load
+  listing="Listing 10-16"
+  status="does_not_compile"
+  code={`fn main() {
+    let r;
+    {
+        let x = 5;
+        r = &x;
+    }
+    println!("{r}");
+}`}
+/>
+
+## Bộ kiểm tra mượn
+
+<Term client:load id="borrow-checker">Borrow Checker</Term> so sánh phần mã dùng `r` với thời gian dữ liệu `x` còn hợp lệ. Trong bản sửa, dữ liệu sống qua lần dùng cuối cùng của tham chiếu.
+
+<MemoryDiagram variant="lifetime-dangling" caption="Lần dùng r ở ngoài khối sau lúc x đã hết phạm vi nên phép mượn bị từ chối." />
+
+<RustCodeBlock client:load
+  listing="Listing 10-17 và 10-18"
+  code={`fn main() {
+    let x = 5; // Dữ liệu còn tồn tại đến cuối khối.
+    let r = &x;
+    println!("{r}"); // Lần dùng cuối của phép mượn.
+}`}
+/>
+
+## Vòng đời tổng quát trong hàm
+
+Hàm chọn chuỗi dài hơn có thể trả dữ liệu từ một trong hai đối số. Nếu chữ ký bỏ chú thích, Rust không biết ràng buộc của tham chiếu trả về.
+
+<RustCodeBlock client:load
+  listing="Listing 10-19 và 10-20"
+  status="does_not_compile"
+  code={`fn longest(x: &str, y: &str) -> &str {
+    if x.len() > y.len() { x } else { y }
+}
+fn main() {}`}
+/>
+
+## Cú pháp chú thích vòng đời
+
+`&i32` viết được thành `&'a i32` khi khai báo tên `'a`. Với phép mượn khả biến, dùng `&'a mut i32`. Tên chú thích thể hiện quan hệ giữa các tham chiếu và không kéo dài đời của giá trị nguồn.
+
+## Chú thích trong chữ ký hàm
+
+Hai đối số và kết quả cùng dùng `'a`. Khi gọi, Rust chọn một vùng hợp lệ chung với cả hai phép mượn; kết quả chỉ khả dụng trong giới hạn đó. `len()` ở đây đếm byte của chuỗi UTF-8.
+
+<RustCodeBlock client:load
+  listing="Listing 10-21 và 10-22"
+  code={`fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {
+    if x.len() > y.len() { x } else { y }
+}
+fn main() {
+    let string1 = String::from("abcd");
+    println!("{}", longest(&string1, "xyz"));
+    {
+        let string2 = String::from("xy");
+        let result = longest(&string1, &string2);
+        assert_eq!(result, "abcd");
+    }
+}`}
+/>
+
+## Tư duy theo vòng đời
+
+Dù nhìn thấy chuỗi thứ nhất dài hơn trong dữ liệu mẫu, trình biên dịch kiểm tra theo hợp đồng hàm. Bản sau vi phạm hợp đồng khi giữ `result` qua khi `string2` bị hủy.
+
+<RustCodeBlock client:load
+  listing="Listing 10-23"
+  status="does_not_compile"
+  code={`fn longest<'a>(x: &'a str, y: &'a str) -> &'a str {
+    if x.len() > y.len() { x } else { y }
+}
+fn main() {
+    let string1 = String::from("abcd");
+    let result;
+    {
+        let string2 = String::from("xy");
+        result = longest(&string1, &string2);
+    }
+    println!("{result}");
+}`}
+/>
+
+<MemoryDiagram variant="lifetime-overlap" caption="Kết quả chỉ dùng được khi cả hai phép mượn đầu vào còn hợp lệ, bất kể độ dài nội dung." />
+
+<Callout type="warning" title="Chọn kiểu trả về theo quyền sở hữu">
+  Nếu kết quả phải sống độc lập với cả hai chuỗi nguồn, hãy trả String sở hữu dữ liệu. Chú thích vòng đời không thể biến tham chiếu vào biến cục bộ thành giá trị hợp lệ sau khi hàm kết thúc.
 </Callout>
 
-## Mục tiêu bài học
+## Chú thích vòng đời trong struct
 
-Hiểu chú thích vòng đời ('a), borrow checker, quy tắc Lifetime Elision và vòng đời 'static.
+`ImportantExcerpt` giữ lát cắt mượn từ tiểu thuyết. Rust không cho giữ giá trị này lâu hơn phần dữ liệu nó trỏ tới, nhưng việc tạo đoạn trích không cần sao chép văn bản.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 10-24"
+  code={`struct ImportantExcerpt<'a> { part: &'a str }
+impl<'a> ImportantExcerpt<'a> {
+    fn part(&self) -> &str { self.part }
+}
+fn main() {
+    let novel = String::from("Trời sáng. Chim hót.");
+    let first = novel.split('.').next().expect("Có câu đầu");
+    let excerpt = ImportantExcerpt { part: first };
+    assert_eq!(excerpt.part(), "Trời sáng");
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `lifetime`, `vong doi`, `elision`, `static`, `borrow checker`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+## Quy tắc lược bỏ vòng đời
 
-## Tài liệu gốc để đối chiếu ngay
+### Ba quy tắc của Lifetime Elision
 
-- Trang chính thức của mục này: [Validating References with Lifetimes — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch10-03-lifetime-syntax.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<Term client:load id="lifetime-elision">Lifetime Elision</Term> suy ra chữ ký khi các quy tắc cho kết quả duy nhất:
+
+1. Mỗi tham chiếu đầu vào chưa ghi tên có vòng đời riêng.
+2. Nếu chỉ có một vòng đời đầu vào, nó được dùng cho mọi tham chiếu đầu ra chưa ghi tên.
+3. Nếu phương thức có `&self` hoặc `&mut self`, vòng đời của receiver được dùng cho đầu ra chưa ghi tên.
+
+### Áp dụng trên first_word và longest
+
+`first_word` có một tham chiếu đầu vào nên áp dụng quy tắc 2. `longest` có hai đầu vào và không có `self`, nên cần ghi quan hệ bằng tay.
+
+<RustCodeBlock client:load
+  listing="Listing 10-25"
+  code={`fn first_word(s: &str) -> &str {
+    s.split_whitespace().next().unwrap_or("")
+}
+fn main() {
+    let sentence = String::from("Rust an toàn");
+    assert_eq!(first_word(&sentence), "Rust");
+}`}
+/>
+
+## Chú thích trong định nghĩa phương thức
+
+Phần `impl<'a> ImportantExcerpt<'a>` giới thiệu tham số dùng trong kiểu. Ở phương thức `part`, đầu ra mặc định theo lần mượn `self`. Nếu API cần trả lát cắt theo thời hạn dữ liệu nguồn thì có thể ghi rõ `-> &'a str`.
+
+## Vòng đời tĩnh
+
+Literal chuỗi có thể mang kiểu `&'static str` vì byte tồn tại trong suốt thời gian chương trình chạy. Ràng buộc kiểu `T: 'static` có nghĩa giá trị không mượn dữ liệu ngắn hạn; một `String` sở hữu vẫn có thể được hủy sớm.
+
+## Kết hợp Generics, Trait Bounds và Lifetimes
+
+Ràng buộc phép định dạng áp dụng cho thông báo, còn `'a` ràng buộc hai chuỗi và kết quả. Hai loại yêu cầu độc lập trong cùng chữ ký.
+
+<RustCodeBlock client:load
+  listing="Điểm lại: longest_with_an_announcement"
+  code={`use std::fmt::Display;
+fn longest_with_an_announcement<'a, T: Display>(x: &'a str, y: &'a str, ann: T) -> &'a str {
+    println!("{ann}");
+    if x.len() > y.len() { x } else { y }
+}
+fn main() {
+    assert_eq!(longest_with_an_announcement("Rust", "Go", "Đang so sánh"), "Rust");
+}`}
+/>
+
+<Callout type="concept" title="Quan hệ có thể kiểm tra">
+  Lựa chọn lifetime xuất phát từ giá trị nào có thể được trả về. Không cần chú thích thêm nếu quy tắc lược bỏ đã mô tả đúng quan hệ mong muốn.
+</Callout>
+
+## Tổng kết Chương 10
+
+Dùng kiểu tổng quát để giữ thuật toán chung, trait để nêu phép toán mà kiểu phải hỗ trợ, và lifetime để diễn tả các quan hệ mượn. Khi phải chọn giữa trả giá trị sở hữu và trả tham chiếu, xét dữ liệu nào còn sống ở nơi gọi.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Trong longest<'a>, 'a có ý nghĩa gì?",
+      options: ["Cả hai đầu vào hợp lệ trong vùng mượn chung, đầu ra bị giới hạn bởi vùng đó.","'a kéo dài dữ liệu đến hết chương trình.","'a đo độ dài của chuỗi."],
+      correctIndex: 0,
+      explanation: "Chú thích mô tả quan hệ, không kéo dài giá trị."
+    },
+    {
+      question: "Vì sao Listing 10-23 lỗi?",
+      options: ["Trình biên dịch tính sai độ dài.","Kết quả có thể tham chiếu vào string2 đã hết phạm vi.","Tất cả &str phải là static."],
+      correctIndex: 1,
+      explanation: "Chữ ký yêu cầu xét cả hai nguồn dữ liệu."
+    },
+    {
+      question: "Tại sao first_word không cần chú thích?",
+      options: ["Vì str là Copy.","Vì trả từ String ngầm định.","Có một vòng đời đầu vào để suy ra đầu ra."],
+      correctIndex: 2,
+      explanation: "Quy tắc lược bỏ thứ hai xác định duy nhất đầu ra."
+    },
+    {
+      question: "Kiểu &'static str có thể dùng cho literal vì sao?",
+      options: ["Mọi String tự chuyển thành static.","Dữ liệu literal hợp lệ suốt thời gian chương trình chạy.","Static làm giá trị luôn cấp phát trên heap."],
+      correctIndex: 1,
+      explanation: "Tham chiếu literal trỏ vào dữ liệu của chương trình."
+    }
+  ]}
+/>
+
+Ở [Chương 11](/book/ch11-00-testing), bạn sẽ kiểm tra các hợp đồng bằng thử nghiệm tự động.

@@ -5,28 +5,195 @@ chapterNumber: "8.3"
 track: "practical"
 estimatedMinutes: 9
 summary: "Sử dụng HashMap<K, V>, quyền sở hữu với khóa/giá trị và mẫu .entry().or_insert() cực kỳ tiện dụng."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["hashmap", "heap", "ownership", "move", "copy", "option", "borrowing"]
 officialSlug: "ch08-03-hash-maps"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch08-03-hash-maps.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Storing Keys with Associated Values in Hash Maps ↗</a>.
+Bộ sưu tập phổ biến cuối cùng trong Chương 8 là <Term client:load id="hashmap">`HashMap<K, V>`</Term>. Nó lưu ánh xạ từ các khóa kiểu `K` sang các giá trị kiểu `V` trên <Term client:load id="heap">Heap</Term> thông qua một **hàm băm (*hashing function*)**, cho phép tra cứu dữ liệu theo khóa (như tên đội bóng, mã sản phẩm, từ khóa) thay vì phải nhớ chỉ số nguyên như `Vec<T>`.
+
+## Tạo một Hash Map mới
+
+Khác với `Vec` và `String`, `HashMap` không nằm sẵn trong *prelude* nên bạn cần `use std::collections::HashMap;`, và cũng không có macro khởi tạo sẵn như `vec!`. Tương tự vector, `HashMap` yêu cầu **đồng nhất kiểu**: mọi khóa phải cùng kiểu `K` và mọi giá trị phải cùng kiểu `V`.
+
+## Truy cập giá trị trong Hash Map
+
+Để đọc giá trị theo khóa, ta gọi `scores.get(&key)` — phương thức này trả về <Term client:load id="option">`Option<&V>`</Term>. Trong Rust hiện đại, chuỗi biến đổi `.get(&team_name).copied().unwrap_or(0)` cực kỳ gọn gàng: `.copied()` biến `Option<&i32>` thành `Option<i32>`, rồi `.unwrap_or(0)` lấy giá trị bên trong hoặc trả về `0` nếu đội chưa có trong bảng điểm.
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-20 & 8-21"
+  caption="Khởi tạo HashMap, tra cứu an toàn với .get().copied().unwrap_or(0) và duyệt từng cặp (khóa, giá trị)"
+  code={`use std::collections::HashMap;
+
+fn main() {
+    let mut scores = HashMap::new();
+
+    scores.insert(String::from("Đội Xanh"), 10);
+    scores.insert(String::from("Đội Vàng"), 50);
+
+    let team_name = String::from("Đội Xanh");
+    let score = scores.get(&team_name).copied().unwrap_or(0);
+    println!("Điểm của {team_name}: {score}");
+
+    // Duyệt toàn bộ cặp (key, value) theo thứ tự ngẫu nhiên
+    for (key, value) in &scores {
+        println!("{key}: {value}");
+    }
+}`}
+/>
+
+<Callout type="warning" title="HashMap không giữ thứ tự chèn">
+  Vòng lặp <code>for (key, value) in &amp;scores</code> duyệt các phần tử theo <strong>thứ tự bất kỳ</strong> và có thể thay đổi giữa các lần chạy. Đừng viết logic hay kiểm thử phụ thuộc vào thứ tự lặp của <code>HashMap</code>; nếu cần dữ liệu sắp xếp theo khóa, hãy dùng <code>std::collections::BTreeMap</code>.
 </Callout>
 
-## Mục tiêu bài học
+## Hash Maps và Quyền sở hữu (Ownership)
 
-Sử dụng HashMap&lt;K, V&gt;, quyền sở hữu với khóa/giá trị và mẫu .entry().or_insert() cực kỳ tiện dụng.
+Quy tắc <Term client:load id="ownership">Ownership</Term> khi chèn dữ liệu vào `HashMap` tuân theo đúng nguyên lý bạn đã học ở Chương 4:
+- Với các kiểu triển khai <Term client:load id="copy">`Copy`</Term> (như `i32`), giá trị được sao chép vào bảng băm và biến gốc vẫn dùng được.
+- Với các kiểu sở hữu dữ liệu trên Heap (như `String`), giá trị bị <Term client:load id="move">Move</Term> và `HashMap` trở thành chủ sở hữu mới — biến gốc lập tức vô hiệu!
+- Nếu bạn chèn tham chiếu (`&str`) vào `HashMap`, giá trị gốc không bị move nhưng phải sống ít nhất bằng vòng đời của bảng băm (sẽ học kỹ về *Lifetimes* ở Chương 10).
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock
+  client:load
+  listing="Listing 8-22"
+  status="does_not_compile"
+  caption="Lỗi E0382: Biến field_name và field_value kiểu String bị move vào HashMap sau lệnh insert"
+  code={`use std::collections::HashMap;
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `hashmap`, `entry`, `or_insert`, `key value`, `bang bam`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+fn main() {
+    let field_name = String::from("Màu yêu thích");
+    let field_value = String::from("Xanh lam");
 
-## Tài liệu gốc để đối chiếu ngay
+    let mut map = HashMap::new();
+    map.insert(field_name, field_value);
 
-- Trang chính thức của mục này: [Storing Keys with Associated Values in Hash Maps — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch08-03-hash-maps.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+    // LỖI! field_name đã bị move vào map ở dòng trên
+    println!("Khóa vừa chèn: {field_name}");
+}`}
+/>
+
+<MemoryDiagram
+  variant="hashmap-ownership"
+  caption="Sau map.insert(field_name, score), biến String trên Stack bị gạch bỏ (Moved!) còn i32 (Copy) vẫn hợp lệ."
+/>
+
+## Cập nhật một Hash Map
+
+Mỗi khóa trong `HashMap` chỉ có thể gắn với **duy nhất một giá trị** tại một thời điểm. Khi muốn cập nhật dữ liệu, bạn có ba mẫu xử lý phổ biến nhất:
+
+### Ghi đè giá trị cũ (Overwriting a Value)
+
+Nếu gọi `.insert()` với một khóa đã tồn tại, giá trị mới sẽ lập tức thay thế giá trị cũ.
+
+### Chỉ thêm khi khóa chưa tồn tại (`.entry().or_insert()`)
+
+Rất thường xuyên, ta chỉ muốn chèn giá trị mặc định nếu khóa **chưa có trong bảng băm**, còn nếu đã có thì giữ nguyên. `HashMap` cung cấp API đặc biệt là **`.entry(key)`**, trả về enum `Entry` đại diện cho một vị trí có thể đang trống hoặc đã có dữ liệu. Phương thức **`.or_insert(val)`** sẽ trả về tham chiếu khả biến `&mut V` tới giá trị đang tồn tại, hoặc chèn `val` rồi trả về `&mut V` tới giá trị vừa chèn:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-23 & 8-24"
+  caption="Ghi đè giá trị bằng .insert() và chỉ chèn khi khóa vắng mặt bằng .entry().or_insert()"
+  code={`use std::collections::HashMap;
+
+fn main() {
+    let mut scores = HashMap::new();
+
+    // 1. Ghi đè giá trị cũ
+    scores.insert(String::from("Đội Xanh"), 10);
+    scores.insert(String::from("Đội Xanh"), 25); // 25 ghi đè 10
+
+    // 2. Chỉ thêm nếu khóa chưa tồn tại
+    scores.entry(String::from("Đội Vàng")).or_insert(50);
+    scores.entry(String::from("Đội Xanh")).or_insert(50); // giữ nguyên 25!
+
+    println!("{scores:?}");
+}`}
+/>
+
+<Callout type="tip" title="Mẫu .entry(key).or_insert(default) vừa gọn vừa nhanh hơn 2 lần tra cứu">
+  Thay vì viết <code>if !map.contains_key(&amp;k) {'{ map.insert(k, v); }'}</code> (phải băm và tìm khóa tới 2 lần), <strong>Entry API</strong> chỉ tra cứu bảng băm đúng <strong>1 lần duy nhất</strong> và trả thẳng về <code>&amp;mut V</code> để bạn chỉnh sửa tại chỗ!
+</Callout>
+
+### Cập nhật giá trị dựa trên giá trị cũ (Đếm tần suất từ)
+
+Sức mạnh thật sự của `.entry().or_insert()` tỏa sáng khi bạn muốn cập nhật giá trị mới dựa trên giá trị cũ — ví dụ đếm số lần xuất hiện của từng từ trong một câu:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-25"
+  caption="Đếm tần suất xuất hiện của từng từ với split_whitespace(), entry().or_insert(0) và *count += 1"
+  code={`use std::collections::HashMap;
+
+fn main() {
+    let text = "xin chào thế giới tuyệt vời xin chào rust";
+
+    let mut map = HashMap::new();
+
+    for word in text.split_whitespace() {
+        let count = map.entry(word).or_insert(0);
+        *count += 1; // giải tham chiếu &mut i32 để tăng bộ đếm
+    }
+
+    println!("{map:?}");
+}`}
+/>
+
+Chú ý hai điểm tinh tế trong đoạn mã trên: `split_whitespace()` trả về các lát cắt `&str` mượn trực tiếp từ `text` (không tốn cấp phát `String` mới cho từng từ), và tham chiếu khả biến `count: &mut i32` kết thúc vòng đời ngay ở cuối mỗi vòng lặp nên tuân thủ 100% quy tắc <Term client:load id="borrowing">Borrowing</Term>.
+
+## Hàm băm (Hashing Functions) và bảo mật DoS
+
+Mặc định, `HashMap` của Rust sử dụng thuật toán băm **SipHash** có khả năng chống tấn công từ chối dịch vụ (*HashDoS* — kẻ tấn công cố tình tạo hàng loạt khóa trùng mã băm để làm chậm tra cứu xuống `O(n)`). SipHash không phải hàm băm nhanh nhất hành tinh, nhưng đây là sự đánh đổi hợp lý giữa hiệu năng và bảo mật mặc định. Nếu đo *benchmark* thấy hàm băm thật sự là nút thắt cổ chai, bạn có thể thay đổi bằng bất kỳ hasher nào triển khai trait `BuildHasher` từ [crates.io](https://crates.io).
+
+## Bài tập tự luyện tổng kết Chương 8
+
+Để thật sự làm chủ `Vec<T>`, `String` và `HashMap<K, V>`, hãy tự thử sức với ba bài tập kinh điển cuối Chương 8 của Rust Book:
+
+1. **Trung vị & Yếu vị (Median & Mode)**: Cho một danh sách số nguyên (`Vec<i32>`), hãy sắp xếp để tìm số trung vị và dùng `HashMap` tìm giá trị xuất hiện nhiều nhất.
+2. **Chuyển chuỗi sang Pig Latin**: Chuyển phụ âm đầu của mỗi từ xuống cuối từ kèm `"ay"` (ví dụ `"first"` → `"irst-fay"`), còn từ bắt đầu bằng nguyên âm thì thêm `"-hay"` (`"apple"` → `"apple-hay"`). Nhớ cẩn thận với mã hóa UTF-8!
+3. **Quản lý nhân sự theo phòng ban**: Dùng `HashMap<String, Vec<String>>` xây dựng giao diện dòng lệnh cho phép thêm nhân viên vào phòng ban (VD: *"Thêm Minh vào Kỹ thuật"*), in danh sách nhân viên trong một phòng ban hoặc toàn công ty theo thứ tự bảng chữ cái.
+
+Khi ứng dụng bắt đầu xử lý nhiều bộ sưu tập và dữ liệu bên ngoài hơn, chuyện gặp lỗi là không thể tránh khỏi. Hãy bước sang **[Chương 9: Xử lý Lỗi (Error Handling)](/book/ch09-00-error-handling)** để học cách Rust biến việc xử lý lỗi thành lợi thế an toàn vượt trội!
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 8.3 (Hash Maps)"
+  questions={[
+    {
+      question: "Vì sao ta phải viết `use std::collections::HashMap;` nhưng không cần `use` cho `Vec` hay `String`?",
+      options: [
+        "Vì `HashMap` là một crate bên ngoài cần cài thêm trong `Cargo.toml`",
+        "Vì `HashMap` không nằm trong *prelude* mặc định của thư viện chuẩn Rust, còn `Vec` và `String` thì có",
+        "Vì Rust chỉ cho phép dùng tối đa một `HashMap` trong mỗi tệp"
+      ],
+      correctIndex: 1,
+      explanation: "`HashMap` thuộc thư viện chuẩn `std::collections` (không cần cài crate ngoài), nhưng không được nạp tự động trong prelude nên cần `use` tường minh."
+    },
+    {
+      question: "Điều gì xảy ra sau khi chạy `map.insert(key, val);` với `key: String` và `val: i32`?",
+      options: [
+        "`key` bị chuyển quyền sở hữu (move) vào `map` nên không dùng lại được, còn `val` (`i32` có trait `Copy`) được sao chép nên vẫn dùng lại được",
+        "Cả `key` và `val` đều bị move vào `map`",
+        "Cả `key` và `val` đều tự động được `.clone()`"
+      ],
+      correctIndex: 0,
+      explanation: "Kiểu sở hữu dữ liệu trên Heap như `String` bị move khi chèn vào `HashMap`, còn kiểu nguyên thủy triển khai `Copy` như `i32` được sao chép."
+    },
+    {
+      question: "Phương thức `scores.entry(String::from(\"Đội Xanh\")).or_insert(50)` làm gì nếu khóa `\"Đội Xanh\"` đã có giá trị `25` trong `scores`?",
+      options: [
+        "Ghi đè giá trị `25` thành `50`",
+        "Gây `panic!` vì khóa đã tồn tại",
+        "Giữ nguyên giá trị `25` và trả về tham chiếu khả biến `&mut 25` trỏ tới giá trị đó"
+      ],
+      correctIndex: 2,
+      explanation: "`.or_insert(50)` chỉ chèn `50` khi khóa chưa có mặt; nếu khóa đã tồn tại, nó giữ nguyên giá trị cũ và trả về `&mut V` để bạn đọc hoặc cập nhật thêm."
+    }
+  ]}
+/>

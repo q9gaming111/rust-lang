@@ -4,29 +4,234 @@ originalTitle: "Working With Any Number of Futures"
 chapterNumber: "17.3"
 track: "performance"
 estimatedMinutes: 12
-summary: "Kết hợp động nhiều Future, cơ chế Pin/Unpin, race/select và nhường quyền điều khiển (yielding)."
-status: "draft"
-terms: ["async-future"]
+summary: "Nhường quyền điều khiển cho runtime để tránh bỏ đói tác vụ, dùng yield_now và tự xây dựng timeout bằng select."
+status: "complete"
+terms: ["async-future","thread","result","trait"]
 officialSlug: "ch17-03-more-futures"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-03-more-futures.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Working With Any Number of Futures ↗</a>.
+Trong cùng một task, một đoạn dài giữa hai lần nhường có thể làm các future khác chờ. Bài này đo hiện tượng đó rồi xây API timeout bằng cách chạy đua công việc với một timer. Các ví dụ dùng `trpl` và chạy từ dự án Cargo của Chương 17.
+
+## Nhường quyền điều khiển cho runtime
+
+### Mô phỏng bỏ đói tác vụ bằng thread::sleep
+
+`thread::sleep` chặn OS thread. Nó là mô hình dễ quan sát cho một phép tính nặng nằm trong một lượt poll. Hai future ghép nội bộ trong cùng task không thể chuyển lượt giữa chừng trong đoạn đồng bộ này.
+
+<RustCodeBlock client:load
+  listing="Listing 17-14"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{thread, time::Duration};
+fn slow(name: &str, ms: u64) {
+    thread::sleep(Duration::from_millis(ms));
+    println!("{name}: {ms} ms");
+}
+fn main() { slow("đoạn chặn", 20); }`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 17-15"
+  filename="src/main.rs"
+  runnable={false}
+  status="not_desired_behavior"
+  code={`use std::{thread, time::Duration};
+fn slow(name: &str, ms: u64) {
+    thread::sleep(Duration::from_millis(ms));
+    println!("{name}: {ms} ms");
+}
+fn main() {
+    trpl::block_on(async {
+        let first = async {
+            for _ in 0..3 {
+                slow("a", 12);
+            }
+            trpl::sleep(Duration::from_millis(12)).await;
+        };
+        let second = async {
+            for _ in 0..3 {
+                slow("b", 20);
+            }
+            trpl::sleep(Duration::from_millis(12)).await;
+        };
+        let winner = trpl::select(first, second).await;
+        println!("a xong trước: {}", matches!(winner, trpl::Either::Left(())));
+    });
+}`}
+/>
+
+Trong bản live, mỗi nhánh có một timer sau cụm lệnh chặn. Quan sát các cụm log xuất hiện liền nhau: khi nhánh đang chạy `slow`, nhánh kia không tiến triển. Nếu bỏ hết các điểm chờ của nhánh đầu, `trpl::select` có thể hoàn tất nhánh đó trước khi poll nhánh còn lại. Điều cần giữ là khả năng nhường, không phải thứ tự log cố định giữa các runtime.
+
+### Chèn sleep bất đồng bộ hoặc yield_now
+
+`trpl::sleep(...).await` đặt timer và nhường khi chưa tới hạn. Chèn điểm chờ giữa các đoạn blocking giúp bên kia có cơ hội tiến triển, nhưng timer cũng đưa vào độ trễ thực. Nếu chỉ cần nhường, dùng `trpl::yield_now().await`.
+
+<RustCodeBlock client:load
+  listing="Listing 17-16"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{thread, time::Duration};
+fn slow(name: &str, ms: u64) {
+    thread::sleep(Duration::from_millis(ms));
+    println!("{name}: {ms} ms");
+}
+fn main() {
+    trpl::block_on(async {
+        let first = async {
+            for _ in 0..3 {
+                slow("a", 12);
+                trpl::sleep(Duration::from_millis(2)).await;
+            }
+            trpl::sleep(Duration::from_millis(12)).await;
+        };
+        let second = async {
+            for _ in 0..3 {
+                slow("b", 20);
+                trpl::sleep(Duration::from_millis(2)).await;
+            }
+            trpl::sleep(Duration::from_millis(12)).await;
+        };
+        let winner = trpl::select(first, second).await;
+        println!("a xong trước: {}", matches!(winner, trpl::Either::Left(())));
+    });
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 17-17"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{thread, time::Duration};
+fn slow(name: &str, ms: u64) {
+    thread::sleep(Duration::from_millis(ms));
+    println!("{name}: {ms} ms");
+}
+fn main() {
+    trpl::block_on(async {
+        let first = async {
+            for _ in 0..3 {
+                slow("a", 12);
+                trpl::yield_now().await;
+            }
+            trpl::sleep(Duration::from_millis(12)).await;
+        };
+        let second = async {
+            for _ in 0..3 {
+                slow("b", 20);
+                trpl::yield_now().await;
+            }
+            trpl::sleep(Duration::from_millis(12)).await;
+        };
+        let winner = trpl::select(first, second).await;
+        println!("a xong trước: {}", matches!(winner, trpl::Either::Left(())));
+    });
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="So sánh chi phí nhường và timer"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::time::{Duration, Instant};
+fn main() {
+    trpl::block_on(async {
+        let start = Instant::now();
+        for _ in 0..100 { trpl::sleep(Duration::from_nanos(1)).await; }
+        println!("timer: {:?}", start.elapsed());
+        let start = Instant::now();
+        for _ in 0..100 { trpl::yield_now().await; }
+        println!("yield: {:?}", start.elapsed());
+    });
+}`}
+/>
+
+<Callout type="warning" title="Yield không làm đoạn blocking biến mất">
+  Nếu mỗi phần việc rất dài hoặc dùng CPU nặng, chia nhỏ hợp lý hay chuyển sang worker ngoài runtime. Test thứ tự bằng điều kiện giao tiếp cụ thể, đừng dựa vào log xen kẽ tuyệt đối.
 </Callout>
 
-## Mục tiêu bài học
+## Tự xây dựng async abstraction: timeout
 
-Kết hợp động nhiều Future, cơ chế Pin/Unpin, race/select và nhường quyền điều khiển (yielding).
+Bắt đầu từ phía người gọi: `timeout(work, limit).await` nên trả giá trị nếu kịp, hoặc khoảng thời gian đã cấu hình nếu timer thắng. Tham số generic `F: Future` giữ chính xác `F::Output` dù công việc trả String, số hay Result.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 17-18 và 17-19: API gọi thử"
+  filename="src/main.rs"
+  runnable={false}
+  status="panics"
+  code={`use std::{future::Future, time::Duration};
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `pin`, `race`, `select`, `join_all`, `yield`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+async fn timeout<F: Future>(_work: F, _limit: Duration) -> Result<F::Output, Duration> {
+    // Viết chữ ký trước khi cài đặt cuộc đua.
+    todo!("Cài đặt bằng select ở Listing 17-20")
+}
+fn main() {
+    trpl::block_on(async {
+        let answer = timeout(async { 42 }, Duration::from_millis(20)).await;
+        println!("{answer:?}");
+    });
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock client:load
+  listing="Listing 17-20"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{future::Future, time::Duration};
+use trpl::Either;
 
-- Trang chính thức của mục này: [Working With Any Number of Futures — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-03-more-futures.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+async fn timeout<F: Future>(work: F, limit: Duration) -> Result<F::Output, Duration> {
+    match trpl::select(work, trpl::sleep(limit)).await {
+        Either::Left(output) => Ok(output),
+        Either::Right(()) => Err(limit),
+    }
+}
+
+fn main() {
+    trpl::block_on(async {
+        let slow = async {
+            trpl::sleep(Duration::from_millis(250)).await;
+            "xong"
+        };
+        let limit = Duration::from_millis(20);
+        let result = timeout(slow, limit).await;
+        assert_eq!(result, Err(limit));
+        assert_eq!(timeout(async { "sẵn sàng" }, limit).await, Ok("sẵn sàng"));
+        println!("Quá hạn sau {} ms", limit.as_millis());
+    });
+}`}
+/>
+
+`select` của trpl thiên về đối số đầu khi cả hai có thể hoàn tất trong cùng lần thăm dò. Khi timer thắng, future còn lại bị bỏ, nhưng hiệu ứng I/O đã hoàn thành trước đó không tự quay lui. Dùng deadline hợp lý và chọn vị trí hủy phù hợp với API.
+
+<Callout type="concept" title="Timeout cũng cần runtime được nhường">
+  Nếu work chặn luồng trong một lượt poll dài, timer không thể ngắt ngang đoạn đồng bộ. Timeout kiểu này đặt giới hạn cho tác vụ hợp tác, không phải ngắt cưỡng bức.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao future còn lại có thể đứng chờ trong 17-15?",
+      options: ["Đoạn blocking không nhường trong cùng lượt poll.","Mọi future phải chạy tuần tự.","Timer không bao giờ được đặt."],
+      correctIndex: 0,
+      explanation: "Thread bị giữ trong đoạn đồng bộ."
+    },
+    {
+      question: "Khi chỉ muốn nhường mà không đặt thời hạn, dùng gì?",
+      options: ["std::thread::sleep","trpl::yield_now().await","drop(runtime)"],
+      correctIndex: 1,
+      explanation: "Yield tạo cơ hội đổi lượt mà không yêu cầu đợi timer."
+    },
+    {
+      question: "Điều gì xảy ra khi timer thắng?",
+      options: ["Giữ chạy công việc tới hết rồi trả Ok.","Đưa một giá trị mặc định vào F::Output.","Trả Err(limit) và bỏ future công việc còn lại."],
+      correctIndex: 2,
+      explanation: "Hai nhánh select tạo hai kết quả khác nhau."
+    }
+  ]}
+/>
+
+Tiếp theo, [đọc nhiều giá trị bất đồng bộ với Stream](/book/ch17-04-streams).

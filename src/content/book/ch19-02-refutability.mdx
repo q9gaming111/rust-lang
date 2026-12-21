@@ -5,28 +5,130 @@ chapterNumber: "19.2"
 track: "advanced"
 estimatedMinutes: 7
 summary: "Phân biệt pattern có thể thất bại (refutable) và luôn khớp (irrefutable) để hiểu lỗi biên dịch."
-status: "draft"
-terms: ["pattern-matching"]
+status: "complete"
+terms: ["pattern-matching","option","result"]
 officialSlug: "ch19-02-refutability"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch19-02-refutability.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Refutability: Whether a Pattern Might Fail to Match ↗</a>.
+Mẫu `x` chấp nhận mọi giá trị cùng kiểu. Mẫu `Some(x)` chỉ chấp nhận một trong hai biến thể của Option. Điểm khác biệt này gọi là refutability: có tồn tại một đầu vào hợp lệ mà mẫu không khớp hay không.
+
+<Term client:load id="pattern-matching">Đối sánh mẫu</Term> luôn xét những giá trị có thể có của kiểu. Nếu dữ liệu là <Term client:load id="option">Option</Term>, một mẫu chỉ nhận Some không thể dùng ở vị trí yêu cầu bao phủ cả None.
+
+## Phân biệt irrefutable và refutable
+
+Với kiểu `(i32, i32)`, pattern `(left, right)` luôn khớp. Với Option, một tên `item` sẽ nhận cả container, còn mẫu `Some(item)` yêu cầu biến thể phải mang payload. Tính luôn khớp phải xét theo kiểu của biểu thức đang đối sánh.
+
+<RustCodeBlock client:load
+  listing="Mẫu luôn khớp trong let"
+  code={`fn main() {
+    let pair = (4, 8);
+    let (width, height) = pair;
+    assert_eq!(width * height, 32);
+}`}
+/>
+
+## Nơi dùng từng loại pattern
+
+let, tham số hàm và for cần pattern luôn khớp để bảo đảm tên có giá trị ở thân chương trình. Match cho phép cả hai, nhưng tập nhánh phải bao phủ đầu vào. If let, while let và let...else có đường đi dành cho trường hợp không khớp.
+
+<Callout type="concept" title="Bảng tra nhanh: mẫu luôn khớp và mẫu có thể thất bại">
+  | Luôn khớp | Có thể thất bại |
+| --- | --- |
+| `x`, `(x, y)` với tuple hai phần | `Some(x)`, `0`, `Ok(x)` |
+| `let` thường, tham số hàm, `for` | `if let`, `while let`, `let...else` hoặc nhánh `match` |
 </Callout>
 
-## Mục tiêu bài học
+## Lỗi khi dùng mẫu có thể thất bại trong let
 
-Phân biệt pattern có thể thất bại (refutable) và luôn khớp (irrefutable) để hiểu lỗi biên dịch.
+Compiler báo E0005 ở câu lệnh dưới đây vì None vẫn là một giá trị hợp lệ. Dùng đúng cú pháp cho việc kết thúc sớm thay vì thêm unwrap để né kiểm tra.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 19-8"
+  status="does_not_compile"
+  code={`fn display(value: Option<i32>) {
+    let Some(number) = value;
+    println!("{number}");
+}
+fn main() { display(Some(5)); }`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `refutable`, `irrefutable`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<RustCodeBlock client:load
+  listing="Listing 19-9"
+  code={`fn doubled(value: Option<i32>) -> Option<i32> {
+    let Some(number) = value else {
+        return None;
+    };
+    Some(number * 2)
+}
+fn main() {
+    assert_eq!(doubled(Some(5)), Some(10));
+    assert_eq!(doubled(None), None);
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+Nhánh else của let...else phải phân kỳ như return, break hoặc panic. Nếu nhánh có thể chạy tiếp, Rust không có cách biết binding đã được gán giá trị sau câu lệnh.
 
-- Trang chính thức của mục này: [Refutability: Whether a Pattern Might Fail to Match — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch19-02-refutability.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+## Cảnh báo khi pattern luôn khớp ở vị trí điều kiện
+
+Khi viết `let x = 5 else { return; };`, nhánh else không bao giờ chạy. Mã có thể biên dịch, nhưng rustc cảnh báo vì cấu trúc điều kiện làm người đọc tưởng có hai khả năng. Dùng let thông thường nếu mẫu luôn khớp.
+
+<RustCodeBlock client:load
+  listing="Listing 19-10"
+  status="not_desired_behavior"
+  code={`fn main() {
+    let x = 5 else {
+        return;
+    };
+    assert_eq!(x, 5);
+}`}
+/>
+
+<Callout type="tip" title="Đọc lỗi E0005 và chọn cách xử lý">
+  E0005 nghĩa là compiler từ chối mã. Cảnh báo irrefutable let...else chỉ ra nhánh không sử dụng, nhưng mã vẫn chạy. Cảnh báo được nâng thành lỗi nếu dự án bật `-D warnings`.
+</Callout>
+
+**Thử theo cặp**. Chạy phiên bản doubled với None và Some. Sau đó đổi pattern thành một tên thường và đọc thay đổi kiểu của binding: nó giữ cả Option, không còn là số. Đối với Result, ứng dụng có thể muốn giữ và trả lỗi nguồn thay vì chuyển lỗi thành None.
+
+**Bài tập thiết kế**. Với một hàm nhận dữ liệu từ người dùng, xác định trường hợp thiếu trước khi chọn mẫu. Nếu thiếu là trạng thái bình thường, dùng match hoặc let...else để đưa thông tin lên cho nơi gọi; nếu kiểu đã bảo đảm giá trị tồn tại, binding trực tiếp là đủ.
+
+**Tên biến hay điều kiện?** Trước tiên xác định tập giá trị có thể đi qua biểu thức.
+
+- Với một tên như `count`, mọi `i32` đều tạo được binding, kể cả số âm.
+
+- Với `0`, chỉ một giá trị khớp. Đặt mẫu này trong `match` và thêm nhánh cho các số khác.
+
+- Với `Ok(n)`, chỉ biến thể thành công tạo `n`. Nhánh lỗi nên giữ thông báo phân tích để caller biết vì sao.
+
+**Chọn cấu trúc theo nơi dùng binding**.
+
+- Nếu tên chỉ dùng ở nhánh thành công, đặt nó trong `if let`.
+
+- Nếu tên cần dùng trong phần còn lại của hàm, hãy kết thúc sớm bằng `let...else`.
+
+- Nếu cả thành công và lỗi đều cần trả về giá trị, dùng hai nhánh `match`.
+
+**Thử suy kiểu trước khi chạy**. Với `let pair = (1, Some(2))`, mẫu `(id, value)` luôn khớp. Mẫu `(id, Some(value))` có thể không khớp do trường thứ hai có thể bằng `None`.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Mẫu nào có thể không khớp với mọi giá trị cùng kiểu?",
+      options: ["Tên x với i32.","Some(x) khi kiểu đầu vào là Option<i32>.","Mẫu (x, y) với (i32, i32)."],
+      correctIndex: 1,
+      explanation: "None là một giá trị hợp lệ của Option và không có hình dạng Some để khớp."
+    },
+    {
+      question: "Vì sao let Ok(num) = \"abc\".parse::<i32>(); báo lỗi?",
+      options: ["parse luôn trả i32.","Rust chỉ cho phân tích giá trị số ở match.","Result có cả Err; ở nhánh đó pattern không tạo được num."],
+      correctIndex: 2,
+      explanation: "Dùng match để xử lý cả hai hoặc let...else có nhánh else phân kỳ."
+    }
+  ]}
+/>
+
+Tiếp theo, [kết hợp literal, dải và destructuring](/book/ch19-03-pattern-syntax).

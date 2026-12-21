@@ -5,28 +5,145 @@ chapterNumber: "12.4"
 track: "practical"
 estimatedMinutes: 10
 summary: "Viết test thất bại trước rồi cài đặt hàm search có chú thích lifetime rõ ràng."
-status: "draft"
-terms: ["lifetime", "smart-pointer"]
+status: "complete"
+terms: ["lifetime","slice","vector","cargo","borrowing"]
 officialSlug: "ch12-04-testing-the-librarys-functionality"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch12-04-testing-the-librarys-functionality.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Adding Functionality with Test Driven Development ↗</a>.
+Tìm kiếm nên trả các dòng đúng thứ tự, giữ nguyên văn bản và cho kết quả rỗng khi không khớp gì. Ta xác định hành vi bằng test rồi mới cài đặt hàm.
+
+## Viết một test thất bại trước
+
+Đỏ: test mô tả hành vi và phải thất bại khi hàm chỉ trả vector rỗng. Điều này kiểm chứng test thật sự phân biệt mã chưa làm việc với kết quả đúng.
+
+<RustCodeBlock client:load
+  listing="Listing 12-15"
+  filename="src/lib.rs"
+  runnable={false}
+  status="panics"
+  code={`pub fn search<'a>(_query: &str, _contents: &'a str) -> Vec<&'a str> {
+    vec![]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_result() {
+        let contents = "Rust:\nsafe, fast, productive.\nPick three.";
+        assert_eq!(search("duct", contents), vec!["safe, fast, productive."]);
+    }
+}`}
+/>
+
+### Chữ ký search và vòng đời bắt buộc
+
+Các lát cắt trả về mượn `contents` chứ không mượn `query`. Không có <Term client:load id="lifetime">lifetime</Term> tường minh, chữ ký có hai đầu vào để chọn nên trình biên dịch báo E0106.
+
+<RustCodeBlock client:load
+  listing="Listing 12-16"
+  status="does_not_compile"
+  code={`pub fn search(_query: &str, _contents: &str) -> Vec<&str> {
+    Vec::new()
+}
+fn main() {}`}
+/>
+
+## Viết mã để test vượt qua
+
+### Duyệt dòng bằng lines
+
+`contents.lines()` tách nội dung thành các lát cắt, bỏ ký tự kết thúc dòng. Hàm nhận văn bản trực tiếp, nên test không cần tệp thật.
+
+### Kiểm tra chuỗi con bằng contains
+
+`contains` xét truy vấn tại mọi vị trí trong dòng. Tìm `duct` có thể khớp `productive`. So sánh mặc định phân biệt hoa thường, nên `Rust` khác `rust`.
+
+### Lưu và trả các dòng khớp
+
+Vector chứa <Term client:load id="slice">lát cắt</Term> mượn từ chuỗi nguồn. Push theo thứ tự duyệt để không đảo dòng. Các dòng dùng lại vùng nhớ văn bản ban đầu, còn vector chỉ lưu cấu trúc tham chiếu.
+
+<RustCodeBlock client:load
+  listing="Listing 12-17 và 12-18"
+  code={`pub fn search<'a>(query: &str, contents: &'a str) -> Vec<&'a str> {
+    let mut results = Vec::new();
+    for line in contents.lines() {
+        if line.contains(query) {
+            results.push(line);
+        }
+    }
+    results
+}
+
+# fn main() {
+#     let contents = "Rust:\nsafe, fast, productive.\nPick three.";
+#     assert_eq!(search("duct", contents), vec!["safe, fast, productive."]);
+#     assert!(search("absent", contents).is_empty());
+#     println!("{:?}", search("duct", contents));
+# }`}
+/>
+
+<Callout type="concept" title="Chu trình đỏ, xanh, tái cấu trúc">
+  Sau khi test đỏ đúng lý do, thay đúng phần thân search và giữ test. Khi test xanh, bạn có thể rút gọn vòng lặp mà vẫn giữ hợp đồng.
 </Callout>
 
-## Mục tiêu bài học
+## Tích hợp search vào run
 
-Viết test thất bại trước rồi cài đặt hàm search có chú thích lifetime rõ ràng.
+Giữ `Config` và `main` của bài 12.3. Thêm `search` vào `src/lib.rs` và thay thân `run` bằng phiên bản sau. Chỉ in các dòng kết quả.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 12-19"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
+    let contents = std::fs::read_to_string(config.file_path)?;
+    for line in search(&config.query, &contents) {
+        println!("{line}");
+    }
+    Ok(())
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `tdd`, `search`, `test driven development`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<RustCodeBlock client:load
+  listing="Chạy các ca trên poem.txt"
+  language="bash"
+  runnable={false}
+  code={`cargo run -- frog poem.txt
+cargo run -- body poem.txt
+cargo run -- monomorphization poem.txt`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+<Callout type="tip" title="Đọc kết quả theo từng truy vấn">
+  frog khớp một dòng, body khớp các dòng chứa nobody hoặc somebody, còn monomorphization không in dòng nào. Không tìm thấy là kết quả hợp lệ, không phải lỗi I/O.
+</Callout>
 
-- Trang chính thức của mục này: [Adding Functionality with Test Driven Development — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch12-04-testing-the-librarys-functionality.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vec<&str> trả về mượn dữ liệu từ đâu?",
+      options: ["contents","query","Một String mới trong vòng lặp."],
+      correctIndex: 0,
+      explanation: "Các phần tử do contents.lines() tạo mượn ngay văn bản nguồn."
+    },
+    {
+      question: "Tại sao test chạy trước khi cài đặt search?",
+      options: ["Để Cargo tối ưu hơn.","Để biết test đỏ đúng khi kết quả sai.","Để khỏi phải viết chữ ký."],
+      correctIndex: 1,
+      explanation: "Một test luôn xanh sẽ không phát hiện thay đổi hành vi."
+    },
+    {
+      question: "contents.lines() trả về gì?",
+      options: ["Một Vec<String> được clone ngay.","Một String đã bỏ dấu xuống dòng.","Một iterator phát các lát cắt &str của từng dòng."],
+      correctIndex: 2,
+      explanation: "Có thể duyệt các lát cắt mà không sao chép nội dung từng dòng."
+    }
+  ]}
+/>
+
+Tiếp theo: [thêm lựa chọn bỏ phân biệt hoa thường](/book/ch12-05-working-with-environment-variables).

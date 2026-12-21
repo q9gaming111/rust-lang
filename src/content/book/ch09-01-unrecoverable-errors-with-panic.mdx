@@ -4,29 +4,137 @@ originalTitle: "Unrecoverable Errors with panic!"
 chapterNumber: "9.1"
 track: "practical"
 estimatedMinutes: 7
-summary: "Cơ chế unwinding vs abort khi panic!, đọc RUST_BACKTRACE để truy vết nguồn gốc lỗi."
-status: "draft"
-terms: ["panic"]
+summary: "Nhận diện nguyên nhân panic, phân biệt unwinding và abort, rồi lần về dòng mã gây lỗi bằng backtrace."
+status: "complete"
+terms: ["panic", "stack", "cargo"]
 officialSlug: "ch09-01-unrecoverable-errors-with-panic"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch09-01-unrecoverable-errors-with-panic.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Unrecoverable Errors with panic! ↗</a>.
+Trong Rust, một <Term client:load id="panic">panic</Term> báo rằng mã đang chạy đã gặp tình huống không thể tiếp tục tại điểm đó. Chẳng hạn, phép lập chỉ mục đã cam kết trả về một phần tử, nhưng vector không có phần tử ở chỉ số được yêu cầu.
+
+## Hai cách gây ra panic trong Rust
+
+Bạn có thể gọi macro `panic!` trực tiếp khi phát hiện một giả định nội bộ sai. Panic cũng có thể phát sinh ở mã bạn gọi, chẳng hạn khi thư viện chuẩn kiểm tra giới hạn của phép truy cập vector.
+
+<RustCodeBlock
+  client:load
+  listing="Listing 9-1"
+  filename="src/main.rs"
+  status="panics"
+  caption="Chủ động dừng luồng chính bằng panic!"
+  code={`fn main() {
+    panic!("crash and burn");
+}`}
+/>
+
+Thông báo của ví dụ chứa tên luồng `main`, vị trí `src/main.rs:2:5` và nội dung `crash and burn`. Vị trí có dạng tệp, dòng, cột. Khi chẩn đoán lỗi, hãy đối chiếu cả thông điệp lẫn vị trí trước khi sửa.
+
+Lời gọi `panic!` không trả một giá trị về cho hàm gọi. Nếu điều kiện bạn vừa phát hiện là một phần dự kiến của tác vụ, chẳng hạn đường dẫn do người dùng nhập không tồn tại, chữ ký trả về `Result` cho phép nơi gọi thử đường dẫn khác.
+
+## Gỡ ngăn xếp (unwinding) hoặc kết thúc ngay (aborting) khi panic
+
+Mỗi lời gọi hàm tạo một khung gọi trên <Term client:load id="stack">ngăn xếp (stack)</Term> của luồng. Khi một hàm panic, Rust xử lý các khung gọi đó theo chiến lược đã chọn khi biên dịch.
+
+- **Unwinding** là chiến lược mặc định trên các nền tảng thông dụng. Rust lần ngược các khung gọi trên ngăn xếp của luồng bị panic và hủy các giá trị cục bộ đang sống. Ví dụ, một khóa mutex do guard quản lý sẽ được nhả khi guard được hủy.
+- **Aborting** kết thúc cả tiến trình ngay. Destructor của các giá trị trên ngăn xếp sẽ không chạy theo luồng dọn dẹp của Rust. Hệ điều hành thu hồi bộ nhớ của tiến trình, còn các việc cấp ứng dụng như ghi dữ liệu đang đệm có thể chưa hoàn tất.
+
+Trong chương trình đơn luồng, panic không bị chặn ở `main` kết thúc chương trình kể cả khi dùng unwinding. Trong chương trình nhiều luồng, unwinding diễn ra trên luồng bị panic. Với một luồng do `std::thread::spawn` tạo, luồng đợi có thể nhận biết sự cố qua `join()`.
+
+Để cấu hình abort riêng cho bản phát hành, thêm phần sau vào `Cargo.toml` của dự án <Term client:load id="cargo">Cargo</Term>.
+
+<RustCodeBlock
+  client:load
+  filename="Cargo.toml"
+  language="toml"
+  runnable={false}
+  editable={false}
+  caption="Dùng chiến lược abort cho cấu hình release"
+  code={`[profile.release]
+panic = 'abort'`}
+/>
+
+`cargo run --release` chọn cấu hình này. Bỏ mã hỗ trợ unwinding có thể giảm kích thước tệp thực thi, tùy nền tảng và chương trình. Hãy cân nhắc việc các destructor sẽ không chạy nếu tiến trình abort.
+
+## Truy vết nguồn gốc lỗi với `RUST_BACKTRACE`
+
+<RustCodeBlock
+  client:load
+  listing="Listing 9-2"
+  filename="src/main.rs"
+  status="panics"
+  caption="Vector có ba phần tử và chỉ số 99 vượt giới hạn"
+  code={`fn main() {
+    let v = vec![1, 2, 3];
+
+    v[99];
+}`}
+/>
+
+Vector này có các chỉ số hợp lệ từ `0` đến `2`. Biên dịch vẫn thành công, nhưng tại thời điểm chạy, phép lập chỉ mục kiểm tra giới hạn và gây panic với thông báo `index out of bounds: the len is 3 but the index is 99`.
+
+<Callout type="compare" title="Vì sao Rust kiểm tra giới hạn khi truy cập vector?">
+  Trong C, đọc vượt giới hạn mảng là hành vi không xác định và có thể đọc nhầm dữ liệu lân cận. Với phép lập chỉ mục an toàn của Rust, kiểm tra giới hạn chặn thao tác trước khi đọc. Nếu chỉ số đến từ bên ngoài, dùng <code>v.get(index)</code> để nhận <code>None</code> khi chỉ số vượt biên.
 </Callout>
 
-## Mục tiêu bài học
+Một số thông báo panic chỉ rõ dòng trong dự án. Một số khác trỏ vào mã thư viện, chẳng hạn tệp `library/core/src/panicking.rs`. Backtrace liệt kê các hàm đang nằm trên ngăn xếp tại thời điểm panic để bạn tìm đường từ thư viện về nơi gọi.
 
-Cơ chế unwinding vs abort khi panic!, đọc RUST_BACKTRACE để truy vết nguồn gốc lỗi.
+Chạy một trong hai lệnh sau từ thư mục dự án. Trên Linux hoặc macOS, đặt biến môi trường cho riêng lệnh Cargo.
 
-## Nội dung trọng tâm sẽ nắm vững
+```bash
+RUST_BACKTRACE=1 cargo run
+```
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `panic`, `backtrace`, `unwind`, `abort`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Với Windows PowerShell, đặt biến cho phiên shell hiện tại.
 
-## Tài liệu gốc để đối chiếu ngay
+```powershell
+$env:RUST_BACKTRACE = '1'
+cargo run
+```
 
-- Trang chính thức của mục này: [Unrecoverable Errors with panic! — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch09-01-unrecoverable-errors-with-panic.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Dùng giá trị `full` thay cho `1` để hiện thêm các khung gọi. Cấu hình phát triển mặc định của `cargo run` có thông tin gỡ lỗi, giúp backtrace hiện tên tệp và số dòng. Với bản release, mức chi tiết phụ thuộc vào việc bản dựng có giữ thông tin gỡ lỗi hay không.
+
+Đây là một trích đoạn minh họa. Tên hàm và số thứ tự các khung có thể thay đổi theo phiên bản trình biên dịch và nền tảng.
+
+```text
+stack backtrace:
+   0: rust_begin_unwind
+   1: core::panicking::panic_fmt
+   2: core::panicking::panic_bounds_check
+   …
+   5: panic_demo::main
+             at ./src/main.rs:4:6
+```
+
+<Callout type="tip" title="Tìm khung gọi đầu tiên thuộc dự án">
+  Đọc từ trên xuống qua các khung của <code>std</code> và <code>core</code> đến <code>src/main.rs:4:6</code>. Dòng 4 chỉ ra phép truy cập đã kích hoạt kiểm tra giới hạn. Nếu chỉ số được tính ở một hàm khác, lần tiếp nguồn tạo ra chỉ số đó.
+</Callout>
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 9.1"
+  questions={[
+    {
+      question: "Khi xảy ra panic, unwind và abort khác nhau thế nào?",
+      options: [
+        "Cả hai đều gọi destructor của mọi giá trị rồi kết thúc tiến trình.",
+        "Unwind lần ngược ngăn xếp và hủy giá trị; abort kết thúc tiến trình ngay.",
+        "Abort lần ngược ngăn xếp; unwind bỏ qua các destructor."
+      ],
+      correctIndex: 1,
+      explanation: "Unwind dọn các giá trị trên ngăn xếp của luồng bị panic. Abort kết thúc tiến trình ngay nên bước dọn dẹp đó không diễn ra."
+    },
+    {
+      question: "Bạn chạy lệnh nào trên Linux hoặc macOS để xem backtrace với cấu hình phát triển mặc định?",
+      options: ["RUST_BACKTRACE=1 cargo run", "cargo check", "cargo fmt"],
+      correctIndex: 0,
+      explanation: "RUST_BACKTRACE=1 yêu cầu in chuỗi lời gọi khi panic. Cấu hình phát triển mặc định có thông tin gỡ lỗi để hiện vị trí trong mã nguồn."
+    }
+  ]}
+/>
+
+Ở [bài 9.2](/book/ch09-02-recoverable-errors-with-result), bạn sẽ dùng giá trị lỗi để xử lý các thất bại dự kiến như tệp không tồn tại.

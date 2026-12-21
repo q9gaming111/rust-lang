@@ -5,28 +5,162 @@ chapterNumber: "18.2"
 track: "advanced"
 estimatedMinutes: 10
 summary: "Sử dụng Box<dyn Trait>, dynamic dispatch vs static dispatch và điều kiện tương thích dyn."
-status: "draft"
-terms: ["trait", "smart-pointer"]
+status: "complete"
+terms: ["trait-object","dynamic-dispatch","trait","smart-pointer","generics","heap"]
 officialSlug: "ch18-02-trait-objects"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch18-02-trait-objects.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Using Trait Objects to Abstract over Shared Behavior ↗</a>.
+Màn hình muốn vẽ các thành phần theo một trình tự, dù từng phần tử hoạt động khác nhau. Nếu dùng một họ kiểu kín có thể chọn enum. Khi người dùng thư viện cần bổ sung loại mới, trait object giúp giữ hợp đồng mở.
+
+Trong ví dụ, <Term client:load id="trait">trait</Term> Draw đặt hợp đồng cho các widget. <Term client:load id="smart-pointer">Con trỏ thông minh</Term> Box sở hữu dữ liệu trên <Term client:load id="heap">heap</Term>, nên mỗi kiểu cụ thể có thể có kích thước riêng.
+
+## Định nghĩa trait cho hành vi dùng chung
+
+`Draw` khai báo thao tác vẽ qua `&self`. <Term client:load id="trait-object">Trait object</Term> mô tả một giá trị có kiểu cụ thể ẩn, nhưng vẫn gọi được các phương thức tương thích qua trait đã biết.
+
+<RustCodeBlock client:load
+  listing="Listing 18-3, 18-4 và 18-5"
+  filename="src/lib.rs"
+  code={`pub trait Draw { fn draw(&self); }
+pub struct Screen { pub components: Vec<Box<dyn Draw>> }
+impl Screen {
+    pub fn run(&self) {
+        for component in &self.components { component.draw(); }
+    }
+}
+# fn main() {
+#     Screen { components: Vec::new() }.run();
+# }`}
+/>
+
+`Box<dyn Draw>` cung cấp con trỏ sở hữu đến kiểu kích thước động. Vector chỉ lưu cùng một kiểu box, còn từng đối tượng phía sau box có thể là kiểu khác nhau. Screen không cần biết các trường của nút hay danh sách.
+
+## Triển khai trait trên nhiều kiểu dữ liệu
+
+Button vẽ nhãn. SelectBox định nghĩa bên phía ứng dụng và vẽ tập lựa chọn. Material của các widget được giữ độc lập; phần vòng lặp của Screen chỉ biết cách gọi draw.
+
+<RustCodeBlock client:load
+  listing="Listing 18-7, 18-8 và 18-9"
+  filename="src/main.rs"
+  code={`pub trait Draw { fn draw(&self); }
+pub struct Screen { pub components: Vec<Box<dyn Draw>> }
+impl Screen {
+    pub fn run(&self) {
+        for component in &self.components { component.draw(); }
+    }
+}
+pub struct Button { pub label: String }
+impl Draw for Button {
+    fn draw(&self) { println!("Nút: {}", self.label); }
+}
+struct SelectBox { options: Vec<String> }
+impl Draw for SelectBox {
+    fn draw(&self) { println!("Lựa chọn: {}", self.options.join(", ")); }
+}
+fn main() {
+    let ui = Screen { components: vec![
+        Box::new(SelectBox { options: vec!["Sáng".into(), "Tối".into()] }),
+        Box::new(Button { label: "Lưu".into() }),
+    ] };
+    ui.run();
+}`}
+/>
+
+Thêm kiểu mới bằng cách định nghĩa kiểu và cung cấp impl Draw. Nếu muốn chỉ mượn widget, một thiết kế khác có thể lưu `&dyn Draw` với vòng đời phù hợp thay cho Box.
+
+## So sánh trait object và generics có ràng buộc
+
+`Screen<T: Draw>` cho biết mọi phần tử của một screen cụ thể cùng kiểu T. Compiler chuyên biệt hóa run theo T. Một Screen khác có thể chọn T khác, nhưng không trộn trong cùng Vector nếu không có lớp bọc chung.
+
+<RustCodeBlock client:load
+  listing="Listing 18-6"
+  filename="src/lib.rs"
+  code={`pub trait Draw { fn draw(&self); }
+struct Screen<T: Draw> { components: Vec<T> }
+impl<T: Draw> Screen<T> {
+    fn run(&self) { for element in &self.components { element.draw(); } }
+}
+struct Button;
+impl Draw for Button { fn draw(&self) { println!("Nút"); } }
+fn main() {
+    Screen { components: vec![Button, Button] }.run();
+}`}
+/>
+
+## Trait object thực hiện điều phối động
+
+<Term client:load id="dynamic-dispatch">Điều phối động</Term> dùng thông tin về kiểu thực tế lúc chạy để chọn hàm draw. Có thể hình dung con trỏ trait object mang địa chỉ dữ liệu và metadata dẫn tới vtable của đúng impl. Vtable cho compiler cơ chế chọn hàm mà vẫn giữ hợp đồng tĩnh của trait.
+
+<MemoryDiagram variant="trait-object-vtable" caption="Mỗi phần tử giữ địa chỉ widget và thông tin vtable để chọn đúng triển khai Draw." />
+
+<RustCodeBlock client:load
+  listing="Listing 18-10"
+  status="does_not_compile"
+  code={`pub trait Draw { fn draw(&self); }
+pub struct Screen { pub components: Vec<Box<dyn Draw>> }
+impl Screen {
+    pub fn run(&self) {
+        for component in &self.components { component.draw(); }
+    }
+}
+fn main() {
+    let _ui = Screen { components: vec![Box::new(String::from("Hi"))] };
+}`}
+/>
+
+<Callout type="concept" title="Rust vẫn kiểm tra hợp đồng lúc biên dịch">
+  Chỉ giá trị triển khai Draw mới được bọc thành dyn Draw. Tên phương thức tình cờ trùng không đủ để tự thỏa trait.
 </Callout>
 
-## Mục tiêu bài học
+## Điều kiện tương thích dyn
 
-Sử dụng Box&lt;dyn Trait&gt;, dynamic dispatch vs static dispatch và điều kiện tương thích dyn.
+Rust hiện gọi điều kiện này là dyn compatibility, trước đây thường gọi object safety. Trait đặt `Self: Sized` ở cấp trait không tạo được trait object. Một phương thức dùng tham số kiểu riêng hoặc trả Self thường không thể dispatch qua đối tượng; có thể dùng ràng buộc `where Self: Sized` để tách phương thức chỉ gọi trên kiểu cụ thể.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Ví dụ 18-10b"
+  status="does_not_compile"
+  code={`fn main() {
+    let _values: Vec<Box<dyn Clone>> = Vec::new();
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `dyn trait`, `trait object`, `dynamic dispatch`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+`Clone` có ràng buộc Sized và trả Self, nên không thể dùng trực tiếp làm `dyn Clone`. Khi thiết kế một API động chỉ để vẽ, để thao tác tạo hoặc sao chép giá trị thuộc hợp đồng khác hoặc cung cấp một phương thức trả về kiểu sở hữu đã biết.
 
-## Tài liệu gốc để đối chiếu ngay
+<Callout type="warning" title="Thuật ngữ Rust 2024: tương thích dyn">
+  Một trait có phương thức tổng quát hoặc trả `Self` có thể gây lỗi `the trait is not dyn compatible`. Nếu thao tác chỉ cần ở kiểu cụ thể, xét thêm `where Self: Sized` cho riêng phương thức đó.
+</Callout>
 
-- Trang chính thức của mục này: [Using Trait Objects to Abstract over Shared Behavior — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch18-02-trait-objects.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<Callout type="tip" title="Chọn theo hình dạng dữ liệu">
+  Dùng generics khi các phần tử đồng nhất và compiler biết kiểu. Dùng trait object khi cần tập hợp khác kiểu hoặc thay triển khai lúc chạy.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Hai định nghĩa Screen bằng Vec<Box<dyn Draw>> và Vec<T> khác nhau ở đâu?",
+      options: ["Vec<Box<dyn Draw>> chứa nhiều kiểu có Draw; một Screen<T> cụ thể giữ cùng kiểu T.","Cả hai có thể trộn kiểu trong cùng Vec mà không cần lớp bọc.","Screen<T> đòi mỗi phần tử có kiểu T khác nhau."],
+      correctIndex: 0,
+      explanation: "Monomorphization chuyên biệt hóa một Screen cho T, trong khi Box chuẩn hóa giao diện Draw."
+    },
+    {
+      question: "Vì sao không tạo được Vec<Box<dyn Clone>>?",
+      options: ["Vec không nhận Box.","Clone yêu cầu Self: Sized và trả Self, nên không tương thích dyn.","Clone chỉ triển khai cho String."],
+      correctIndex: 1,
+      explanation: "Lời gọi qua trait object cần giao diện dùng được khi kiểu cụ thể đã bị ẩn."
+    },
+    {
+      question: "Chi phí chính khi gọi qua dyn Trait thay cho generics là gì?",
+      options: ["Mọi lần gọi dyn đều tự clone đối tượng.","Rust kiểm tra lại lifetime ở runtime.","Lời gọi gián tiếp qua vtable lúc chạy, compiler khó inline hơn."],
+      correctIndex: 2,
+      explanation: "Con trỏ hàm trong vtable dẫn đến impl phù hợp; cấp phát đến từ Box nếu dùng Box."
+    }
+  ]}
+/>
+
+Tiếp theo, [mô hình hóa trạng thái bằng hành vi hoặc bằng kiểu](/book/ch18-03-oo-design-patterns).

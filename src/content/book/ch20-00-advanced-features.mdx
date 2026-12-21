@@ -5,36 +5,28 @@ chapterNumber: "20."
 track: "advanced"
 estimatedMinutes: 4
 summary: "Mở khóa các công cụ mạnh nhất của Rust cho thư viện hệ thống: Unsafe Rust, Traits nâng cao, Kiểu nâng cao và Macros."
-status: "draft"
-terms: ["trait", "macro"]
+status: "complete"
+terms: ["unsafe-rust","trait","macro","dst","closure"]
 officialSlug: "ch20-00-advanced-features"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch20-00-advanced-features.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Advanced Features ↗</a>.
+Chương này mở rộng những công cụ đã dùng trong suốt khóa học. Bạn sẽ đọc hợp đồng của unsafe, viết trait có kiểu liên kết, hiểu kiểu chỉ dùng qua con trỏ, rồi chọn giữa hàm, closure và macro.
+
+Những kỹ thuật trong chương gồm <Term client:load id="unsafe-rust">Unsafe Rust</Term> với các hợp đồng an toàn, <Term client:load id="trait">trait</Term> với kiểu liên kết, con trỏ hàm và <Term client:load id="closure">closure</Term>, sau đó là <Term client:load id="macro">macro</Term> dùng để sinh mã.
+
+Các ví dụ đi từ điều kiện an toàn của slice đến newtype cho đơn vị đo và một derive macro nhỏ. FFI, proc-macro và ví dụ cần nhiều tệp có hướng dẫn Cargo cục bộ riêng.
+
+<Callout type="tip" title="Chọn công cụ theo hợp đồng cần diễn đạt">
+  Ưu tiên mã an toàn và chữ ký dễ đọc. Dùng kỹ thuật nâng cao khi nó giúp diễn đạt một bất biến hoặc đơn giản hóa API của người gọi.
 </Callout>
 
-## Mục tiêu bài học
+## Lộ trình Chương 20
 
-Mở khóa các công cụ mạnh nhất của Rust cho thư viện hệ thống: Unsafe Rust, Traits nâng cao, Kiểu nâng cao và Macros.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `advanced`, `unsafe`, `macros`, `nang cao`, `ch20`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[20.1 Unsafe Rust](/book/ch20-01-unsafe-rust)**: 5 siêu năng lực của khối unsafe: raw pointers, hàm unsafe, FFI extern, biến static mut và unsafe traits.
-- **[20.2 Traits Nâng cao](/book/ch20-02-advanced-traits)**: Associated types, nạp chồng toán tử mặc định, cú pháp đầy đủ phân định hàm trùng tên, supertraits và newtype pattern.
-- **[20.3 Kiểu dữ liệu Nâng cao](/book/ch20-03-advanced-types)**: Type aliases, kiểu Never (!), kiểu kích thước động (DST) và trait Sized.
-- **[20.4 Hàm và Closures Nâng cao](/book/ch20-04-advanced-functions-and-closures)**: Con trỏ hàm fn và kỹ thuật trả về Closures từ hàm.
-- **[20.5 Macros](/book/ch20-05-macros)**: Metaprogramming trong Rust: Declarative macros (macro_rules!) và 3 loại Procedural macros (derive, attribute-like, function-like).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Advanced Features — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch20-00-advanced-features.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+1. [Unsafe Rust và hợp đồng an toàn](/book/ch20-01-unsafe-rust)
+2. [Trait nâng cao](/book/ch20-02-advanced-traits)
+3. [Kiểu nâng cao](/book/ch20-03-advanced-types)
+4. [Con trỏ hàm và closure trả về](/book/ch20-04-advanced-functions-and-closures)
+5. [Macro khai báo và macro thủ tục](/book/ch20-05-macros)

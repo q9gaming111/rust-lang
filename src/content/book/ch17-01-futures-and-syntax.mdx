@@ -5,28 +5,180 @@ chapterNumber: "17.1"
 track: "performance"
 estimatedMinutes: 11
 summary: "Hiểu trait Future, cách viết hàm async fn, từ khóa .await và vai trò của async runtime."
-status: "draft"
-terms: ["trait", "async-future"]
+status: "complete"
+terms: ["async-future","trait","option","lifetime"]
 officialSlug: "ch17-01-futures-and-syntax"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Futures and the Async Syntax ↗</a>.
+Một tác vụ lấy tiêu đề trang phải đợi phản hồi rồi đợi nội dung. Async làm những điểm chờ này hiện ngay trong mã, đồng thời để runtime tiếp tục công việc khác nếu kết quả chưa sẵn sàng.
+
+## Futures và cú pháp async
+
+Gọi `async fn` tạo một <Term client:load id="async-future">future</Term> có kiểu ẩn triển khai trait Future. `Output` là kết quả cuối, không phải bản thân future. Phần thân tiến triển khi được poll, thường do runtime điều phối. `.await` nằm sau biểu thức, nên có thể ghép các bước đọc phản hồi.
+
+<RustCodeBlock client:load
+  listing="Future thuần std và kiểu Output"
+  code={`use std::{future::Future, pin::pin, task::{Context, Poll, Waker}};
+
+async fn answer() -> u32 { 42 }
+fn main() {
+    let mut future = pin!(answer());
+    let mut context = Context::from_waker(Waker::noop());
+    assert_eq!(future.as_mut().poll(&mut context), Poll::Ready(42));
+}`}
+/>
+
+Đây là future sẵn sàng ngay, nên một lần poll đủ để minh họa kiểu trả về. Một runtime thật phải đợi tín hiệu đánh thức nếu future trả Pending. Bài 17.5 sẽ giải thích giao thức đó.
+
+## Chương trình async đầu tiên: lấy tiêu đề trang
+
+### Định nghĩa hàm page_title
+
+`trpl::get` bắt đầu yêu cầu khi future được chạy, `text().await` cho nội dung, rồi Html phân tích và tìm phần tử title đầu tiên. `Option<String>` biểu thị có hoặc thiếu title. Ví dụ chỉ nhằm học cách sắp xếp bước chờ; ứng dụng thật cần thêm xử lý lỗi HTTP và mạng.
+
+<RustCodeBlock client:load
+  listing="Listing 17-1"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use trpl::Html;
+
+async fn page_title(url: &str) -> Option<String> {
+    let response = trpl::get(url).await;
+    let document = response.text().await;
+    Html::parse(&document).select_first("title").map(|node| node.inner_html())
+}
+
+fn main() {}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 17-2"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use trpl::Html;
+
+async fn page_title(url: &str) -> Option<String> {
+    let document = trpl::get(url).await.text().await;
+    Html::parse(&document).select_first("title").map(|node| node.inner_html())
+}
+
+fn main() {}`}
+/>
+
+Có thể hình dung chữ ký ngoài là `fn page_title(url: &str) -> impl Future<Output = Option<String>>`, trả từ khối `async move`. Future giữ tham chiếu URL đến lúc đọc xong; String trong kết quả sở hữu phần tiêu đề.
+
+### Chạy hàm async bằng trpl::block_on
+
+Entry point Rust thông thường là hàm đồng bộ. Viết `async fn main` trực tiếp báo E0752, còn dùng `.await` trong main đồng bộ khi không có khối async báo E0728. Một macro của thư viện có thể tạo entry point đồng bộ bên dưới, nhưng ở đây ta gọi runtime tường minh.
+
+<RustCodeBlock client:load
+  listing="Listing 17-3"
+  filename="src/main.rs"
+  runnable={false}
+  status="does_not_compile"
+  code={`use trpl::Html;
+
+async fn page_title(url: &str) -> Option<String> {
+    let document = trpl::get(url).await.text().await;
+    Html::parse(&document).select_first("title").map(|node| node.inner_html())
+}
+
+async fn main() {
+    let url = std::env::args().nth(1).expect("Cần một URL");
+    println!("{:?}", page_title(&url).await);
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 17-4"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use trpl::Html;
+
+async fn page_title(url: &str) -> Option<String> {
+    let document = trpl::get(url).await.text().await;
+    Html::parse(&document).select_first("title").map(|node| node.inner_html())
+}
+
+fn main() {
+    let Some(url) = std::env::args().nth(1) else {
+        eprintln!("Cách gọi: cargo run -- <URL>");
+        return;
+    };
+    trpl::block_on(async {
+        match page_title(&url).await {
+            Some(text) => println!("{url}: {text}"),
+            None => println!("{url} không có tiêu đề"),
+        }
+    });
+}`}
+/>
+
+### Đua tốc độ hai URL bằng trpl::select
+
+`select` điều phối hai future và trả nhánh hoàn tất trước. Ghép URL cùng kết quả để biết trang nào đã trả lời. Future còn lại bị bỏ; đây là một quyết định hủy, nên dùng với công việc có thể dừng tại điểm chờ một cách phù hợp.
+
+<RustCodeBlock client:load
+  listing="Listing 17-5"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use trpl::{Either, Html};
+
+async fn page_title(url: &str) -> (&str, Option<String>) {
+    let body = trpl::get(url).await.text().await;
+    let title = Html::parse(&body).select_first("title").map(|node| node.inner_html());
+    (url, title)
+}
+
+fn main() {
+    let urls: Vec<_> = std::env::args().skip(1).collect();
+    let [left, right] = urls.as_slice() else {
+        eprintln!("Cách gọi: cargo run -- <URL-1> <URL-2>");
+        return;
+    };
+    trpl::block_on(async {
+        let (url, title) = match trpl::select(page_title(left), page_title(right)).await {
+            Either::Left(value) | Either::Right(value) => value,
+        };
+        println!("{url}: {title:?}");
+    });
+}`}
+/>
+
+<Callout type="tip" title="Chạy ví dụ trong dự án trpl">
+  Dùng cargo run -- https://www.rust-lang.org/ với Listing 17-4, hoặc thêm URL thứ hai cho Listing 17-5. Tên title và thứ tự phản hồi phụ thuộc máy chủ và mạng.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="concept" title="Chờ một kết quả và chờ kết quả đầu tiên">
+  Await một future cho kết quả của riêng nó. Select hữu ích nếu chỉ cần một kết quả đầu tiên; join phù hợp lúc cần tất cả kết quả.
+</Callout>
 
-Hiểu trait Future, cách viết hàm async fn, từ khóa .await và vai trò của async runtime.
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Gọi async fn trả gì?",
+      options: ["Một future.","Luôn trả ngay Output.","Một OS thread mới."],
+      correctIndex: 0,
+      explanation: "Runtime thăm dò future để lấy Output."
+    },
+    {
+      question: "block_on làm gì ở main?",
+      options: ["Đổi main thành async trực tiếp.","Chạy future đến kết quả ở ranh giới đồng bộ.","Chỉ khởi tạo URL."],
+      correctIndex: 1,
+      explanation: "block_on cho phép entry point đồng bộ điều khiển runtime."
+    },
+    {
+      question: "select trả kiểu nào để biết bên thắng?",
+      options: ["Vec mọi kết quả.","Luôn là Option từ bên trái.","Either với Left hoặc Right."],
+      correctIndex: 2,
+      explanation: "Mỗi biến thể cho biết future nào hoàn thành trước."
+    }
+  ]}
+/>
 
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `future`, `async fn`, `await`, `runtime`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Futures and the Async Syntax — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-01-futures-and-syntax.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [tạo task và truyền dữ liệu bất đồng bộ](/book/ch17-02-concurrency-with-async).

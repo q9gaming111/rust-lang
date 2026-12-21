@@ -5,28 +5,136 @@ chapterNumber: "20.4"
 track: "advanced"
 estimatedMinutes: 7
 summary: "Con trỏ hàm fn và kỹ thuật trả về Closures từ hàm."
-status: "draft"
-terms: ["closure"]
+status: "complete"
+terms: ["closure","trait","trait-object","ffi"]
 officialSlug: "ch20-04-advanced-functions-and-closures"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch20-04-advanced-functions-and-closures.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Advanced Functions and Closures ↗</a>.
+Có thể truyền cả hàm thường và closure cho mã khác gọi. Chọn chữ ký theo việc giá trị có bắt giữ môi trường hay không, và theo yêu cầu lưu trữ lúc chạy.
+
+Chọn <Term client:load id="trait">trait</Term> Fn để chấp nhận <Term client:load id="closure">closure</Term> bắt giữ môi trường. Một <Term client:load id="trait-object">trait object</Term> giúp lưu nhiều kiểu closure, còn hợp đồng <Term client:load id="ffi">FFI</Term> thường cần kiểu con trỏ hàm với ABI đã thống nhất.
+
+## Con trỏ hàm: kiểu fn
+
+### Khi nào dùng fn thay vì trait bound Fn?
+
+`fn(i32) -> i32` là một kiểu con trỏ hàm. Hàm thường có thể chuyển sang kiểu này và một closure không capture cũng có thể phù hợp. Closure bắt giữ dữ liệu cần lưu cả môi trường, nên API generic `F: Fn(...)` thường linh hoạt hơn. Nếu đi qua FFI thì dùng ABI phù hợp như `extern "C" fn`.
+
+<RustCodeBlock client:load
+  listing="Listing 20-30"
+  filename="src/main.rs"
+  code={`fn add_one(value: i32) -> i32 { value + 1 }
+fn do_twice(f: fn(i32) -> i32, arg: i32) -> i32 {
+    f(arg) + f(arg)
+}
+fn main() {
+    assert_eq!(do_twice(add_one, 5), 12);
+    assert_eq!(do_twice(|n| n * 2, 5), 20);
+}`}
+/>
+
+### Truyền hàm thường hoặc constructor thay cho closure
+
+Đưa tên hàm vào map khi chữ ký đã trùng với yêu cầu. Constructor của tuple struct hoặc biến thể tuple cũng là giá trị gọi được; có thể dùng nó trực tiếp để chuyển số sang biến thể.
+
+<RustCodeBlock client:load
+  listing="Listing 20-31"
+  code={`#[derive(Debug, PartialEq, Eq)]
+enum Status { Value(u32), Stop }
+fn main() {
+    let numbers = [1, 2, 3];
+    let by_closure: Vec<_> = numbers.iter().map(|n| n.to_string()).collect();
+    let by_function: Vec<_> = numbers.iter().map(ToString::to_string).collect();
+    assert_eq!(by_closure, by_function);
+    let mut statuses: Vec<_> = (0u32..20).map(Status::Value).collect();
+    statuses.push(Status::Stop);
+    assert_eq!(statuses[0], Status::Value(0));
+    assert_eq!(statuses.last(), Some(&Status::Stop));
+}`}
+/>
+
+## Trả về closure từ hàm
+
+### Một kiểu closure qua impl Fn
+
+`impl Fn` giấu tên cụ thể của kiểu closure. Mỗi biểu thức closure sinh một kiểu riêng, nhưng cùng một biểu thức có thể tạo nhiều giá trị khác nhau theo dữ liệu bắt giữ. Khi cần giữ tham số của hàm sau khi hàm trả về, chuyển ownership vào closure bằng move.
+
+<RustCodeBlock client:load
+  listing="Listing 20-32"
+  code={`fn returns_closure(offset: i32) -> impl Fn(i32) -> i32 {
+    move |value| value + offset
+}
+fn main() {
+    let add_two = returns_closure(2);
+    let add_three = returns_closure(3);
+    assert_eq!((add_two(5), add_three(5)), (7, 8));
+}`}
+/>
+
+### Nhiều kiểu closure bằng `Box<dyn Fn>`
+
+Hai biểu thức closure khác nhau không tự có cùng kiểu. Dùng ví dụ có capture ở mỗi nhánh để quan sát giới hạn chắc chắn: closure không capture đôi lúc có thể được ép thành cùng con trỏ hàm nếu có đích kiểu rõ.
+
+<RustCodeBlock client:load
+  listing="Listing 20-33"
+  status="does_not_compile"
+  code={`fn adjustment(increase: bool, offset: i32) -> impl Fn(i32) -> i32 {
+    if increase { move |n| n + offset } else { move |n| n - offset }
+}
+fn main() { let _ = adjustment(true, 1); }`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 20-34"
+  code={`fn adjustment(increase: bool, offset: i32) -> Box<dyn Fn(i32) -> i32> {
+    if increase {
+        Box::new(move |n| n + offset)
+    } else {
+        Box::new(move |n| n - offset)
+    }
+}
+fn main() {
+    assert_eq!(adjustment(true, 1)(7), 8);
+    assert_eq!(adjustment(false, 1)(7), 6);
+}`}
+/>
+
+Box cấp phát để giữ closure là chủ của môi trường, rồi gọi qua điều phối động. Nếu chỉ muốn chọn một phép toán nhỏ theo cờ, một biểu thức closure duy nhất chứa if trong thân cũng có thể dùng impl Fn. Cách đó giữ một kiểu cụ thể nhưng chuyển thời điểm rẽ nhánh sang lúc gọi.
+
+<Callout type="concept" title="Con trỏ hàm fn và trait Fn">
+  fn là kiểu dữ liệu với chữ ký cụ thể. Fn là trait được nhiều giá trị gọi thỏa, gồm cả closure có môi trường.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="warning" title="Cùng chữ ký chưa đủ để hai closure cùng kiểu">
+  `impl Fn` yêu cầu đúng một kiểu cụ thể. Gộp điều kiện vào thân một closure nếu thuận tiện; dùng `Box<dyn Fn>` nếu phải trả các kiểu closure khác nhau theo nhánh.
+</Callout>
 
-Con trỏ hàm fn và kỹ thuật trả về Closures từ hàm.
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Vì sao hàm bậc cao thường nhận F: Fn(i32) -> i32 thay cho fn(i32) -> i32?",
+      options: ["F có thể chứa môi trường đã capture, ngoài việc nhận được hàm thường.","Con trỏ fn tự lưu mọi capture.","Kiểu fn chỉ dùng với FFI."],
+      correctIndex: 0,
+      explanation: "Fn là hợp đồng hành vi; fn là kiểu con trỏ hàm cụ thể."
+    },
+    {
+      question: "Vì sao impl Fn không chọn được giữa hai nhánh trả hai closure khác nhau?",
+      options: ["Closure ở nhánh else luôn có tuổi thọ ngắn.","Mỗi biểu thức closure có kiểu riêng, còn impl Fn cần một kiểu cụ thể.","Hai closure cùng chữ ký tự có cùng kiểu."],
+      correctIndex: 1,
+      explanation: "Có thể dùng Box<dyn Fn> hoặc gộp điều kiện vào một biểu thức closure."
+    },
+    {
+      question: "map(Status::Value) hoạt động nhờ tính chất nào?",
+      options: ["Enum tự triển khai Iterator.","Tuple struct luôn có FnOnce không đối số.","Constructor của biến thể tuple có thể gọi như một hàm nhận payload và tạo Status."],
+      correctIndex: 2,
+      explanation: "Khi chữ ký khớp, map dùng constructor trực tiếp để chuyển từng phần tử."
+    }
+  ]}
+/>
 
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `function pointer`, `returning closures`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Advanced Functions and Closures — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch20-04-advanced-functions-and-closures.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [phân biệt macro khai báo và macro thủ tục](/book/ch20-05-macros).

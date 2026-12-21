@@ -4,29 +4,208 @@ originalTitle: "Paths for Referring to an Item in the Module Tree"
 chapterNumber: "7.3"
 track: "core"
 estimatedMinutes: 9
-summary: "Đường dẫn tuyệt đối (crate::), tương đối (super::) và cách từ khóa pub áp dụng cho module, struct và enum."
-status: "draft"
-terms: ["crate", "module", "enum"]
+summary: "Phân biệt đường dẫn tuyệt đối (crate::) và tương đối (super::), mở quyền truy cập bằng pub và hiểu sự khác biệt giữa pub struct với pub enum."
+status: "complete"
+terms: ["module", "crate", "struct", "enum", "associated-function"]
 officialSlug: "ch07-03-paths-for-referring-to-an-item-in-the-module-tree"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Paths for Referring to an Item in the Module Tree ↗</a>.
+Để chỉ cho Rust biết nơi tìm một phần tử trong cây <Term client:load id="module">module</Term>, ta dùng **đường dẫn (path)** với dấu phân cách `::` (tương tự `/` trên hệ thống tệp).
+
+## Đường dẫn tuyệt đối (Absolute Path) và Đường dẫn tương đối (Relative Path)
+
+Một đường dẫn trong Rust có hai dạng:
+
+- **Đường dẫn tuyệt đối (Absolute path)**: Bắt đầu từ gốc <Term client:load id="crate">crate</Term> — dùng tên crate (với crate ngoài) hoặc từ khóa **`crate::`** (với mã trong cùng crate).
+- **Đường dẫn tương đối (Relative path)**: Bắt đầu từ module hiện tại bằng `self::`, `super::` hoặc tên định danh trong chính module hiện tại.
+
+Hãy thêm `pub fn eat_at_restaurant()` vào `src/lib.rs` và gọi `add_to_waitlist` theo cả hai cách:
+
+<RustCodeBlock client:load
+  listing="Listing 7-3" filename="src/lib.rs"
+  status="does_not_compile"
+  caption="Lỗi E0603 vì module hosting mặc định là private đối với module cha"
+  code={`mod front_of_house {
+    mod hosting {
+        fn add_to_waitlist() {}
+    }
+}
+
+pub fn eat_at_restaurant() {
+    crate::front_of_house::hosting::add_to_waitlist(); // Tuyệt đối
+    front_of_house::hosting::add_to_waitlist();        // Tương đối
+}
+# fn main() {}`}
+/>
+
+Bấm **Chạy thử**, `rustc` sẽ báo `E0603: module 'hosting' is private`. Chú ý một điểm rất hay: trình biên dịch **không hề phàn nàn về `front_of_house`** dù `mod front_of_house` không có `pub`, vì `eat_at_restaurant` và `front_of_house` là **anh em cùng cấp (siblings)** trong module gốc `crate` nên luôn thấy nhau; chỉ có `hosting` (con của `front_of_house`) bị ẩn đi!
+
+<Callout type="tip" title="Ưu tiên đường dẫn tuyệt đối (crate::) khi thiết kế dự án lớn">
+  Trong đa số dự án thực tế, <strong>đường dẫn tuyệt đối (<code>crate::...</code>) được ưu tiên hơn</strong> vì ta thường di chuyển định nghĩa và lời gọi hàm độc lập nhau. Chỉ dùng đường dẫn tương đối khi hai phần tử gắn chặt và luôn di chuyển cùng nhau.
 </Callout>
 
-## Mục tiêu bài học
+## Mở quyền truy cập với từ khóa `pub`
 
-Đường dẫn tuyệt đối (crate::), tương đối (super::) và cách từ khóa pub áp dụng cho module, struct và enum.
+Nếu chỉ thêm `pub` trước `mod hosting` mà quên mở cho hàm bên trong, mã vẫn lỗi `E0603: function 'add_to_waitlist' is private`:
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 7-5" filename="src/lib.rs"
+  status="does_not_compile"
+  caption="Mở pub cho module chỉ mở khóa cửa vào module, không tự động công khai các phần tử bên trong"
+  code={`mod front_of_house {
+    pub mod hosting {
+        fn add_to_waitlist() {}
+    }
+}
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `path`, `crate`, `super`, `pub`, `duong dan`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+pub fn eat_at_restaurant() {
+    crate::front_of_house::hosting::add_to_waitlist();
+}
+# fn main() {}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+Ta cần gắn `pub` cho cả `mod hosting` lẫn `fn add_to_waitlist()` để biên dịch sạch:
 
-- Trang chính thức của mục này: [Paths for Referring to an Item in the Module Tree — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Listing 7-7" filename="src/lib.rs"
+  caption="Gắn pub cho cả module hosting và hàm add_to_waitlist để truy cập hợp lệ"
+  code={`mod front_of_house {
+    pub mod hosting {
+        pub fn add_to_waitlist() {
+            println!("Đã thêm khách vào danh sách chờ!");
+        }
+    }
+}
+
+pub fn eat_at_restaurant() {
+    crate::front_of_house::hosting::add_to_waitlist();
+    front_of_house::hosting::add_to_waitlist();
+}
+# fn main() { eat_at_restaurant(); }`}
+/>
+
+## Thực hành tốt nhất cho Package có cả Binary và Library
+
+Khi package có cả `src/lib.rs` và `src/main.rs`, hãy định nghĩa toàn bộ cây module trong `src/lib.rs`. Khi đó `src/main.rs` gọi các phần tử công khai bằng đường dẫn bắt đầu từ tên package (ví dụ `restaurant::eat_at_restaurant()`), đóng vai trò người dùng đầu tiên giúp giữ Public API luôn gọn sạch.
+
+## Bắt đầu đường dẫn tương đối bằng `super`
+
+Từ khóa **`super::`** đi ngược lên module cha 1 cấp (giống `..` trên hệ thống tệp), rất tiện khi module con gắn bó mật thiết với module cha và cần gọi hàm (kể cả hàm private) của cha:
+
+<RustCodeBlock client:load
+  listing="Listing 7-8" filename="src/lib.rs"
+  caption="Hàm fix_incorrect_order trong back_of_house gọi super::deliver_order() ở module cha"
+  code={`fn deliver_order() {
+    println!("Đang giao lại món ăn cho khách!");
+}
+
+mod back_of_house {
+    pub fn fix_incorrect_order() {
+        cook_order();
+        super::deliver_order();
+    }
+    fn cook_order() { println!("Đầu bếp đang chế biến lại món..."); }
+}
+# fn main() { back_of_house::fix_incorrect_order(); }`}
+/>
+
+## Đặt `pub` cho `Struct` và `Enum`: Điểm khác biệt quan trọng!
+
+Từ khóa `pub` áp dụng cho <Term client:load id="struct">Struct</Term> và <Term client:load id="enum">Enum</Term> theo hai quy tắc mặc định **trái ngược nhau**:
+
+- **Với `pub struct`**: Chỉ bản thân kiểu struct là công khai, **các trường bên trong vẫn mặc định là private**. Nếu có ít nhất 1 trường private, mã bên ngoài không thể khởi tạo trực tiếp `Breakfast { ... }` mà buộc phải gọi một <Term client:load id="associated-function">hàm liên kết (associated function)</Term> công khai như `Breakfast::summer`:
+
+<RustCodeBlock client:load
+  listing="Listing 7-9" filename="src/lib.rs"
+  caption="Struct Breakfast mở pub cho toast nhưng giữ seasonal_fruit là private"
+  code={`mod back_of_house {
+    pub struct Breakfast {
+        pub toast: String,
+        # #[allow(dead_code)]
+        seasonal_fruit: String,
+    }
+    impl Breakfast {
+        pub fn summer(toast: &str) -> Breakfast {
+            Breakfast { toast: String::from(toast), seasonal_fruit: String::from("đào chín") }
+        }
+    }
+}
+
+pub fn eat_at_restaurant() {
+    let mut meal = back_of_house::Breakfast::summer("Lúa mạch đen");
+    meal.toast = String::from("Nguyên cám"); // Hợp lệ vì toast là pub
+    println!("Cho tôi bánh mì {} nhé!", meal.toast);
+    // Dòng dưới sẽ KHÔNG biên dịch được vì seasonal_fruit là private:
+    // meal.seasonal_fruit = String::from("việt quất");
+}
+# fn main() { eat_at_restaurant(); }`}
+/>
+
+- **Với `pub enum`**: Chỉ cần đặt `pub` trước `enum`, **tất cả các biến thể bên trong tự động là công khai**:
+
+<RustCodeBlock client:load
+  listing="Listing 7-10" filename="src/lib.rs"
+  caption="Đặt pub trước enum Appetizer giúp cả Soup lẫn Salad tự động là public"
+  code={`mod back_of_house {
+    #[derive(Debug)]
+    pub enum Appetizer { Soup, Salad }
+}
+
+pub fn eat_at_restaurant() {
+    let order1 = back_of_house::Appetizer::Soup;
+    let order2 = back_of_house::Appetizer::Salad;
+    println!("Món khai vị: {order1:?} và {order2:?}");
+}
+# fn main() { eat_at_restaurant(); }`}
+/>
+
+<Callout type="warning" title="Sự đối lập giữa pub struct và pub enum">
+  <ul>
+    <li><strong><code>pub struct</code></strong>: từng field <strong>mặc định vẫn private</strong> — lý tưởng để bảo vệ bất biến nội bộ (sẽ ứng dụng với <code>struct Guess</code> ở <a href="/book/ch09-03-to-panic-or-not-to-panic">Bài 9.3</a>).</li>
+    <li><strong><code>pub enum</code></strong>: mọi biến thể <strong>tự động là public</strong> — vì enum sẽ gần như vô dụng nếu người gọi không thể dùng các biến thể của nó.</li>
+  </ul>
+</Callout>
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 7.3 (Paths & pub)"
+  questions={[
+    {
+      question: "Vì sao hàm `pub fn eat_at_restaurant()` trong `src/lib.rs` vẫn gọi được `front_of_house` ngay cả khi `mod front_of_house` không có `pub`?",
+      options: [
+        "Vì mọi module cấp 1 trong `src/lib.rs` đều tự động là `pub`",
+        "Vì `eat_at_restaurant` và `front_of_house` là anh em cùng cấp (siblings) trong cùng module gốc `crate`",
+        "Vì hàm `pub fn` được bỏ qua mọi quy tắc quyền riêng tư"
+      ],
+      correctIndex: 1,
+      explanation: "Các phần tử định nghĩa trong cùng một module là anh em (siblings) và luôn thấy nhau mà không cần từ khóa `pub`."
+    },
+    {
+      question: "Cho `pub struct Breakfast { pub toast: String, seasonal_fruit: String }`. Điều gì xảy ra nếu mã bên ngoài viết `Breakfast { toast: ..., seasonal_fruit: ... }`?",
+      options: [
+        "Biên dịch bình thường vì `Breakfast` đã có `pub`",
+        "Lỗi biên dịch vì `seasonal_fruit` mặc định là private; phải khởi tạo qua hàm liên kết công khai như `Breakfast::summer`",
+        "Chỉ cảnh báo (warning) nhưng vẫn chạy được"
+      ],
+      correctIndex: 1,
+      explanation: "Đặt `pub` trước `struct` không tự động công khai các trường bên trong. Khi còn trường private, mã bên ngoài không thể khởi tạo trực tiếp."
+    },
+    {
+      question: "Khi khai báo `pub enum Appetizer { Soup, Salad }`, bạn có cần thêm `pub` trước `Soup` và `Salad` không?",
+      options: [
+        "Không — mọi biến thể của một `pub enum` đều tự động là public",
+        "Có — phải thêm `pub` cho từng biến thể",
+        "Chỉ cần thêm `pub` cho biến thể mang dữ liệu"
+      ],
+      correctIndex: 0,
+      explanation: "Khác với `struct`, mọi biến thể của một `pub enum` đều tự động trở thành công khai."
+    }
+  ]}
+/>
+
+Để không phải lặp lại các đường dẫn dài nhiều lần, hãy sang [Bài 7.4 Đưa đường dẫn vào phạm vi với từ khóa use](/book/ch07-04-bringing-paths-into-scope-with-the-use-keyword).

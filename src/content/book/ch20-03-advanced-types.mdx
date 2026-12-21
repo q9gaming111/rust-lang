@@ -5,28 +5,139 @@ chapterNumber: "20.3"
 track: "advanced"
 estimatedMinutes: 10
 summary: "Type aliases, kiểu Never (!), kiểu kích thước động (DST) và trait Sized."
-status: "draft"
-terms: ["trait"]
+status: "complete"
+terms: ["newtype","dst","trait-object","struct","result","slice","expression","panic"]
 officialSlug: "ch20-03-advanced-types"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch20-03-advanced-types.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Advanced Types ↗</a>.
+Chữ ký ngoài dẫn dắt người dùng hiểu dữ liệu đến từ đâu và có thể kết hợp ra sao. Newtype tách ý nghĩa, alias viết gọn cùng kiểu, never mô tả luồng không trả về và DST giải thích cách dùng giá trị chưa biết kích thước.
+
+Dùng <Term client:load id="newtype">newtype</Term> khi cần tách kiểu. Một <Term client:load id="slice">slice</Term> hoặc <Term client:load id="trait-object">trait object</Term> có thể được truy cập qua con trỏ phù hợp. Một <Term client:load id="expression">biểu thức</Term> phân kỳ như <Term client:load id="panic">panic!</Term> không tạo giá trị để nhánh khác phải thống nhất kiểu với nó.
+
+## Newtype để đảm bảo an toàn kiểu
+
+`Meters` và `Seconds` có thể cùng dùng u64 bên trong, nhưng hai tuple struct là hai kiểu khác nhau. Chọn newtype khi cần ngăn phép truyền nhầm hoặc giữ quy tắc riêng cho xây dựng giá trị. Field private giúp không đưa giá trị sai vào từ bên ngoài.
+
+<RustCodeBlock client:load
+  listing="Tách đại lượng bằng newtype"
+  code={`struct Meters(u64);
+struct Seconds(u64);
+fn speed(distance: Meters, duration: Seconds) -> Option<f64> {
+    (duration.0 > 0).then(|| distance.0 as f64 / duration.0 as f64)
+}
+fn main() {
+    assert_eq!(speed(Meters(100), Seconds(20)), Some(5.0));
+    assert_eq!(speed(Meters(100), Seconds(0)), None);
+}`}
+/>
+
+## Tạo tên đồng nghĩa với type alias
+
+Alias không tạo kiểu độc lập. Có thể dùng nó để viết gọn chữ ký như Thunk hoặc kiểu lỗi cố định trong `std::io::Result<T>`.
+
+<RustCodeBlock client:load
+  listing="Listing 20-24, 20-25 và 20-26"
+  code={`use std::io::{self, Write};
+type Kilometers = i32;
+type Thunk = Box<dyn Fn() + Send + 'static>;
+fn write_marker(out: &mut impl Write) -> io::Result<()> { out.write_all(b"ok") }
+fn main() -> io::Result<()> {
+    let km: Kilometers = 5;
+    let integer: i32 = 3;
+    assert_eq!(km + integer, 8);
+    let job: Thunk = Box::new(|| println!("job"));
+    job();
+    let mut bytes = Vec::new();
+    write_marker(&mut bytes)?;
+    assert_eq!(bytes, b"ok");
+    Ok(())
+}`}
+/>
+
+## Kiểu Never: không bao giờ trả về
+
+Biểu thức `continue` chuyển điều khiển sang lần lặp mới. Tương tự, `return` và `panic!` không sinh một giá trị cho biểu thức đang xét. Kiểu `!` có thể phối hợp với các kiểu khác ở nhánh match, vì các nhánh phân kỳ không cần tạo payload.
+
+<RustCodeBlock client:load
+  listing="Listing 20-27"
+  code={`fn main() {
+    let inputs = ["oops", "42", "không cần đọc"];
+    for text in inputs {
+        let number: u32 = match text.parse() {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        assert_eq!(number, 42);
+        break;
+    }
+}`}
+/>
+
+API `fn never_returns() -> !` có thể diễn tả vòng lặp phục vụ chạy mãi hoặc quá trình luôn dừng bằng exit. Không chạy vòng lặp vô hạn trong ví dụ minh họa. Với unwrap, nhánh None panic nên nhánh Some quyết định kiểu của biểu thức trả về.
+
+## Kiểu kích thước động và Sized
+
+<Term client:load id="dst">DST</Term> như str, slice và dyn Trait có kích thước phụ thuộc giá trị cụ thể. Đặt chúng sau tham chiếu hoặc Box có kích thước đã biết. Metadata của &str thường mang độ dài, còn con trỏ trait object dùng metadata điều phối hành vi.
+
+<RustCodeBlock client:load
+  listing="Listing 20-28"
+  status="does_not_compile"
+  code={`fn main() {
+    let text: str = *"Xin chào";
+    println!("{text}");
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 20-29"
+  code={`fn byte_size<T: ?Sized>(value: &T) -> usize { std::mem::size_of_val(value) }
+fn main() {
+    let number = 42_i32;
+    assert_eq!(byte_size(&number), 4);
+    assert_eq!(byte_size("Rust"), 4);
+    assert_eq!(byte_size("Việt"), "Việt".len());
+}`}
+/>
+
+<MemoryDiagram variant="dst-fat-pointer" caption="Dữ liệu của DST có kích thước thay đổi; metadata trên con trỏ cho biết thông tin cần dùng trên mô hình 64-bit minh họa." />
+
+Rust mặc định ràng buộc `T: Sized` cho nhiều tham số kiểu tổng quát. `?Sized` bỏ yêu cầu đó trong chữ ký; truyền `&T` vẫn giữ kiểu đối số có kích thước xác định. Không dựa vào kích thước byte minh họa như cam kết FFI cho mọi nền tảng.
+
+<Callout type="tip" title="Đọc T: ?Sized">
+  Dấu hỏi gỡ giới hạn Sized mặc định của T. Dùng `&T` hoặc `Box<T>` cho DST; con trỏ có kích thước biết được và chứa metadata cần thiết.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="concept" title="Vì sao continue và panic! hợp với các nhánh khác?">
+  Cả hai phân kỳ và có kiểu `!`. Khi `match` cần một giá trị, compiler có thể ép kiểu `!` thành kiểu của những nhánh trả về bình thường.
+</Callout>
 
-Type aliases, kiểu Never (!), kiểu kích thước động (DST) và trait Sized.
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "type UserId = u64 và type OrderId = u64 có thể thay thế nhau khi gọi hàm không?",
+      options: ["Có, cả hai là tên cho cùng kiểu u64.","Không, alias khác tên là khác kiểu.","Chỉ khi thêm impl From."],
+      correctIndex: 0,
+      explanation: "Dùng struct newtype nếu muốn compiler kiểm tra hai định danh riêng."
+    },
+    {
+      question: "Vì sao None => panic!(\"rỗng\") hợp lệ cạnh Some(v) => v với v là i32?",
+      options: ["panic trả số 0.","Nhánh panic có kiểu !, ép được sang i32 vì không trả về giá trị.","match không xét kiểu của các nhánh."],
+      correctIndex: 1,
+      explanation: "Compiler không cần một giá trị i32 tại đường điều khiển phân kỳ."
+    },
+    {
+      question: "Vì sao hàm nhận T: ?Sized thường dùng tham số &T?",
+      options: ["?Sized cấm tham chiếu.","&T luôn ép dữ liệu lên heap.","T có thể có kích thước động, trong khi &T có kích thước xác định."],
+      correctIndex: 2,
+      explanation: "Con trỏ tới DST mang metadata theo kiểu giá trị, chẳng hạn chiều dài của str."
+    }
+  ]}
+/>
 
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `type alias`, `never type`, `dst`, `sized`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Advanced Types — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch20-03-advanced-types.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [truyền con trỏ hàm và trả về closure](/book/ch20-04-advanced-functions-and-closures).

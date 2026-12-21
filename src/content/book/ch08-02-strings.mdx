@@ -5,28 +5,206 @@ chapterNumber: "8.2"
 track: "practical"
 estimatedMinutes: 10
 summary: "Vì sao Rust không cho phép đánh chỉ mục trực tiếp chuỗi UTF-8, phân biệt bytes, scalar values và grapheme clusters."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["utf-8", "slice", "ownership", "borrowing", "move", "panic", "deref-coercion"]
 officialSlug: "ch08-02-strings"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch08-02-strings.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Storing UTF-8 Encoded Text with Strings ↗</a>.
+Nhiều lập trình viên mới học Rust thường bất ngờ khi làm việc với chuỗi. Lý do là vì Rust phơi bày sự phức tạp thật sự của văn bản <Term client:load id="utf-8">UTF-8</Term> ngay từ đầu thay vì che giấu nó dưới những lỗi ngầm lúc chạy — điều này đặc biệt có giá trị khi bạn xử lý **văn bản tiếng Việt có dấu**!
+
+## `String` trong Rust thực chất là gì?
+
+Ở tầng ngôn ngữ lõi, Rust chỉ có duy nhất một kiểu chuỗi là <Term client:load id="slice">string slice</Term> `str` (thường gặp dưới dạng mượn `&str`). Còn kiểu **`String`** nằm trong thư viện chuẩn: nó là một lớp bọc an toàn xung quanh `Vec<u8>`, sở hữu dữ liệu trên Heap, có thể tăng trưởng linh hoạt và **luôn đảm bảo mọi byte bên trong tạo thành chuỗi UTF-8 hợp lệ**.
+
+## Tạo một `String` mới
+
+Vì `String` bọc `Vec<u8>`, nhiều thao tác khởi tạo rất quen thuộc: dùng `String::new()`, gọi `.to_string()` trên mọi kiểu triển khai trait `Display`, hoặc dùng `String::from(...)`. Nhờ mã hóa UTF-8, `String` lưu mượt mà mọi ngôn ngữ trên thế giới lẫn emoji:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-11 → 8-14"
+  caption="Các cách khởi tạo String và lưu văn bản đa ngôn ngữ chuẩn UTF-8"
+  code={`fn main() {
+    let mut s_rong = String::new();
+    s_rong.push_str("Khởi đầu mới");
+    let s1 = "Xin chào Rustacean!".to_string();
+    let s2 = String::from("Việt Nam 🦀");
+    let s3 = String::from("Здравствуйте");
+    let s4 = String::from("こんにちは");
+    println!("{s_rong} | {s1} | {s2} | {s3} | {s4}");
+}`}
+/>
+
+## Cập nhật `String`
+
+### Nối chuỗi với `push_str` và `push`
+
+- **`push_str(&str)`**: Nối thêm một string slice vào cuối. Vì chỉ mượn `&str`, nó **không chiếm quyền sở hữu** chuỗi được nối.
+- **`push(char)`**: Nối thêm đúng **một ký tự `char`** (dùng dấu nháy đơn `'!'`).
+
+### Ghép chuỗi bằng toán tử `+` hoặc macro `format!`
+
+Toán tử `+` thực chất gọi phương thức có chữ ký `fn add(self, s: &str) -> String`:
+- Toán hạng bên trái (`s1`) bị <Term client:load id="move">Move</Term> vào phép cộng nên không dùng lại được nữa (tận dụng lại bộ đệm Heap của `s1` để tiết kiệm cấp phát).
+- Toán hạng bên phải nhận `&str`: khi bạn truyền `&s2` (`&String`), Rust tự động chuyển đổi `&String` thành `&str` (`&s2[..]`) nhờ cơ chế <Term client:load id="deref-coercion">Deref Coercion</Term>.
+
+Khi cần ghép nhiều chuỗi phức tạp mà **không muốn làm mất quyền sở hữu** bất kỳ biến nào, hãy dùng macro **`format!`** — hoạt động hệt `println!` nhưng trả về một `String` mới:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-15 → 8-18"
+  caption="Cập nhật String bằng push_str, push, toán tử + (move s1) và macro format! (chỉ mượn)"
+  code={`fn main() {
+    let mut s = String::from("Xin");
+    let phan_them = " chào";
+    s.push_str(phan_them); // chỉ mượn phan_them -> vẫn dùng được bên dưới
+    s.push('!');
+    println!("{s} (phan_them vẫn còn: '{phan_them}')");
+
+    let s1 = String::from("Hello, ");
+    let s2 = String::from("world!");
+    let s3 = s1 + &s2; // s1 bị move; s2 chỉ bị mượn qua Deref Coercion
+    println!("{s3} (s2 vẫn hợp lệ: {s2})");
+
+    let a = String::from("tic");
+    let b = String::from("tac");
+    let c = String::from("toe");
+    let ghep = format!("{a}-{b}-{c}"); // không move a, b hay c
+    println!("{ghep} -> vẫn dùng được: {a}, {b}, {c}");
+}`}
+/>
+
+## Đánh chỉ mục vào `String` (Indexing into Strings)
+
+Nếu đến từ Python hay JavaScript, bạn có thể thử lấy ký tự đầu tiên bằng `s1[0]`. Trong Rust, mã này sẽ **bị từ chối ngay lúc biên dịch**:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 8-19"
+  status="does_not_compile"
+  caption="Lỗi E0277: Rust không hỗ trợ đánh chỉ mục số nguyên trực tiếp vào String"
+  code={`fn main() {
+    let s1 = String::from("Việt");
+    let h = s1[0]; // LỖI! Không thể đánh chỉ mục String bằng số nguyên
+    println!("{h}");
+}`}
+/>
+
+### Biểu diễn nội bộ (Internal Representation)
+
+Bên trong, `String` là `Vec<u8>`. Trong UTF-8, mỗi ký tự có thể chiếm **từ 1 đến 4 bytes**: chữ ASCII như `'V'`, `'i'`, `'t'` tốn 1 byte; chữ Cyrillic như `'З'` tốn 2 bytes; còn chữ tiếng Việt có hai dấu như **`'ệ'`** tốn tới **3 bytes** (`0xE1`, `0xBB`, `0x87`)! Do đó, `.len()` trả về **số byte** chứ không phải số chữ cái:
+
+<RustCodeBlock
+  client:load
+  caption="So sánh độ dài theo byte (.len()) và số ký tự Unicode (.chars().count())"
+  code={`fn main() {
+    for tu in ["Hola", "Việt", "Здравствуйте"] {
+        println!("{tu:14} -> bytes (.len): {:2}, chars: {}", tu.len(), tu.chars().count());
+    }
+}`}
+/>
+
+### Bytes, Scalar Values và Grapheme Clusters
+
+Với chuỗi tiếng Việt `"Việt"` (hoặc tiếng Hindi `"नमस्ते"` trong sách gốc), UTF-8 có tới **3 góc nhìn khác nhau**:
+1. **Bytes (`u8`)**: Chuỗi `"Việt"` gồm **6 bytes** (`[0x56, 0x69, 0xE1, 0xBB, 0x87, 0x74]`). Nếu `s[2]` trả về `0xE1` (`225`), con số đó vô nghĩa vì không phải ký tự `'ệ'`.
+2. **Unicode Scalar Values (`char`)**: Gồm 4 phần tử `['V', 'i', 'ệ', 't']`. Lưu ý: nếu văn bản gõ theo chuẩn tổ hợp (NFD), một chữ có thể gồm ký tự gốc cộng thêm dấu phụ tách rời thành nhiều `char`.
+3. **Grapheme Clusters**: Thứ mắt người thực sự coi là "1 chữ cái". Tách grapheme phức tạp nên không tích hợp sẵn trong `std` mà dùng crate ngoài như `unicode-segmentation`.
+
+Thêm vào đó, lập trình viên luôn kỳ vọng thao tác `s[i]` chạy trong **độ phức tạp `O(1)`**, nhưng với UTF-8 độ dài biến thiên, muốn tìm ký tự thứ `i` phải quét từ đầu chuỗi (`O(n)`). Vì tất cả lý do đó, Rust quyết định không cho phép `s[i]`.
+
+<MemoryDiagram
+  variant="string-utf8-vn"
+  caption="Biểu diễn 3 tầng của chuỗi tiếng Việt 'Việt': 6 bytes UTF-8 trên Heap, 4 Unicode Scalar Values và 4 Grapheme Clusters."
+/>
+
+## Cắt lát chuỗi (Slicing Strings) và rủi ro biên ký tự UTF-8
+
+Bạn vẫn có thể cắt một lát cắt `&s[a..b]`, nhưng hãy nhớ `a` và `b` là **chỉ số byte**, không phải số ký tự! Nếu vị trí cắt rơi vào **giữa một ký tự nhiều byte**, chương trình sẽ <Term client:load id="panic">`panic!`</Term> ngay lúc chạy:
+
+<RustCodeBlock
+  client:load
+  status="panics"
+  caption="Cắt &s[0..3] trên 'Việt' cắt ngang giữa 3 bytes của chữ 'ệ' (byte 2..5) và gây panic!"
+  code={`fn main() {
+    let s = "Việt";
+    let hop_le = &s[0..2]; // "Vi" — cắt đúng biên ký tự
+    println!("Lát cắt hợp lệ: {hop_le}");
+
+    let loi = &s[0..3]; // PANIC! Byte 3 nằm giữa ký tự 'ệ'
+    println!("{loi}");
+}`}
+/>
+
+<Callout type="warning" title="Lưu ý đặc biệt cho lập trình viên xử lý Tiếng Việt">
+  Trong UTF-8, hầu hết nguyên âm tiếng Việt có dấu (như <code>'á'</code>, <code>'đ'</code>, <code>'ệ'</code>, <code>'ữ'</code>, <code>'ở'</code>) chiếm <strong>2 đến 3 bytes</strong>. Đừng bao giờ cắt chuỗi tiếng Việt theo chỉ số cứng kiểu <code>&amp;s[0..n]</code>; hãy dùng các phương thức an toàn theo biên ký tự như <code>.chars().take(n)</code>, <code>.char_indices()</code> hoặc <code>.split_whitespace()</code>.
 </Callout>
 
-## Mục tiêu bài học
+## Duyệt qua chuỗi an toàn với `.chars()` và `.bytes()`
 
-Vì sao Rust không cho phép đánh chỉ mục trực tiếp chuỗi UTF-8, phân biệt bytes, scalar values và grapheme clusters.
+Thay vì phỏng đoán, Rust buộc bạn nói rõ ý định muốn duyệt theo từng ký tự Unicode hay theo từng byte thô:
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock
+  client:load
+  caption="Duyệt rõ ràng từng ký tự Unicode với .chars() và từng byte thô với .bytes()"
+  code={`fn main() {
+    let tu = "Việt";
+    for c in tu.chars() {
+        println!("char: {c}");
+    }
+    for b in tu.bytes() {
+        println!("byte: {b:#04x} ({b})");
+    }
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `string`, `utf-8`, `chars`, `bytes`, `chuoi tieng viet`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+## Chuỗi không hề đơn giản — nhưng Rust giúp bạn tránh lỗi ẩn
 
-## Tài liệu gốc để đối chiếu ngay
+<Callout type="compare" title="Vì sao Python / JavaScript cho phép s[0] còn Rust cấm?">
+  Python 3 dùng biểu diễn mã điểm độ rộng cố định nên tốn thêm RAM để đổi lấy <code>s[i]</code>. JavaScript dùng UTF-16 nên <code>"🦀".length === 2</code> và <code>"🦀"[0]</code> âm thầm trả về nửa ký tự vỡ (<em>surrogate</em>). Rust chọn <strong>UTF-8 gọn nhẹ</strong> và ép bạn xử lý đúng bản chất Unicode ngay lúc biên dịch thay vì để bug lọt vào production.
+</Callout>
 
-- Trang chính thức của mục này: [Storing UTF-8 Encoded Text with Strings — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch08-02-strings.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Sau danh sách tuần tự `Vec<T>` và văn bản `String`, hãy hoàn thiện bộ ba bộ sưu tập nền tảng với cấu trúc tra cứu khóa–giá trị cực nhanh ở bài **[8.3 Lưu cặp Khóa–Giá trị với Hash Maps](/book/ch08-03-hash-maps)**!
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 8.2 (Strings & UTF-8)"
+  questions={[
+    {
+      question: "Trong lệnh `let s3 = s1 + &s2;` (với `s1`, `s2` là `String`), biến nào bị mất quyền sở hữu (move) và biến nào vẫn dùng được?",
+      options: [
+        "Cả `s1` và `s2` đều bị move",
+        "`s1` bị move sang `s3` (không dùng lại được), còn `s2` chỉ bị mượn qua `&s2` nên vẫn hợp lệ",
+        "Cả `s1` và `s2` đều giữ nguyên quyền sở hữu vì `+` tự động clone"
+      ],
+      correctIndex: 1,
+      explanation: "Toán tử `+` gọi `fn add(self, s: &str) -> String`: `self` chiếm quyền sở hữu `s1`, còn `&s2` chỉ mượn (được Deref Coercion ép thành `&str`)."
+    },
+    {
+      question: "Với `let s = String::from(\"Việt\");`, giá trị của `s.len()` và `s.chars().count()` lần lượt là bao nhiêu?",
+      options: [
+        "`s.len()` là `4` và `s.chars().count()` là `4`",
+        "`s.len()` là `6` (tính theo byte UTF-8 vì `'ệ'` chiếm 3 bytes) và `s.chars().count()` là `4`",
+        "`s.len()` là `8` và `s.chars().count()` là `6`"
+      ],
+      correctIndex: 1,
+      explanation: "Trong UTF-8: `'V'` (1B) + `'i'` (1B) + `'ệ'` (3B) + `'t'` (1B) = 6 bytes cho `.len()`, trong khi `.chars().count()` đếm được đúng 4 Unicode scalar values."
+    },
+    {
+      question: "Điều gì xảy ra khi chạy `let s = \"Việt\"; let slice = &s[0..3];`?",
+      options: [
+        "Trả về chuỗi `\"Việ\"`",
+        "Lỗi biên dịch vì không được cắt slice trên `&str`",
+        "Biên dịch thành công nhưng gây `panic!` lúc chạy vì chỉ mục byte `3` cắt ngang giữa ký tự `'ệ'`"
+      ],
+      correctIndex: 2,
+      explanation: "Ký tự `'ệ'` chiếm các byte 2, 3, 4 nên cắt tại byte 3 phá vỡ ranh giới UTF-8 và làm Rust `panic!` với thông báo `byte index 3 is not a char boundary`."
+    }
+  ]}
+/>

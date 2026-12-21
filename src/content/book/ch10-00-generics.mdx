@@ -5,34 +5,83 @@ chapterNumber: "10."
 track: "practical"
 estimatedMinutes: 4
 summary: "Khử lặp mã nguồn không tốn chi phí runtime (Zero-Cost Abstraction) bằng Generics, Traits và Lifetimes."
-status: "draft"
-terms: ["lifetime", "trait"]
+status: "complete"
+terms: ["generics","trait","lifetime","zero-cost-abstraction"]
 officialSlug: "ch10-00-generics"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch10-00-generics.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Generic Types, Traits, and Lifetimes ↗</a>.
+Ở Chương 9, bạn đã gặp `Result<T, E>`: cùng một cách biểu diễn thành công hoặc thất bại, với kiểu dữ liệu khác nhau tùy công việc. Chương này giải thích cách thiết kế API như vậy bằng <Term client:load id="generics">kiểu tổng quát (Generics)</Term>, <Term client:load id="trait">trait</Term> và <Term client:load id="lifetime">vòng đời (lifetime)</Term>.
+
+## Loại bỏ trùng lặp bằng cách trích xuất hàm
+
+### Tìm số lớn nhất trong hai danh sách
+
+Giữ phần tử đầu tiên làm ứng viên. Khi gặp một số lớn hơn, thay ứng viên bằng tham chiếu đến số đó. Việc mượn giúp giữ nguyên danh sách để dùng sau khi tìm xong.
+
+<RustCodeBlock client:load
+  listing="Listing 10-1"
+  code={`fn main() {
+    let numbers = vec![34, 50, 25, 100, 65];
+    let mut best = &numbers[0];
+    for number in &numbers {
+        if number > best { best = number; }
+    }
+    println!("{best}");
+}`}
+/>
+
+Với danh sách thứ hai, sao chép vòng lặp cho kết quả đúng nhưng buộc ta sửa hai nơi khi thay đổi thuật toán. Dữ liệu khác nhau, còn phép duyệt và so sánh vẫn giống hệt nhau.
+
+<RustCodeBlock client:load
+  listing="Listing 10-2"
+  code={`fn main() {
+    let first = [34, 50, 25, 100, 65];
+    let second = [102, 34, 6000, 89, 54, 2, 43, 8];
+    let mut best = &first[0];
+    for value in &first { if value > best { best = value; } }
+    println!("{best}");
+    let mut best = &second[0];
+    for value in &second { if value > best { best = value; } }
+    println!("{best}");
+}`}
+/>
+
+### Tách logic chung thành hàm largest
+
+Nhận `&[i32]` cho phép dùng cả mảng lẫn vector mượn, đồng thời kết quả vẫn tham chiếu vào dữ liệu gốc. Ví dụ yêu cầu đầu vào khác rỗng; với API tổng quát hơn, có thể trả `Option<&i32>`.
+
+<RustCodeBlock client:load
+  listing="Listing 10-3"
+  code={`fn largest(list: &[i32]) -> &i32 {
+    let mut best = &list[0];
+    for value in list {
+        if value > best { best = value; }
+    }
+    best
+}
+
+fn main() {
+    let first = vec![34, 50, 25, 100, 65];
+    let second = vec![102, 34, 6000, 89, 54, 2, 43, 8];
+    assert_eq!(*largest(&first), 100);
+    assert_eq!(*largest(&second), 6000);
+}`}
+/>
+
+### Giới hạn khi đổi kiểu dữ liệu
+
+Hàm trên đọc `i32`. Khi đổi sang danh sách ký tự, ta muốn giữ thuật toán và thay kiểu. Khả năng so sánh sẽ trở thành một yêu cầu mà trình biên dịch kiểm tra trước khi chạy.
+
+<Callout type="concept" title="Tách thuật toán khỏi dữ liệu">
+  Khi hai đoạn chỉ khác dữ liệu, bắt đầu bằng một hàm. Khi chúng còn khác kiểu, dùng Generics và ghi rõ những phép toán mà hàm cần.
 </Callout>
 
-## Mục tiêu bài học
+## Lộ trình kiến thức Chương 10
 
-Khử lặp mã nguồn không tốn chi phí runtime (Zero-Cost Abstraction) bằng Generics, Traits và Lifetimes.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `generics`, `traits`, `lifetimes`, `vong doi`, `ch10`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[10.1 Kiểu dữ liệu Tổng quát (Generic Data Types)](/book/ch10-01-syntax)**: Viết hàm, struct, enum và method tổng quát &lt;T&gt; và hiểu cơ chế Monomorphization giúp không giảm hiệu năng.
-- **[10.2 Định nghĩa Hành vi Dùng chung với Traits](/book/ch10-02-traits)**: Khai báo và triển khai Trait, default implementation, trait bounds, mệnh đề where và blanket implementations.
-- **[10.3 Xác thực Tham chiếu với Lifetimes](/book/ch10-03-lifetime-syntax)**: Hiểu chú thích vòng đời ('a), borrow checker, quy tắc Lifetime Elision và vòng đời 'static.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Generic Types, Traits, and Lifetimes — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch10-00-generics.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+1. [Kiểu tổng quát trong hàm và kiểu dữ liệu](/book/ch10-01-syntax)
+2. [Trait và ràng buộc hành vi](/book/ch10-02-traits)
+3. [Vòng đời và quan hệ giữa các tham chiếu](/book/ch10-03-lifetime-syntax)

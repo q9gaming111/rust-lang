@@ -4,29 +4,174 @@ originalTitle: "Control Scope and Privacy with Modules"
 chapterNumber: "7.2"
 track: "core"
 estimatedMinutes: 8
-summary: "Cách trình biên dịch tìm module, quy tắc mặc định private và nhóm mã nguồn theo cây module."
-status: "draft"
-terms: ["module"]
+summary: "Nắm trọn Modules Cheat Sheet, cách trình biên dịch tìm tệp module, quy tắc mặc định private và cách nhóm mã nguồn thành cây module."
+status: "complete"
+terms: ["module", "crate", "package", "cargo"]
 officialSlug: "ch07-02-defining-modules-to-control-scope-and-privacy"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch07-02-defining-modules-to-control-scope-and-privacy.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Control Scope and Privacy with Modules ↗</a>.
+Trong bài này, chúng ta sẽ tìm hiểu cách <Term client:load id="module">Modules</Term> giúp sắp xếp mã nguồn bên trong một <Term client:load id="crate">crate</Term> theo cấu trúc phân cấp dễ đọc, đồng thời kiểm soát chính xác phần nào được công khai (*public*) và phần nào được giấu kín (*private*).
+
+## Bảng tóm tắt nhanh về Modules (Modules Cheat Sheet)
+
+Trước khi đi vào từng chi tiết, hãy nắm vững **6 quy tắc nền tảng** mà trình biên dịch Rust luôn áp dụng khi phân giải module, đường dẫn, `use` và `pub`:
+
+1. **Bắt đầu từ Crate Root**: Khi biên dịch một crate, trình biên dịch luôn đọc tệp crate root trước tiên — thường là `src/lib.rs` (với library crate) hoặc `src/main.rs` (với binary crate).
+2. **Khai báo Modules**: Trong tệp crate root, bạn khai báo module mới — ví dụ `mod garden;`. Trình biên dịch sẽ tìm mã nguồn của module `garden` ở một trong 3 vị trí:
+   - Viết trực tiếp (*inline*) trong cặp ngoặc nhọn `{ ... }` thay cho dấu chấm phẩy `;`.
+   - Trong tệp `src/garden.rs`.
+   - Trong tệp `src/garden/mod.rs` (kiểu cũ).
+3. **Khai báo Submodules (Module con)**: Trong bất kỳ tệp nào khác crate root (ví dụ `src/garden.rs`), bạn có thể khai báo module con `mod vegetables;`. Trình biên dịch tìm mã của nó trong thư mục trùng tên module cha:
+   - Inline trong cặp ngoặc nhọn `{ ... }`.
+   - Trong tệp `src/garden/vegetables.rs`.
+   - Trong tệp `src/garden/vegetables/mod.rs`.
+4. **Đường dẫn tới mã nguồn trong Modules**: Một khi module đã nằm trong cây crate, bạn có thể tham chiếu mã bên trong nó từ bất kỳ đâu trong cùng crate miễn là quy tắc quyền riêng tư cho phép. Ví dụ kiểu `Asparagus` trong `vegetables` có đường dẫn là `crate::garden::vegetables::Asparagus`.
+5. **Mặc định Private vs. Public**: Mọi mã nằm bên trong một module **mặc định là private** đối với module cha của nó. Để công khai một module, bạn khai báo `pub mod` thay vì `mod`; để công khai từng phần tử bên trong module công khai đó, bạn tiếp tục gắn `pub` trước từng khai báo (`pub struct`, `pub fn`, ...).
+6. **Từ khóa `use`**: Trong một phạm vi (*scope*), câu lệnh `use` tạo ra phím tắt cho một đường dẫn dài để tránh lặp đi lặp lại. Chẳng hạn sau khi viết `use crate::garden::vegetables::Asparagus;`, bạn chỉ cần gọi ngắn gọn là `Asparagus`.
+
+<Callout type="tip" title="Đánh dấu lại bảng Modules Cheat Sheet này!">
+  Sáu quy tắc trên chính là toàn bộ bản đồ của Hệ thống Module trong Rust. Khi bạn học tiếp các bài 7.3, 7.4 và 7.5 — hoặc khi gặp lỗi biên dịch liên quan tới đường dẫn trong dự án thực tế — hãy quay lại đối chiếu nhanh danh sách này.
 </Callout>
 
-## Mục tiêu bài học
+**Ví dụ minh họa với dự án `backyard`**
 
-Cách trình biên dịch tìm module, quy tắc mặc định private và nhóm mã nguồn theo cây module.
+Hãy xem 6 quy tắc trên vận hành ra sao trong một binary crate tên `backyard` có cấu trúc thư mục sau:
 
-## Nội dung trọng tâm sẽ nắm vững
+```text
+backyard/
+├── Cargo.lock
+├── Cargo.toml
+└── src/
+    ├── garden/
+    │   └── vegetables.rs
+    ├── garden.rs
+    └── main.rs
+```
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `mod`, `module`, `privacy`, `scope`, `pham vi`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Tệp crate root `src/main.rs` khai báo `pub mod garden;` để bảo trình biên dịch nạp `src/garden.rs`, đồng thời tạo lối tắt tới `Asparagus`:
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock
+  client:load
+  filename="src/main.rs"
+  runnable={false}
+  caption="Tệp crate root src/main.rs khai báo module garden và dùng use để gọi ngắn gọn Asparagus"
+  code={`use crate::garden::vegetables::Asparagus;
 
-- Trang chính thức của mục này: [Control Scope and Privacy with Modules — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch07-02-defining-modules-to-control-scope-and-privacy.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+pub mod garden;
+
+fn main() {
+    let plant = Asparagus {};
+    println!("Tôi đang trồng măng tây: {plant:?}!");
+}`}
+/>
+
+Trong khi đó, `src/garden.rs` chỉ cần khai báo `pub mod vegetables;` để tiếp tục kéo tệp `src/garden/vegetables.rs` vào cây module:
+
+```rust
+// src/garden.rs
+pub mod vegetables;
+
+// src/garden/vegetables.rs
+#[derive(Debug)]
+pub struct Asparagus {}
+```
+
+## Nhóm mã nguồn liên quan vào Modules (Ví dụ Nhà hàng)
+
+Để hiểu sâu hơn cách tổ chức module trong thực tế, xuyên suốt các bài 7.2 → 7.5 chúng ta sẽ xây dựng một library crate mô phỏng hoạt động của một nhà hàng bằng lệnh <Term client:load id="cargo">Cargo</Term>:
+
+```bash
+$ cargo new restaurant --lib
+```
+
+Trong ngành ẩm thực, một nhà hàng được chia thành hai khu vực chính: **tiền sảnh (`front_of_house`)** nơi tiếp đón, xếp bàn, nhận đơn và thanh toán cho thực khách; và **hậu trường (`back_of_house`)** nơi đầu bếp nấu ăn, rửa bát và quản lý sổ sách. Ta nhóm các chức năng tiền sảnh vào `src/lib.rs` như sau:
+
+<RustCodeBlock
+  client:load
+  listing="Listing 7-1"
+  filename="src/lib.rs"
+  runnable={false}
+  caption="Module front_of_house chứa hai module con hosting và serving phân nhóm rõ ràng các hàm liên quan"
+  code={`mod front_of_house {
+    mod hosting {
+        fn add_to_waitlist() {}
+
+        fn seat_at_table() {}
+    }
+
+    mod serving {
+        fn take_order() {}
+
+        fn serve_order() {}
+
+        fn take_payment() {}
+    }
+}`}
+/>
+
+Mỗi module bắt đầu bằng từ khóa `mod`, theo sau là tên module (`front_of_house`) và phần thân đặt trong `{ ... }`. Bên trong một module bạn có thể lồng các module con khác (`hosting`, `serving`) cũng như đặt định nghĩa của `struct`, `enum`, hằng số, trait hoặc hàm. Nhờ cách phân nhóm này, người đọc có thể định vị ngay chức năng tiếp khách nằm ở `hosting` mà không phải lướt qua hàng trăm dòng code rời rạc.
+
+## Cây Module (The Module Tree)
+
+Như đã nêu ở Bài 7.1, `src/main.rs` và `src/lib.rs` được gọi là **crate root** vì nội dung của chúng tự động tạo thành một module gốc ẩn mang tên **`crate`** đứng ở đỉnh của **Cây Module (Module Tree)**. Cấu trúc Listing 7-1 tương ứng với cây module sau (Listing 7-2):
+
+```text
+crate
+ └── front_of_house
+     ├── hosting
+     │   ├── add_to_waitlist
+     │   └── seat_at_table
+     └── serving
+         ├── take_order
+         ├── serve_order
+         └── take_payment
+```
+
+Cây module này giống hệt cây thư mục trên máy tính của bạn:
+
+- Các module có thể lồng bên trong nhau: `hosting` và `serving` là **con (children)** của `front_of_house`, còn `front_of_house` là **cha (parent)** của chúng.
+- Các phần tử định nghĩa trong cùng một module gọi là **anh em cùng cấp (siblings)**: `hosting` và `serving` là anh em của nhau.
+- Toàn bộ cây đều bắt nguồn từ gốc ngầm định mang tên `crate`.
+
+<Callout type="concept" title="Quy tắc vàng về Quyền riêng tư trong Cây Module">
+  Trong Rust, mọi phần tử (hàm, phương thức, struct, enum, module, hằng số) đều <strong>mặc định là private</strong> đối với module cha:
+  <ul>
+    <li><strong>Module cha KHÔNG thể thấy</strong> các phần tử private nằm bên trong module con.</li>
+    <li>Ngược lại, <strong>module con LUÔN thấy được</strong> mọi phần tử (kể cả private!) nằm trong các module tổ tiên (cha, ông...) của nó.</li>
+  </ul>
+  Lý do rất tự nhiên: module con đóng gói chi tiết triển khai để giấu khỏi bên ngoài, nhưng bản thân nó cần nhìn thấy bối cảnh xung quanh nơi nó được định nghĩa.
+</Callout>
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 7.2 (Modules & Privacy)"
+  questions={[
+    {
+      question: "Khi bạn khai báo `mod garden;` trong tệp crate root `src/main.rs`, trình biên dịch Rust sẽ tìm mã nguồn của module `garden` ở những vị trí tệp nào (ngoài cách viết inline `{ ... }`)?",
+      options: [
+        "`src/garden.rs` hoặc `src/garden/mod.rs`",
+        "`garden.rs` ở thư mục gốc dự án cùng cấp `Cargo.toml`",
+        "Bất kỳ tệp `.rs` nào có chứa từ `garden` trong thư mục `src/`"
+      ],
+      correctIndex: 0,
+      explanation: "Từ crate root (`src/main.rs` hoặc `src/lib.rs`), khai báo `mod garden;` chỉ dẫn trình biên dịch tìm đúng ở `src/garden.rs` hoặc phong cách cũ `src/garden/mod.rs`."
+    },
+    {
+      question: "Theo quy tắc mặc định về quyền riêng tư (privacy) trong cây module của Rust, phát biểu nào sau đây ĐÚNG?",
+      options: [
+        "Module cha có thể truy cập tự do mọi phần tử private của module con, nhưng module con không thấy phần tử private của cha",
+        "Module con có thể truy cập các phần tử private của module tổ tiên, còn module cha không thể truy cập phần tử private của module con",
+        "Mọi hàm bên trong module đều mặc định là `pub` trừ khi gắn từ khóa `priv`"
+      ],
+      correctIndex: 1,
+      explanation: "Rust mặc định bảo vệ chi tiết triển khai của module con khỏi module cha; ngược lại, module con nhìn thấy đầy đủ ngữ cảnh (kể cả phần tử private) của các module cha/tổ tiên."
+    }
+  ]}
+/>
+
+Đã có cây module rồi, vậy làm sao để gọi một hàm nằm sâu trong cây như `add_to_waitlist` và mở quyền truy cập đúng chỗ? Hãy sang ngay [Bài 7.3 Đường dẫn tham chiếu phần tử trong cây Module](/book/ch07-03-paths-for-referring-to-an-item-in-the-module-tree).

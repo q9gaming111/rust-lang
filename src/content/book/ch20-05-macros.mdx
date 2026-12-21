@@ -5,28 +5,222 @@ chapterNumber: "20.5"
 track: "advanced"
 estimatedMinutes: 13
 summary: "Metaprogramming trong Rust: Declarative macros (macro_rules!) và 3 loại Procedural macros (derive, attribute-like, function-like)."
-status: "draft"
-terms: ["macro"]
+status: "complete"
+terms: ["macro","proc-macro","crate","trait"]
 officialSlug: "ch20-05-macros"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch20-05-macros.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Macros ↗</a>.
+<Term client:load id="macro">Macro</Term> viết ra mã mà compiler sẽ mở rộng trước khi kiểm tra kiểu. Dùng macro khi API cần tiếp nhận cú pháp linh hoạt hoặc sinh ra item, như derive trait. Hàm thích hợp khi nhu cầu chỉ là tái sử dụng logic chạy.
+
+Trong ví dụ derive, một <Term client:load id="crate">crate</Term> khai báo <Term client:load id="trait">trait</Term> HelloMacro và crate thủ tục sinh phần triển khai cho kiểu nằm ở chương trình gọi.
+
+## Sự khác biệt giữa macro và hàm
+
+Chữ ký hàm làm việc với giá trị đã có kiểu và số tham số xác định. Macro nhận token, có thể nhận nhiều mẩu cú pháp với hình dạng khác nhau rồi tạo biểu thức hoặc các item. Mã sau mở rộng vẫn phải qua kiểm tra kiểu thông thường.
+
+## Declarative macro với macro_rules!
+
+Khai báo pattern token cho các nhánh. Trong `$( $value:expr ),*`, dấu sao lặp không hoặc nhiều biểu thức ngăn bởi dấu phẩy. `$(,)?` cho phép dấu phẩy cuối. Khối sinh ra là một biểu thức trả vector và mỗi biểu thức đầu vào được đánh giá một lần.
+
+<RustCodeBlock client:load
+  listing="Listing 20-35"
+  filename="src/lib.rs"
+  code={`macro_rules! my_vec {
+    ($( $value:expr ),* $(,)?) => {{
+        let mut values = Vec::new();
+        $(values.push($value);)*
+        values
+    }};
+}
+fn main() {
+    let input = 2;
+    assert_eq!(my_vec![1, input, 3,], vec![1, 2, 3]);
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 20-36: ý tưởng sau khi bung macro"
+  language="text"
+  runnable={false}
+  code={`{
+    let mut values = Vec::new();
+    values.push(1);
+    values.push(2);
+    values.push(3);
+    values
+}`}
+/>
+
+<Callout type="concept" title="Bốn cách dùng macro">
+  `macro_rules!` khớp mẫu token; `#[derive(...)]` sinh triển khai cho kiểu; `#[attr(...)]` xử lý item được gắn; `name!(...)` nhận cú pháp tại vị trí lời gọi.
 </Callout>
 
-## Mục tiêu bài học
+## Procedural macro nhận và tạo TokenStream
 
-Metaprogramming trong Rust: Declarative macros (macro_rules!) và 3 loại Procedural macros (derive, attribute-like, function-like).
+<Term client:load id="proc-macro">Macro thủ tục</Term> chạy lúc biên dịch trong một crate proc-macro. Với custom derive, input là khai báo struct hoặc enum, output là các item thêm vào cạnh kiểu ban đầu. Ví dụ dưới ghép Cargo project nhiều tệp nên cần chạy cục bộ.
 
-## Nội dung trọng tâm sẽ nắm vững
+**Listing 20-37 · Chữ ký tổng quát của một proc macro.** Hàm được đăng ký bằng thuộc tính trong crate proc-macro. Dạng function-like dưới đây minh họa đường đi vào và ra của token; ví dụ đầy đủ phía dưới dùng ba thuộc tính đăng ký khác nhau.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `macro`, `macro_rules`, `procedural macro`, `derive`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+```rust
+#[proc_macro]
+pub fn identity(input: TokenStream) -> TokenStream { input }
+```
 
-## Tài liệu gốc để đối chiếu ngay
+## Viết custom derive HelloMacro
 
-- Trang chính thức của mục này: [Macros — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch20-05-macros.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+### Tách crate thư viện và crate proc-macro
+
+Tạo hai library package hello_macro và hello_macro_derive, rồi một binary pancakes. Crate đầu khai báo trait, crate thứ hai sinh impl, và binary dùng cả hai. Cách tách này giúp các kiểu công khai thông thường thuộc library riêng.
+
+<RustCodeBlock client:load
+  listing="Listing 20-38"
+  filename="hello_macro/src/lib.rs"
+  runnable={false}
+  code={`pub trait HelloMacro { fn hello_macro(); }`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 20-39"
+  filename="pancakes/src/main.rs"
+  runnable={false}
+  code={`use hello_macro::HelloMacro;
+use hello_macro_derive::{HelloMacro, greeting, label};
+
+#[derive(HelloMacro)]
+struct Pancakes<T>(T);
+
+#[label]
+fn hello() -> &'static str { greeting!() }
+
+fn main() {
+    Pancakes::<u8>::hello_macro();
+    assert_eq!(hello(), "Chào Rust");
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 20-40: manifest macro"
+  filename="hello_macro_derive/Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[package]
+name = "hello_macro_derive"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = "2"`}
+/>
+
+<RustCodeBlock client:load
+  listing="Dependency của binary thực hành"
+  filename="pancakes/Cargo.toml"
+  language="toml"
+  runnable={false}
+  code={`[package]
+name = "pancakes"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+hello_macro = { path = "../hello_macro" }
+hello_macro_derive = { path = "../hello_macro_derive" }`}
+/>
+
+### Phân tích cú pháp bằng syn, sinh mã bằng quote
+
+Listing 20-37 mô tả entry point nhận TokenStream rồi trả TokenStream. Ở implementation đầy đủ, parse_macro_input đưa lỗi cú pháp về compiler; `quote!` chèn các token đã phân tích. Giữ generic arguments và where clause để derive dùng được với kiểu có tham số.
+
+<RustCodeBlock client:load
+  listing="Listing 20-41, 20-42 và 20-43"
+  filename="hello_macro_derive/src/lib.rs"
+  runnable={false}
+  code={`use proc_macro::TokenStream;
+use quote::quote;
+use syn::{parse_macro_input, DeriveInput};
+
+#[proc_macro_derive(HelloMacro)]
+pub fn hello_macro_derive(input: TokenStream) -> TokenStream {
+    let declaration = parse_macro_input!(input as DeriveInput);
+    expand(&declaration).into()
+}
+
+fn expand(declaration: &DeriveInput) -> proc_macro2::TokenStream {
+    let name = &declaration.ident;
+    let (impl_generics, type_generics, where_clause) = declaration.generics.split_for_impl();
+    quote! {
+        impl #impl_generics hello_macro::HelloMacro for #name #type_generics #where_clause {
+            fn hello_macro() {
+                println!("Chào từ {}", stringify!(#name));
+            }
+        }
+    }
+}
+
+#[proc_macro_attribute]
+pub fn label(_args: TokenStream, item: TokenStream) -> TokenStream { item }
+
+#[proc_macro]
+pub fn greeting(_input: TokenStream) -> TokenStream {
+    quote! { "Chào Rust" }.into()
+}`}
+/>
+
+Đặt hai library cạnh binary và chạy `cargo run --manifest-path pancakes/Cargo.toml`. Manifest của hello_macro chỉ cần package với Edition 2024. Định nghĩa derive trên dùng tên crate `hello_macro` trong impl sinh ra, nên dependency của ứng dụng cần giữ tên đó để ví dụ dùng được nguyên dạng.
+
+<Callout type="tip" title="Ba bước proc_macro, syn và quote">
+  Rust đưa `TokenStream` vào macro, `syn` phân tích cú pháp và `quote!` sinh token đầu ra. Có thể đọc thêm [The Little Book of Rust Macros](https://veykril.github.io/tlborm/).
+</Callout>
+
+## Attribute-like macro
+
+Attribute-like macro nhận hai luồng token: tham số thuộc tính và item được gắn. `label` minh họa chữ ký bằng cách trả lại item nguyên dạng. Một bản có biến đổi cần phân tích item, trả lỗi có vị trí hữu ích và giữ những phần cú pháp không liên quan.
+
+## Function-like macro
+
+**Ví dụ 20-43.** `#[route(GET, "/")]` có thể đọc tham số cùng khai báo hàm. `sql!(SELECT * FROM posts WHERE id = 1)` minh họa ý tưởng nhận cú pháp riêng tại vị trí gọi. Macro `greeting!()` chạy được trong fixture minh họa cùng loại đăng ký với ví dụ truy vấn.
+
+Function-like nhận token nằm trong dấu gọi macro. `greeting!()` ở trên chỉ sinh literal; hợp đồng thật có thể xác thực input và báo lỗi biên dịch nếu sai. Macro có thể nhận cú pháp mà tham số hàm thông thường không biểu diễn trực tiếp.
+
+## Tổng kết Chương 20
+
+Chọn macro_rules! cho mẫu token rõ ràng. Chọn derive khi thêm impl cho kiểu, attribute khi cần đọc hoặc thay item, và function-like khi cần cú pháp gọi riêng. Giữ output đơn giản để thông báo lỗi dễ hiểu.
+
+<Callout type="warning" title="Chi phí biên dịch của proc macro">
+  Rust phải biên dịch crate `proc-macro = true` và chạy macro khi dựng crate dùng nó. Giữ phần phân tích và sinh mã vừa đủ; impl sinh ra vẫn phải thỏa trait, lifetime và quyền sở hữu.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Macro làm được gì mà hàm thường không làm được?",
+      options: ["Nhận dạng cú pháp và sinh item như impl để compiler kiểm tra tiếp.","Nhận một i32 và trả i32.","Được gọi mỗi khi chương trình gặp một kiểu mới lúc runtime."],
+      correctIndex: 0,
+      explanation: "Macro mở rộng token ở thời điểm biên dịch; hàm làm việc với giá trị."
+    },
+    {
+      question: "syn và quote thực hiện hai bước nào?",
+      options: ["syn chạy binary; quote tải dependency.","syn phân tích token thành cấu trúc cú pháp; quote tạo token mới.","Cả hai dùng để đổi Edition của crate."],
+      correctIndex: 1,
+      explanation: "Ví dụ đọc DeriveInput bằng syn và dùng quote! để phát sinh impl."
+    },
+    {
+      question: "Cần loại proc macro nào để gắn #[route(GET, \"/\")] lên một hàm?",
+      options: ["Function-like macro.","Custom derive dành cho kiểu dữ liệu.","Attribute-like macro."],
+      correctIndex: 2,
+      explanation: "Attribute-like macro nhận cả token tham số thuộc tính lẫn token của item được đánh dấu."
+    }
+  ]}
+/>
+
+Tiếp theo, [kết hợp kiến thức trong web server học tập](/book/ch21-00-final-project-a-web-server).

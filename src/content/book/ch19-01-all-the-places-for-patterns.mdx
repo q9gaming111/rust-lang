@@ -5,28 +5,164 @@ chapterNumber: "19.1"
 track: "advanced"
 estimatedMinutes: 8
 summary: "Tổng hợp vị trí dùng pattern: match, if let, while let, for, câu lệnh let và tham số hàm."
-status: "draft"
-terms: ["pattern-matching"]
+status: "complete"
+terms: ["pattern-matching","option","result","iterator","shadowing","closure"]
 officialSlug: "ch19-01-all-the-places-for-patterns"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch19-01-all-the-places-for-patterns.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — All the Places Patterns Can Be Used ↗</a>.
+Pattern xuất hiện cả trong biểu thức rẽ nhánh, phép gán và tham số hàm. Sự khác biệt chính là cú pháp xung quanh có một nhánh để xử lý trường hợp không khớp hay không.
+
+Chọn <Term client:load id="pattern-matching">pattern</Term> theo ngữ cảnh. Với <Term client:load id="option">Option</Term> và <Term client:load id="result">Result</Term>, nhánh thành công có thể lấy payload, còn <Term client:load id="shadowing">shadowing</Term> chỉ có hiệu lực trong nhánh tạo binding mới. Tham số của <Term client:load id="closure">closure</Term> cũng có thể nhận một pattern.
+
+## Nhánh match
+
+Mỗi nhánh của `match` có mẫu, tùy chọn guard và biểu thức kết quả. Rust thử theo thứ tự và yêu cầu phủ mọi trường hợp. Dùng mẫu bắt tất cả cuối cùng khi chính sách xử lý các trường hợp còn lại giống nhau.
+
+<RustCodeBlock client:load
+  listing="Bao phủ các biến thể của Option"
+  code={`fn main() {
+    let choice = Some(7);
+    let note = match choice {
+        Some(0) => "không có số dương",
+        Some(_) => "có giá trị",
+        None => "không có giá trị",
+    };
+    assert_eq!(note, "có giá trị");
+}`}
+/>
+
+## Câu lệnh let
+
+Bên trái `let` là pattern. Destructuring một tuple có ba phần tử tương ứng với ba tên. Nếu số phần tử sai, compiler không tự bỏ phần dư.
+
+<RustCodeBlock client:load
+  listing="Listing 19-4"
+  code={`fn main() {
+    let (x, y, z) = (1, 2, 3);
+    assert_eq!(x + y + z, 6);
+}`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 19-5"
+  status="does_not_compile"
+  code={`fn main() {
+    let (x, y) = (1, 2, 3);
+    println!("{x} {y}");
+}`}
+/>
+
+Compiler báo E0308 vì hình dạng pattern và tuple khác nhau. Dùng `let (x, y, _)` nếu muốn bỏ giá trị thứ ba trong một tuple đã biết kích thước.
+
+## Biểu thức điều kiện if let
+
+`if let` thích hợp khi chỉ có một biến thể đặc biệt. Có thể kết hợp chuỗi `else if` và `else if let` để xét điều kiện bool, Option và Result trong cùng quyết định. Trong Rust 2024, let chains còn cho phép nối mẫu với điều kiện trong cùng nhánh, nhưng ví dụ giữ từng trường hợp riêng để dễ theo dõi.
+
+<RustCodeBlock client:load
+  listing="Listing 19-1"
+  filename="src/main.rs"
+  code={`fn main() {
+    let favorite_color: Option<&str> = None;
+    let is_tuesday = false;
+    let age = "34".parse::<u8>();
+    let color = if let Some(color) = favorite_color {
+        color
+    } else if is_tuesday {
+        "xanh lá"
+    } else if let Ok(age) = age {
+        if age > 30 { "tím" } else { "cam" }
+    } else {
+        "xanh dương"
+    };
+    assert_eq!(color, "tím");
+}`}
+/>
+
+<Callout type="warning" title="Theo dõi các biến thể mới khi dùng if let">
+  if let thuận tiện khi giá trị còn lại dùng chung chính sách. Nếu enum có thêm biến thể, lời gọi if let không bắt cập nhật cách xử lý; match buộc bao phủ các trường hợp còn thiếu.
 </Callout>
 
-## Mục tiêu bài học
+## Vòng lặp while let
 
-Tổng hợp vị trí dùng pattern: match, if let, while let, for, câu lệnh let và tham số hàm.
+Vòng lặp tiếp tục mỗi khi pattern khớp; khi không khớp thì thoát. Với channel, `recv` trả Ok cho tin nhắn và Err khi đầu gửi mất hết. Với stack, pop trả None khi đã cạn.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 19-2"
+  code={`use std::{sync::mpsc, thread};
+fn main() {
+    let (tx, rx) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        for n in [1, 2, 3] { tx.send(n).unwrap(); }
+    });
+    let mut received = Vec::new();
+    while let Ok(value) = rx.recv() { received.push(value); }
+    worker.join().unwrap();
+    assert_eq!(received, vec![1, 2, 3]);
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `while let`, `let destructuring`, `match arms`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+## Vòng lặp for
 
-## Tài liệu gốc để đối chiếu ngay
+`enumerate()` ghép chỉ số với mỗi mục từ <Term client:load id="iterator">iterator</Term>. Pattern tuple ở for nhận toàn bộ những cặp đó, vì vậy vòng lặp không phải gọi v[index].
 
-- Trang chính thức của mục này: [All the Places Patterns Can Be Used — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch19-01-all-the-places-for-patterns.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Listing 19-3"
+  code={`fn main() {
+    let letters = ['a', 'b', 'c'];
+    for (index, value) in letters.iter().enumerate() {
+        println!("{index}: {value}");
+    }
+}`}
+/>
+
+## Tham số hàm và closure
+
+Chữ ký tham số có thể destructure pattern luôn khớp với kiểu. Dạng `&(x, y)` nói rõ đối số là tham chiếu đến tuple; hai số i32 được sao chép vào các binding. Cách tương tự dùng với closure nhận tuple.
+
+<RustCodeBlock client:load
+  listing="Listing 19-6 và 19-7"
+  filename="src/main.rs"
+  code={`fn print_coordinates(&(x, y): &(i32, i32)) {
+    println!("({x}, {y})");
+}
+fn main() {
+    let point = (3, 5);
+    print_coordinates(&point);
+    let sum = |(x, y): (i32, i32)| x + y;
+    assert_eq!(sum(point), 8);
+}`}
+/>
+
+<Callout type="tip" title="Destructure ngay trong for và tham số closure">
+  Dùng `for (key, value) in &scores` với HashMap, hoặc `.map(|(index, value)| ...)` sau `enumerate()`. Kiểu đầu vào cho biết hình dạng của mẫu.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Câu let x = 5 có dùng pattern matching không?",
+      options: ["Có, x là binding pattern luôn khớp một giá trị i32.","Không, chỉ match mới dùng pattern.","Chỉ dùng pattern nếu x đã khai báo trước."],
+      correctIndex: 0,
+      explanation: "Mọi let thông thường có mẫu ở bên trái và mẫu đó phải luôn khớp."
+    },
+    {
+      question: "Chuỗi if let và else if let khác match ở đâu?",
+      options: ["if let luôn vét cạn cả kiểu.","Chuỗi có thể chỉ xử lý trường hợp cần thiết; match yêu cầu vét cạn đầu vào.","match không thể khớp Option."],
+      correctIndex: 1,
+      explanation: "Nếu không có nhánh điều kiện đúng, chương trình tiếp tục sau chuỗi if let."
+    },
+    {
+      question: "Chữ ký fn distance(&(x, y): &(i32, i32)) -> i32 khớp thế nào?",
+      options: ["Hàm đòi hai đối số tách nhau.","Mẫu x và y nhận hai Option.","Mẫu & tháo lớp tham chiếu rồi binding x, y lấy hai trường i32 của tuple."],
+      correctIndex: 2,
+      explanation: "Kiểu đầu vào vẫn là một tham chiếu đến tuple; hai số Copy dùng được trong thân hàm."
+    }
+  ]}
+/>
+
+Tiếp theo, [phân biệt pattern có thể thất bại và luôn khớp](/book/ch19-02-refutability).

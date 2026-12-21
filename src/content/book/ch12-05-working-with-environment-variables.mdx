@@ -5,28 +5,159 @@ chapterNumber: "12.5"
 track: "practical"
 estimatedMinutes: 8
 summary: "Hỗ trợ tìm kiếm không phân biệt hoa thường thông qua biến môi trường IGNORE_CASE và std::env::var."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["cargo","lifetime","result","utf-8"]
 officialSlug: "ch12-05-working-with-environment-variables"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 3: Xây dựng Ứng dụng Thực tế</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch12-05-working-with-environment-variables.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Working with Environment Variables ↗</a>.
+Khi tìm văn bản từ terminal, đôi lúc người dùng không nhớ cách viết hoa. Ta giữ chế độ hiện tại làm mặc định, còn sự hiện diện của biến `IGNORE_CASE` cho phép chuyển chế độ.
+
+## Viết test thất bại cho chế độ không phân biệt hoa thường
+
+Chế độ thường chỉ khớp `duct` trong `productive`. Bài thử thứ hai dùng `rUsT` và mong cả dòng `Rust:` lẫn `Trust me.` xuất hiện. Để thấy test đỏ, tạm gọi `search` từ `search_case_insensitive` rồi chạy lại.
+
+<RustCodeBlock client:load
+  listing="Listing 12-20"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn case_sensitive() {
+        let contents = "Rust:\nsafe, fast, productive.\nPick three.\nDuct tape.";
+        assert_eq!(search("duct", contents), vec!["safe, fast, productive."]);
+    }
+
+    #[test]
+    fn case_insensitive() {
+        let contents = "Rust:\nsafe, fast, productive.\nPick three.\nTrust me.";
+        assert_eq!(search_case_insensitive("rUsT", contents), vec!["Rust:", "Trust me."]);
+    }
+}`}
+/>
+
+## Cài đặt search_case_insensitive
+
+Hạ chữ truy vấn một lần bên ngoài vòng lặp. Với mỗi dòng, chỉ dùng bản đã hạ chữ để so sánh. Push dòng gốc để giữ nguyên chữ hoa, dấu và <Term client:load id="utf-8">UTF-8</Term> mà người dùng đã lưu.
+
+<RustCodeBlock client:load
+  listing="Listing 12-21"
+  code={`pub fn search_case_insensitive<'a>(query: &str, contents: &'a str) -> Vec<&'a str> {
+    let query = query.to_lowercase();
+    let mut results = Vec::new();
+    for line in contents.lines() {
+        if line.to_lowercase().contains(&query) {
+            results.push(line);
+        }
+    }
+    results
+}
+# fn main() {
+#     let contents = "Rust:\nTrust me.\nGo!";
+#     assert_eq!(search_case_insensitive("rUsT", contents), vec!["Rust:", "Trust me."]);
+# }`}
+/>
+
+<Callout type="concept" title="Chuyển chữ để so sánh, mượn bản gốc để trả về">
+  Kết quả mượn từ contents theo lifetime đã học. to_lowercase sinh chuỗi tạm; cách này minh họa hạ chữ Unicode, chưa triển khai đầy đủ chuẩn hóa và case folding theo ngôn ngữ.
 </Callout>
 
-## Mục tiêu bài học
+## Chọn hàm theo cấu hình ignore_case
 
-Hỗ trợ tìm kiếm không phân biệt hoa thường thông qua biến môi trường IGNORE_CASE và std::env::var.
+Chỉ `run` cần quyết định chọn hàm tìm kiếm nào. Mỗi hàm vẫn nhận truy vấn và văn bản, nên test không cần thiết lập môi trường của tiến trình.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 12-22"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
+    let contents = std::fs::read_to_string(config.file_path)?;
+    let results = if config.ignore_case {
+        search_case_insensitive(&config.query, &contents)
+    } else {
+        search(&config.query, &contents)
+    };
+    for line in results {
+        println!("{line}");
+    }
+    Ok(())
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 3** (Chương 8 – Chương 12).
-- **Khái niệm & từ khóa chính**: `env::var`, `environment variables`, `bien moi truong`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+## Đọc IGNORE_CASE bằng env::var
 
-## Tài liệu gốc để đối chiếu ngay
+`env::var("IGNORE_CASE").is_ok()` kiểm tra có đọc được tên này thành Unicode hay không. Giá trị `0` vẫn bật chế độ nếu có mặt. Muốn trở về mặc định hãy bỏ biến, thay vì gán `0`.
 
-- Trang chính thức của mục này: [Working with Environment Variables — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch12-05-working-with-environment-variables.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<RustCodeBlock client:load
+  listing="Listing 12-23"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`pub struct Config {
+    pub query: String,
+    pub file_path: String,
+    pub ignore_case: bool,
+}
+
+impl Config {
+    pub fn build(args: &[String]) -> Result<Self, &'static str> {
+        if args.len() < 3 {
+            return Err("not enough arguments");
+        }
+        Ok(Self {
+            query: args[1].clone(),
+            file_path: args[2].clone(),
+            ignore_case: std::env::var("IGNORE_CASE").is_ok(),
+        })
+    }
+}`}
+/>
+
+### Thiết lập biến trên Bash/Zsh và PowerShell
+
+<RustCodeBlock client:load
+  listing="Bash hoặc Zsh"
+  language="bash"
+  runnable={false}
+  code={`IGNORE_CASE=1 cargo run -- to poem.txt
+cargo run -- to poem.txt`}
+/>
+
+<RustCodeBlock client:load
+  listing="PowerShell"
+  language="powershell"
+  runnable={false}
+  code={`$env:IGNORE_CASE = "1"
+cargo run -- to poem.txt
+Remove-Item Env:IGNORE_CASE
+cargo run -- to poem.txt`}
+/>
+
+<Callout type="warning" title="Thay đổi biến môi trường từ Rust 2024">
+  env::var vẫn là API an toàn. env::set_var và env::remove_var là unsafe trong Edition 2024; trên một số nền tảng, thao tác đồng thời lên môi trường tiến trình có thể không an toàn. Dùng cấu hình truyền vào hàm hoặc biến môi trường của tiến trình con trong test.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "IGNORE_CASE=0 có bật chế độ trong mã này không?",
+      options: ["Không, vì 0 được phân tích như false.","Có, vì var trả Ok cho giá trị 0.","Chương trình panic."],
+      correctIndex: 1,
+      explanation: "is_ok chỉ kiểm tra đọc thành công, không phân tích giá trị."
+    },
+    {
+      question: "Tại sao gọi contains(&query) sau khi dùng to_lowercase?",
+      options: ["Để chuyển quyền sở hữu query vào từng vòng.","Vì contains chỉ nhận &mut String.","to_lowercase trả String; &query mượn chuỗi để dùng làm mẫu &str."],
+      correctIndex: 2,
+      explanation: "Mượn query cho phép tái sử dụng mẫu hạ chữ trong mọi lần lặp."
+    }
+  ]}
+/>
+
+Ở [bài 12.6](/book/ch12-06-writing-to-stderr-instead-of-stdout), bạn sẽ chỉnh cách đầu ra tương tác với pipeline.

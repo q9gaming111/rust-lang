@@ -5,28 +5,138 @@ chapterNumber: "16.3"
 track: "performance"
 estimatedMinutes: 10
 summary: "Bảo vệ dữ liệu chia sẻ giữa các luồng với Mutex<T> và con trỏ nguyên tử Arc<T>."
-status: "draft"
-terms: ["mutable", "smart-pointer"]
+status: "complete"
+terms: ["mutex","thread","ownership","raii","send-sync"]
 officialSlug: "ch16-03-shared-state"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch16-03-shared-state.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Shared-State Concurrency ↗</a>.
+Channel thích hợp nếu dữ liệu đi từ bên sản xuất đến bên nhận. Bộ đếm dùng chung là bài toán khác: mọi worker cập nhật cùng một trạng thái và cần khóa quyền truy cập trong lúc sửa.
+
+## Kiểm soát truy cập bằng Mutex
+
+### API của Mutex
+
+`Mutex::new` bọc dữ liệu. `lock` chờ lấy quyền khóa và trả một `MutexGuard`. Guard cho phép truy cập dữ liệu bằng deref và tự nhả khóa qua <Term client:load id="raii">RAII</Term> khi rời scope. Lỗi poisoning có thể xuất hiện nếu luồng panic trong lúc giữ khóa.
+
+<RustCodeBlock client:load
+  listing="Listing 16-12"
+  code={`use std::sync::Mutex;
+fn main() {
+    let mutex = Mutex::new(5);
+    {
+        let mut number = mutex.lock().unwrap();
+        *number = 6;
+    }
+    assert_eq!(*mutex.lock().unwrap(), 6);
+}`}
+/>
+
+### Chia sẻ quyền truy cập giữa nhiều luồng
+
+Mutex điều phối truy cập nhưng không tự tạo nhiều chủ. Nếu chỉ có một Mutex cục bộ, move nó vào lần spawn đầu thì lần lặp sau không còn giá trị để chuyển.
+
+<RustCodeBlock client:load
+  listing="Listing 16-13"
+  status="does_not_compile"
+  code={`use std::{sync::Mutex, thread};
+fn main() {
+    let counter = Mutex::new(0);
+    let mut workers = Vec::new();
+    for _ in 0..10 {
+        workers.push(thread::spawn(move || {
+            *counter.lock().unwrap() += 1;
+        }));
+    }
+    for worker in workers { worker.join().unwrap(); }
+}`}
+/>
+
+### Vì sao Rc không dùng được qua nhiều luồng
+
+Rc cung cấp nhiều chủ nhưng bộ đếm không nguyên tử. Kể cả phần dữ liệu được khóa bằng Mutex, bản thân Rc vẫn không thỏa Send để chuyền vào luồng.
+
+<RustCodeBlock client:load
+  listing="Listing 16-14"
+  status="does_not_compile"
+  code={`use std::{rc::Rc, sync::Mutex, thread};
+fn main() {
+    let counter = Rc::new(Mutex::new(0));
+    let mut workers = Vec::new();
+    for _ in 0..10 {
+        let counter = Rc::clone(&counter);
+        workers.push(thread::spawn(move || {
+            *counter.lock().unwrap() += 1;
+        }));
+    }
+    for worker in workers { worker.join().unwrap(); }
+}`}
+/>
+
+### Đếm tham chiếu nguyên tử với Arc
+
+Arc quản lý số lượng chủ thông qua phép toán nguyên tử. Mỗi luồng nhận một handle riêng. Mutex đặt bên trong đảm bảo dù nhiều chủ cùng tồn tại, chỉ một worker đang ghi vào bộ đếm. Sau join, tổng số lần tăng phải bằng 10.
+
+<RustCodeBlock client:load
+  listing="Listing 16-15"
+  code={`use std::{sync::{Arc, Mutex}, thread};
+fn main() {
+    let counter = Arc::new(Mutex::new(0));
+    let mut workers = Vec::new();
+    for _ in 0..10 {
+        let counter = Arc::clone(&counter);
+        workers.push(thread::spawn(move || {
+            *counter.lock().unwrap() += 1;
+        }));
+    }
+    for worker in workers { worker.join().unwrap(); }
+    assert_eq!(*counter.lock().unwrap(), 10);
+    println!("Kết quả: {}", *counter.lock().unwrap());
+}`}
+/>
+
+<MemoryDiagram variant="arc-mutex" caption="Arc chia quyền sở hữu, Mutex giới hạn quyền truy cập dữ liệu đang được cập nhật." />
+
+## So sánh Rc và RefCell với Arc và Mutex
+
+Rc và RefCell thích hợp khi cần sở hữu chung và mượn động trong một luồng. Arc và Mutex giải quyết một bài toán tương tự trên nhiều luồng nhưng dùng bộ đếm nguyên tử và thao tác khóa. Khả năng chia sẻ của Arc phụ thuộc kiểu được bọc. Chẳng hạn `Arc<RefCell<T>>` vẫn thiếu `Sync`.
+
+<Callout type="warning" title="Thiết kế thứ tự khóa để tránh deadlock">
+  Giữ guard trong phạm vi ngắn. Nếu hai luồng cùng cần hai mutex, lấy khóa theo một thứ tự nhất quán và tránh thực hiện I/O chậm khi giữ khóa.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="tip" title="Chọn cách dễ chứng minh nhất">
+  Nếu chỉ cần tổng hợp kết quả độc lập, mỗi worker có thể trả số của mình qua JoinHandle hoặc kênh. Chia sẻ mutex khi thật sự cần cập nhật cùng một tài nguyên trong lúc các luồng đang chạy.
+</Callout>
 
-Bảo vệ dữ liệu chia sẻ giữa các luồng với Mutex&lt;T&gt; và con trỏ nguyên tử Arc&lt;T&gt;.
+**Quan sát phạm vi khóa**. Thêm một thao tác tính toán trước khi lấy lock, rồi chuyển thao tác đó ra sau khi đã thả guard. Nếu kết quả cập nhật cần một giá trị đã đọc khi đang khóa, hãy giữ cả phép đọc và phép ghi trong một giao dịch ngắn để tránh giả định sai giữa hai lần lock.
 
-## Nội dung trọng tâm sẽ nắm vững
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "MutexGuard nhả khóa lúc nào?",
+      options: ["Khi bị drop.","Khi in giá trị.","Khi có luồng thứ hai."],
+      correctIndex: 0,
+      explanation: "RAII gắn khóa vào vòng đời guard."
+    },
+    {
+      question: "Vì sao Rc<Mutex<i32>> không chuyển qua thread được?",
+      options: ["i32 không Send.","Bộ đếm của Rc không đáp ứng Send.","Mutex không dùng được với số."],
+      correctIndex: 1,
+      explanation: "Khóa dữ liệu không thay đổi cách Rc quản lý bộ đếm."
+    },
+    {
+      question: "Arc<Mutex<i32>> chia hai trách nhiệm thế nào?",
+      options: ["Arc thay thế mọi khóa.","Mutex cung cấp nhiều chủ, Arc bảo vệ số.","Arc chia quyền sở hữu, Mutex điều phối truy cập."],
+      correctIndex: 2,
+      explanation: "Hai lớp giải quyết hai loại ràng buộc khác nhau."
+    }
+  ]}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `mutex`, `arc`, `lock`, `shared state`, `deadlock`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Shared-State Concurrency — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch16-03-shared-state.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [đọc hợp đồng Send và Sync](/book/ch16-04-extensible-concurrency-sync-and-send).

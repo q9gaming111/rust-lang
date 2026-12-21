@@ -4,29 +4,212 @@ originalTitle: "Bringing Paths Into Scope with the use Keyword"
 chapterNumber: "7.4"
 track: "core"
 estimatedMinutes: 8
-summary: "Sử dụng use theo quy ước idiomatic, đổi tên với as, tái xuất với pub use và dùng danh sách lồng nhau."
-status: "draft"
-terms: []
+summary: "Tạo lối tắt đường dẫn với use theo quy ước idiomatic, đổi tên bằng as, tái xuất API bằng pub use, dùng external packages, nested paths và toán tử glob (*)."
+status: "complete"
+terms: ["module", "crate", "package", "hashmap", "result"]
 officialSlug: "ch07-04-bringing-paths-into-scope-with-the-use-keyword"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch07-04-bringing-paths-into-scope-with-the-use-keyword.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Bringing Paths Into Scope with the use Keyword ↗</a>.
+Gõ lặp đi lặp lại các đường dẫn dài rất nhanh trở nên cồng kềnh. Từ khóa **`use`** giúp bạn tạo lối tắt (*shortcut*) đưa đường dẫn vào phạm vi hiện tại — tương tự tạo *symbolic link* trên hệ thống tệp.
+
+## Đưa đường dẫn vào phạm vi với từ khóa `use`
+
+Thêm `use crate::front_of_house::hosting;` ở gốc <Term client:load id="crate">crate</Term> giúp `hosting` trở thành định danh hợp lệ trong phạm vi đó (vẫn phải tuân thủ quyền truy cập `pub`):
+
+<RustCodeBlock client:load
+  listing="Listing 7-11" filename="src/lib.rs"
+  caption="Dùng use đưa module hosting vào phạm vi để gọi ngắn gọn hosting::add_to_waitlist()"
+  code={`mod front_of_house {
+    pub mod hosting {
+        pub fn add_to_waitlist() { println!("Khách đã được ghi tên vào hàng chờ."); }
+    }
+}
+
+use crate::front_of_house::hosting;
+
+pub fn eat_at_restaurant() {
+    hosting::add_to_waitlist();
+}
+# fn main() { eat_at_restaurant(); }`}
+/>
+
+Một bẫy rất dễ gặp: `use` **chỉ tạo lối tắt trong đúng phạm vi (scope) chứa nó**, không tự động lan vào các <Term client:load id="module">module</Term> con bên trong! Hãy bấm **Chạy thử** Listing 7-12:
+
+<RustCodeBlock client:load
+  listing="Listing 7-12" filename="src/lib.rs"
+  status="does_not_compile"
+  caption="use đặt bên ngoài không có hiệu lực trong phạm vi riêng của mod customer"
+  code={`mod front_of_house {
+    pub mod hosting { pub fn add_to_waitlist() {} }
+}
+
+use crate::front_of_house::hosting;
+
+mod customer {
+    pub fn eat_at_restaurant() { hosting::add_to_waitlist(); }
+}
+# fn main() {}`}
+/>
+
+Lỗi `E0433: failed to resolve: use of undeclared crate or module 'hosting'` xảy ra vì `mod customer` là phạm vi riêng biệt. Để sửa, chuyển `use` vào trong `mod customer` hoặc gọi `super::hosting::add_to_waitlist()`.
+
+## Tạo đường dẫn `use` chuẩn phong cách Rust (Idiomatic `use` Paths)
+
+Cộng đồng Rust áp dụng hai quy ước nhất quán khi viết `use`:
+
+- **Với hàm (`fn`)**: Đưa **module cha** vào phạm vi (`use crate::front_of_house::hosting;`) để khi gọi `hosting::add_to_waitlist()`, người đọc biết ngay hàm này không phải hàm cục bộ.
+- **Với `struct`, `enum` và các kiểu khác**: Đưa **đầy đủ tới tận tên kiểu**, ví dụ <Term client:load id="hashmap">`HashMap`</Term>:
+
+<RustCodeBlock client:load
+  listing="Listing 7-14" filename="src/main.rs"
+  caption="Đưa thẳng tên kiểu HashMap vào phạm vi theo quy ước idiomatic"
+  code={`use std::collections::HashMap;
+
+fn main() {
+    let mut map = HashMap::new();
+    map.insert(1, 2);
+    println!("Nội dung HashMap: {map:?}");
+}`}
+/>
+
+**Ngoại lệ**: nếu hai module có kiểu trùng tên (như `std::fmt::Result` và `std::io::Result` — hai dạng chuyên biệt của <Term client:load id="result">`Result`</Term>), Rust không cho đưa cả hai tên `Result` vào cùng scope. Khi đó hãy import module cha (`fmt::Result`, `io::Result`) hoặc đổi tên bằng `as`.
+
+## Đặt tên bí danh mới với từ khóa `as`
+
+Từ khóa **`as`** cho phép đặt tên cục bộ mới cho phần tử được đưa vào phạm vi để giải quyết xung đột tên:
+
+<RustCodeBlock client:load
+  listing="Listing 7-15" filename="src/lib.rs"
+  caption="Phân biệt hai kiểu Result bằng tên module cha"
+  code={`use std::fmt;
+use std::io;
+
+pub fn function1() -> fmt::Result { Ok(()) }
+pub fn function2() -> io::Result<()> { Ok(()) }
+# fn main() { assert!(function1().is_ok() && function2().is_ok()); }`}
+/>
+
+<RustCodeBlock client:load
+  listing="Listing 7-16" filename="src/lib.rs"
+  caption="Đặt bí danh IoResult cho std::io::Result"
+  code={`use std::fmt::Result;
+use std::io::Result as IoResult;
+
+pub fn function1() -> Result { Ok(()) }
+pub fn function2() -> IoResult<()> { Ok(()) }
+# fn main() { assert!(function1().is_ok() && function2().is_ok()); }`}
+/>
+
+<Callout type="tip" title="Quy ước Idiomatic use: Hàm thì tới cha, Kiểu thì tới đích">
+  <ul>
+    <li><strong>Hàm (<code>fn</code>)</strong> → <code>use a::b::module;</code> rồi gọi <code>module::ten_ham()</code> để rõ nguồn gốc.</li>
+    <li><strong>Kiểu (<code>struct</code>, <code>enum</code>, <code>trait</code>)</strong> → <code>use a::b::TenKieu;</code> trực tiếp; nếu trùng tên thì giữ module cha hoặc dùng <code>as</code>.</li>
+  </ul>
 </Callout>
 
-## Mục tiêu bài học
+## Tái xuất tên với `pub use` (Re-exporting Names)
 
-Sử dụng use theo quy ước idiomatic, đổi tên với as, tái xuất với pub use và dùng danh sách lồng nhau.
+Tên được đưa vào bằng `use` mặc định là **private** trong phạm vi hiện tại. Kết hợp **`pub use`** giúp bạn vừa dùng ngắn gọn bên trong, vừa **tái xuất (re-export)** thành Public API để mã bên ngoài gọi trực tiếp `restaurant::hosting::add_to_waitlist()` mà không cần quan tâm cấu trúc nội bộ `front_of_house`:
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 7-17" filename="src/lib.rs"
+  caption="pub use tách biệt cấu trúc tổ chức code nội bộ khỏi Public API thân thiện với người dùng"
+  code={`mod front_of_house {
+    pub mod hosting {
+        pub fn add_to_waitlist() { println!("Gọi qua đường dẫn pub use thành công!"); }
+    }
+}
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `use`, `pub use`, `as`, `re-export`, `glob`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+pub use crate::front_of_house::hosting;
 
-## Tài liệu gốc để đối chiếu ngay
+pub fn eat_at_restaurant() { hosting::add_to_waitlist(); }
+# fn main() { eat_at_restaurant(); }`}
+/>
 
-- Trang chính thức của mục này: [Bringing Paths Into Scope with the use Keyword — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch07-04-bringing-paths-into-scope-with-the-use-keyword.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+## Sử dụng các Package bên ngoài (External Packages)
+
+Để dùng một <Term client:load id="package">package</Term> bên ngoài trên `crates.io` (như `rand`), khai báo trong `Cargo.toml` rồi `use` theo tên crate đó. Riêng thư viện chuẩn **`std`** đã đi kèm sẵn với Rust nên không cần khai báo trong `Cargo.toml`, chỉ cần `use std::...;`:
+
+```toml
+# Cargo.toml
+[dependencies]
+rand = "0.8.5"
+```
+
+```rust
+use rand::Rng;
+
+fn main() {
+    let secret_number = rand::thread_rng().gen_range(1..=100);
+    println!("Số bí mật: {secret_number}");
+}
+```
+
+## Rút gọn danh sách `use` dài bằng đường dẫn lồng nhau (Nested Paths)
+
+Listing 7-18 khai báo hai đường dẫn riêng. Listing 7-19 gom tiền tố chung `std` trong ngoặc nhọn.
+
+```rust
+use std::cmp::Ordering;
+use std::io;
+```
+
+```rust
+use std::{cmp::Ordering, io};
+```
+
+Dùng **`self`** để đưa cả `std::io` và `std::io::Write` vào phạm vi bằng `use std::io::{self, Write};`.
+
+## Toán tử Glob (`*`)
+
+Để đưa toàn bộ phần tử công khai trong một đường dẫn vào phạm vi, ta dùng toán tử glob `*`: `use std::collections::*;`.
+
+<Callout type="warning" title="Cẩn trọng với toán tử Glob (*)">
+
+Hãy hạn chế dùng `*` trong mã ứng dụng vì glob làm khó việc truy nguồn tên và có thể gây xung đột. Glob thường dùng để viết test với `use super::*;` ở [Chương 11](/book/ch11-01-writing-tests) hoặc để nạp *prelude*.
+
+</Callout>
+
+<LessonQuiz
+  client:load
+  title="Kiểm tra nhanh Bài 7.4 (Từ khóa use)"
+  questions={[
+    {
+      question: "Vì sao đặt `use crate::front_of_house::hosting;` ở gốc crate rồi gọi `hosting::add_to_waitlist()` bên trong `mod customer { ... }` lại lỗi biên dịch?",
+      options: [
+        "Vì `use` chỉ hoạt động với các crate bên ngoài như `std`",
+        "Vì `use` chỉ có hiệu lực trong đúng phạm vi (scope) chứa nó, không tự động lan vào module con",
+        "Vì `mod customer` thiếu từ khóa `pub`"
+      ],
+      correctIndex: 1,
+      explanation: "Mỗi khối `mod` mở một phạm vi riêng; `use` bên ngoài không tự lan vào bên trong, cần đưa `use` vào trong `mod customer` hoặc dùng `super::hosting`."
+    },
+    {
+      question: "Theo quy ước idiomatic của Rust, cách viết `use` nào được khuyến nghị cho hàm `add_to_waitlist` và kiểu `HashMap`?",
+      options: [
+        "Đưa module cha của hàm vào scope (`use ...::hosting;`) và đưa thẳng tên kiểu vào scope (`use std::collections::HashMap;`)",
+        "Luôn dùng toán tử glob `*` cho cả hai",
+        "Đưa thẳng tên hàm vào scope và chỉ đưa module cha cho `struct`/`enum`"
+      ],
+      correctIndex: 0,
+      explanation: "Đưa module cha cho hàm giúp rõ nguồn gốc khi gọi (`hosting::add_to_waitlist()`), còn đưa trực tiếp tên kiểu cho `struct`/`enum` giúp mã ngắn gọn tự nhiên."
+    },
+    {
+      question: "Từ khóa `pub use` khác `use` thông thường ở điểm nào?",
+      options: [
+        "`pub use` cho phép import cả các hàm private từ module khác",
+        "`pub use` vừa đưa phần tử vào phạm vi hiện tại vừa tái xuất (re-export) nó làm một phần public API cho mã bên ngoài",
+        "`pub use` tự động tải thư viện về từ crates.io"
+      ],
+      correctIndex: 1,
+      explanation: "`pub use` tái xuất một phần tử công khai ra một đường dẫn ngắn gọn, thân thiện hơn cho người dùng thư viện."
+    }
+  ]}
+/>
+
+Ở bài cuối Chương 7 — [7.5 Tách Modules sang nhiều tệp khác nhau](/book/ch07-05-separating-modules-into-different-files) — ta sẽ tách gọn các module của dự án nhà hàng sang nhiều tệp `.rs` theo chuẩn Rust hiện đại.

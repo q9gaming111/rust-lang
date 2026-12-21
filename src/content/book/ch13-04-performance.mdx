@@ -5,28 +5,119 @@ chapterNumber: "13.4"
 track: "performance"
 estimatedMinutes: 6
 summary: "Khái niệm Zero-Cost Abstractions và lý do mã dùng Iterator thường nhanh tương đương hoặc hơn vòng lặp thủ công."
-status: "draft"
-terms: ["iterator"]
+status: "complete"
+terms: ["iterator","zero-cost-abstraction","monomorphization","closure"]
 officialSlug: "ch13-04-performance"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch13-04-performance.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Performance in Loops vs. Iterators ↗</a>.
+Hiệu năng của vòng lặp và iterator phụ thuộc dữ liệu, kiểu mã và chế độ biên dịch. Trước khi chọn cách viết theo tốc độ, hãy bảo đảm hai bản thực hiện cùng công việc và cho cùng kết quả.
+
+## So sánh benchmark vòng for và iterator
+
+Rust Book minh họa truy vấn `the` trên toàn văn `The Adventures of Sherlock Holmes`. Hai phép đo mẫu khoảng 19.6 và 19.2 mili giây cho mỗi lượt. Các số gần nhau trong phép đo đó; chúng không dự đoán mọi máy và mọi dữ liệu.
+
+<RustCodeBlock client:load
+  listing="Kết quả minh họa khi đo Sherlock Holmes"
+  language="text"
+  runnable={false}
+  code={`search bằng vòng for: khoảng 19.6 ms mỗi lượt
+search bằng iterator: khoảng 19.2 ms mỗi lượt`}
+/>
+
+Để tự đo, đọc tệp một lần bên ngoài đoạn định thời để loại I/O. Làm nóng chương trình, chạy nhiều lượt trên cùng đầu vào, giữ cả kết quả để trình tối ưu không bỏ công việc, và so xu hướng qua nhiều lần chạy. `std::hint::black_box` hữu ích trong một phép đo nhỏ.
+
+<RustCodeBlock client:load
+  listing="Đối chiếu hai phép duyệt trên cùng dữ liệu"
+  code={`fn search_for(text: &str, query: &str) -> usize {
+    let mut matches = 0;
+    for line in text.lines() {
+        if line.contains(query) { matches += 1; }
+    }
+    matches
+}
+fn search_iter(text: &str, query: &str) -> usize {
+    text.lines().filter(|line| line.contains(query)).count()
+}
+fn main() {
+    let text = std::hint::black_box("the trail\\nnothing\\nthen we went");
+    let query = std::hint::black_box("the");
+    assert_eq!(search_for(text, query), search_iter(text, query));
+    assert_eq!(search_iter(text, query), 2);
+}`}
+/>
+
+<Callout type="warning" title="Đo thời gian ở chế độ release">
+  Chạy cargo run --release để bật tối ưu hóa phù hợp với bản phát hành. Kết quả debug ưu tiên chẩn đoán, có thể rất khác, và không đủ để kết luận closure hay iterator vốn chậm hơn.
 </Callout>
 
-## Mục tiêu bài học
+## Trừu tượng không chi phí
 
-Khái niệm Zero-Cost Abstractions và lý do mã dùng Iterator thường nhanh tương đương hoặc hơn vòng lặp thủ công.
+<Term client:load id="zero-cost-abstraction">Zero-cost abstraction</Term> diễn đạt mục tiêu không phải trả thêm chi phí chỉ vì chọn lớp trừu tượng. Nhờ <Term client:load id="monomorphization">monomorphization</Term>, compiler có thể biết kiểu closure và adapter, inline bước nhỏ và kết hợp vòng lặp. Không có cam kết mọi pipeline đều nhanh hơn: cấp phát, I/O, kiểu truy cập dữ liệu và nhánh vẫn ảnh hưởng.
 
-## Nội dung trọng tâm sẽ nắm vững
+## Giải phẫu mã bộ giải mã âm thanh
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `performance`, `zero-cost abstraction`, `hieu nang`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+Ví dụ dự đoán mẫu hiện tại bằng 12 mẫu trước đó. `zip` ghép hệ số với mẫu, `map` nhân từng cặp và `sum::<i64>` cộng ở kiểu đủ rộng cho dữ liệu minh họa. Dịch phải theo `qlp_shift` rồi cộng sai phân được lưu trong buffer. Vì xử lý tuần tự, mẫu đã khôi phục có thể phục vụ lần dự đoán tiếp theo.
 
-## Tài liệu gốc để đối chiếu ngay
+<RustCodeBlock client:load
+  listing="Giải mã dự đoán từ 12 mẫu"
+  code={`fn decode(buffer: &mut [i32], coefficients: [i64; 12], qlp_shift: i16) {
+    for i in 12..buffer.len() {
+        let prediction = coefficients.iter()
+            .zip(&buffer[i - 12..i])
+            .map(|(&coefficient, &sample)| coefficient * i64::from(sample))
+            .sum::<i64>() >> qlp_shift;
+        let delta = buffer[i];
+        buffer[i] = prediction as i32 + delta;
+    }
+}
+# fn main() {
+#     let mut buffer = [1; 14];
+#     decode(&mut buffer, [1; 12], 0);
+#     assert_eq!(&buffer[12..], &[13, 25]);
+#     println!("{:?}", &buffer[12..]);
+# }`}
+/>
 
-- Trang chính thức của mục này: [Performance in Loops vs. Iterators — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch13-04-performance.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+### Trải vòng lặp và loại bỏ kiểm tra biên
+
+Độ dài cố định 12 giúp trình tối ưu có cơ hội trải các bước nhân và cộng. Với giới hạn chỉ số chứng minh được, nó có thể bỏ các kiểm tra biên thừa mà vẫn giữ ngữ nghĩa an toàn của Rust. Dữ liệu thực tế phải nằm trong miền giá trị của codec; phép ép và cộng trong ví dụ không phải một API giải mã tổng quát cho đầu vào tùy ý.
+
+<Callout type="concept" title="Tối ưu hóa là kết quả có thể kiểm tra">
+  Mã máy phụ thuộc phiên bản compiler, kiến trúc và cờ biên dịch. Hãy kiểm tra bản release trên mục tiêu thực tế nếu phần này chiếm phần đáng kể trong hồ sơ hiệu năng.
+</Callout>
+
+**Đọc phép đo trước khi kết luận**
+
+Với chương trình tìm kiếm, thời gian đọc tệp có thể lớn hơn phần khác biệt giữa hai bản duyệt. Nếu mục tiêu là đo riêng thuật toán, đặt bước đọc ngoài phép đo. Nếu mục tiêu là độ trễ của công cụ CLI, đo từ lúc khởi chạy và ghi rõ kích thước tệp, mức tối ưu và cách chuyển hướng đầu ra.
+
+Khi xem mã máy, kiểm tra đúng hàm cần đo và tránh kết luận từ một bản thử mà toàn bộ đầu vào đã biết tại lúc biên dịch. Compiler có thể tính trước cả kết quả. Dữ liệu thực hoặc black_box giúp phép thử vẫn đo công việc mong muốn.
+
+Ví dụ đếm dòng ở trên kiểm tra hai cách duyệt có cho cùng kết quả; nó chưa đo thời gian. Khi lập benchmark cho `minigrep`, hãy gọi cả hai phiên bản với cùng chuỗi truy vấn và cùng quy tắc hoa thường. Nếu một bản tạo vector kết quả còn bản kia chỉ đếm, phần chênh lệch sẽ bao gồm chi phí cấp phát và lưu các lát cắt.
+
+## Tổng kết Chương 13
+
+Closure giúp truyền hành vi và bắt giữ dữ liệu. Iterator giúp diễn đạt chuỗi xử lý theo phần tử và chỉ chạy các adapter khi có bước tiêu thụ. Chọn phiên bản rõ ràng rồi đo khi có yêu cầu hiệu năng cụ thể.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Điều gì có thể làm pipeline iterator chạy ngang vòng for?",
+      options: ["Iterator buộc dùng GPU.","Compiler chuyên biệt hóa, inline và bỏ kiểm tra thừa khi đủ thông tin.","Closure bỏ qua Borrow Checker."],
+      correctIndex: 1,
+      explanation: "Đó là cơ hội tối ưu hóa của mã tĩnh, không phải tính chất của mọi chương trình."
+    },
+    {
+      question: "Nên làm gì nếu debug cho thấy iterator chậm hơn?",
+      options: ["Chuyển mọi vòng lặp sang unsafe.","Kết luận iterator luôn chậm hơn.","Đo lại bản release với cùng dữ liệu và xác minh kết quả hai bên."],
+      correctIndex: 2,
+      explanation: "Debug và release có mức tối ưu khác nhau."
+    }
+  ]}
+/>
+
+Tiếp theo là [Chương 14: tìm hiểu thêm về Cargo](/book/ch14-00-more-about-cargo).

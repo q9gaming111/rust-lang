@@ -5,28 +5,234 @@ chapterNumber: "21.3"
 track: "advanced"
 estimatedMinutes: 10
 summary: "Triển khai trait Drop cho ThreadPool để đóng kênh và chờ các luồng Worker hoàn tất công việc trước khi thoát."
-status: "draft"
-terms: ["trait", "drop"]
+status: "complete"
+terms: ["drop","ownership","option","thread-pool","result"]
 officialSlug: "ch21-03-graceful-shutdown-and-cleanup"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 5: Kiến trúc Nâng cao & Dự án Cuối khóa</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch21-03-graceful-shutdown-and-cleanup.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Graceful Shutdown and Cleanup ↗</a>.
+Đích cuối là nhận đúng hai kết nối, hoàn thành các phản hồi, rồi trả điều khiển cho terminal. Ta sẽ dùng <Term client:load id="drop">Drop</Term> của <Term client:load id="thread-pool">ThreadPool</Term> để đóng kênh và chờ các luồng.
+
+## Vấn đề khi dừng server đột ngột
+
+Ctrl+C dừng tiến trình theo cơ chế của hệ điều hành. Yêu cầu đang xử lý có thể mất phản hồi, và các destructor Rust không được bảo đảm chạy trong trường hợp mặc định này. Cảnh báo trường `workers` và `id` chưa được đọc ở bài trước cũng nhắc rằng ta chưa dùng các handle để đợi luồng.
+
+## Triển khai trait Drop trên ThreadPool
+
+### Vì sao không gọi join trực tiếp qua &mut self?
+
+<RustCodeBlock client:load
+  listing="Listing 21-22 · Không thể move JoinHandle qua tham chiếu (E0507)"
+  filename="src/lib.rs"
+  runnable={false}
+  status="does_not_compile"
+  code={`use std::thread::JoinHandle;
+
+struct Worker { thread: JoinHandle<()> }
+struct ThreadPool { workers: Vec<Worker> }
+
+impl Drop for ThreadPool {
+    fn drop(&mut self) {
+        for worker in &mut self.workers {
+            worker.thread.join().unwrap();
+        }
+    }
+}`}
+/>
+
+`JoinHandle::join(self)` tiếp nhận <Term client:load id="ownership">quyền sở hữu</Term> handle. Mượn khả biến một worker cho phép sửa trường, nhưng move handle sẽ để lại một trường trống trong cấu trúc còn sống.
+
+### Rút Worker khỏi Vec bằng drain
+
+<RustCodeBlock client:load
+  listing="Listing 21-23 · Bước trung gian: lấy Worker có sở hữu"
+  filename="src/lib.rs"
+  runnable={false}
+  status="not_desired_behavior"
+  code={`// Bước trung gian trong src/lib.rs: kênh vẫn mở.
+impl Drop for ThreadPool {
+    fn drop(&mut self) {
+        for worker in self.workers.drain(..) {
+            worker.thread.join().unwrap();
+        }
+    }
+}`}
+/>
+
+`drain(..)` lấy từng worker ra và để `Vec` rỗng. Mã phiên bản cũ có thể bọc handle trong `Option` và gọi `take()`. Cả hai giao quyền sở hữu cho `join`; bước này mới giải quyết quyền sở hữu, nên đoạn trung gian vẫn có thể treo khi chờ một worker đang chờ message.
+
+## Báo hiệu các luồng dừng chờ công việc
+
+### Bọc Sender trong Option và đóng trước khi join
+
+<Callout type="warning" title="Đóng Sender trước khi join">
+  Nếu main chờ `join()` lúc còn giữ sender, worker đang ở `recv()` tiếp tục đợi công việc và main cứ chờ worker. Đóng kênh trước để worker có thể tự thoát sau khi xử lý hàng đợi.
 </Callout>
 
-## Mục tiêu bài học
+Bọc sender trong <Term client:load id="option">Option</Term> cho phép `take()` lấy quyền sở hữu và thay thế trường bằng `None`. `drop(self.sender.take())` hủy đầu gửi duy nhất. Trong vòng đời bình thường, `execute` lấy tham chiếu đến `Some(sender)` để gửi job.
 
-Triển khai trait Drop cho ThreadPool để đóng kênh và chờ các luồng Worker hoàn tất công việc trước khi thoát.
+### Thoát Worker::new khi recv trả lỗi
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 21-24 và 21-25 · Đóng sender và bắt RecvError"
+  filename="src/lib.rs"
+  runnable={false}
+  code={`use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 5** (Chương 18 – Chương 21).
-- **Khái niệm & từ khóa chính**: `graceful shutdown`, `drop`, `cleanup`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+type Job = Box<dyn FnOnce() + Send + 'static>;
 
-## Tài liệu gốc để đối chiếu ngay
+pub struct ThreadPool {
+    workers: Vec<Worker>,
+    sender: Option<mpsc::Sender<Job>>,
+}
 
-- Trang chính thức của mục này: [Graceful Shutdown and Cleanup — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch21-03-graceful-shutdown-and-cleanup.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+impl ThreadPool {
+    pub fn new(size: usize) -> Self {
+        assert!(size > 0, "pool needs at least one worker");
+        let (sender, receiver) = mpsc::channel();
+        let receiver = Arc::new(Mutex::new(receiver));
+        let mut workers = Vec::with_capacity(size);
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&receiver)));
+        }
+        Self { workers, sender: Some(sender) }
+    }
+
+    pub fn execute<F>(&self, f: F)
+    where F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+        self.sender.as_ref().unwrap().send(job).unwrap();
+    }
+}
+
+impl Drop for ThreadPool {
+    fn drop(&mut self) {
+        drop(self.sender.take());
+        for worker in self.workers.drain(..) {
+            println!("Shutting down worker {}", worker.id);
+            if worker.thread.join().is_err() {
+                eprintln!("Worker {} panicked", worker.id);
+            }
+        }
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle<()>,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc<Mutex<mpsc::Receiver<Job>>>) -> Self {
+        let thread = thread::spawn(move || loop {
+            let message = receiver.lock().unwrap().recv();
+            match message {
+                Ok(job) => {
+                    println!("Worker {id} got a job; executing.");
+                    job();
+                }
+                Err(_) => {
+                    println!("Worker {id} disconnected; shutting down.");
+                    break;
+                }
+            }
+        });
+        Self { id, thread }
+    }
+}`}
+/>
+
+Giá trị <Term client:load id="result">Result</Term> của `recv` vẫn là `Ok(job)` khi kênh còn việc chờ. Khi không còn sender lẫn job, `recv` trả `Err`. Worker thoát vòng lặp; `join()` trả khi worker đó kết thúc. Nếu xử lý job có panic, bản minh họa ghi nhận lỗi khi join và vẫn chờ các worker còn lại.
+
+<Callout type="concept" title="Dùng vòng đời kênh làm tín hiệu">
+  Đầu gửi cuối cùng đóng là tín hiệu cho toàn bộ worker. Không cần đếm worker để gửi đủ message Terminate; chính kênh bảo đảm giao nốt các job đang chờ.
+</Callout>
+
+<MemoryDiagram variant="graceful-shutdown-flow" caption="Main khép đầu gửi rồi join từng worker; mỗi worker xử lý nốt hàng đợi và thoát khi recv trả Err." />
+
+## Kiểm chứng shutdown với đúng hai kết nối
+
+<RustCodeBlock client:load
+  listing="Listing 21-26 · Nhận hai kết nối rồi chờ các Worker"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use hello::ThreadPool;
+use std::{io, net::{TcpListener, TcpStream}, fs, thread, time::Duration};
+use std::io::{BufRead, BufReader, Read, Write};
+
+fn main() -> io::Result<()> {
+    let port = std::env::var("SERVER_PORT").ok()
+        .and_then(|value| value.parse::<u16>().ok()).unwrap_or(7878);
+    let listener = TcpListener::bind(("127.0.0.1", port))?;
+    println!("Listening on {}", listener.local_addr()?);
+    let pool = ThreadPool::new(4);
+    for stream in listener.incoming().take(2) {
+        let stream = stream?;
+        pool.execute(move || {
+            if let Err(error) = handle_connection(stream) {
+                eprintln!("Connection error: {error}");
+            }
+        });
+    }
+    Ok(())
+}
+
+fn handle_connection(mut stream: TcpStream) -> io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    let reader = BufReader::new(&stream).take(8192);
+    let request_line = reader.lines().next().transpose()?.unwrap_or_default();
+    let (status_line, filename) = match &request_line[..] {
+        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" => {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+    let contents = fs::read_to_string(filename)?;
+    let length = contents.len();
+    write!(stream, "{status_line}\\r\\nContent-Length: {length}\\r\\nContent-Type: text/html; charset=utf-8\\r\\nConnection: close\\r\\n\\r\\n{contents}")
+}`}
+/>
+
+Giữ cả hai tệp HTML từ [bài server đơn luồng](/book/ch21-01-single-threaded) cạnh `Cargo.toml`. Chạy `cargo run`, dùng lần lượt `curl.exe -i http://127.0.0.1:7878/` và `curl.exe -i http://127.0.0.1:7878/khong-co`. Nếu muốn cổng khác, đặt biến `SERVER_PORT`. Sau hai lượt nhận, pool rời phạm vi; main đóng kênh và chờ bốn worker.
+
+Ví dụ một phần log: `Worker 0 got a job; executing.`, `Shutting down worker 0`, `Worker 0 disconnected; shutting down.`. Dòng qua nhiều luồng có thể xen nhau. Điều có thể kiểm chứng là hai phản hồi hoàn tất, mỗi worker ngắt kết nối và tiến trình thoát bình thường.
+
+## Tổng kết Chương 21 và ý tưởng mở rộng
+
+Ta đã nối socket đến closure rồi dùng quyền sở hữu để kiểm soát việc kết thúc. Thử viết kiểm thử tích hợp gọi hai đường dẫn, viết rustdoc cho pool, thêm `build` trả lỗi size và dùng pool cho tác vụ nội bộ khác như xử lý ảnh. Dùng framework HTTP khi cần khả năng giao thức đầy đủ, kiểm soát tài nguyên và vận hành thực tế.
+
+<Callout type="tip" title="Hoàn thành lộ trình 21 chương">
+  Dùng `cargo fmt` và `cargo clippy` cho dự án. Tiếp tục thực hành async với Tokio, Axum hoặc Hyper, và dùng Serde khi cần dữ liệu có cấu trúc.
+</Callout>
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Nếu join trước khi đóng sender, điều gì có thể xảy ra?",
+      options: ["Compiler từ chối mọi deadlock.","Main chờ worker kết thúc trong khi worker chờ sender gửi thêm công việc.","Join tự đóng mọi đầu gửi."],
+      correctIndex: 1,
+      explanation: "Với kênh còn mở và hàng đợi rỗng, recv chờ tiếp."
+    },
+    {
+      question: "Tại sao drain(..) làm join hợp lệ?",
+      options: ["Vec cấm vòng for thông thường trong Drop.","Drain biến join thành một lời gọi mượn.","Drain giao quyền sở hữu từng Worker cho vòng lặp để move handle vào join."],
+      correctIndex: 2,
+      explanation: "join nhận self, do đó cần handle theo giá trị."
+    },
+    {
+      question: "Khi nào Worker nhận dấu hiệu dừng?",
+      options: ["Sau khi đầu gửi cuối cùng đóng và các job chờ đã được nhận, recv trả Err.","Hệ điều hành gây panic trong từng worker.","Ngay khi một job đầu tiên thành công."],
+      correctIndex: 0,
+      explanation: "Worker khớp Err và thoát vòng lặp."
+    }
+  ]}
+/>

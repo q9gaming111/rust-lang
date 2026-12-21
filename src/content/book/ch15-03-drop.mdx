@@ -5,28 +5,122 @@ chapterNumber: "15.3"
 track: "performance"
 estimatedMinutes: 8
 summary: "Tự động giải phóng tài nguyên RAII khi biến rời khỏi phạm vi và giải phóng sớm bằng std::mem::drop."
-status: "draft"
-terms: ["trait", "drop"]
+status: "complete"
+terms: ["drop","raii","ownership","smart-pointer"]
 officialSlug: "ch15-03-drop"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch15-03-drop.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Running Code on Cleanup with the Drop Trait ↗</a>.
+Tài nguyên như tệp, mutex guard và vùng cấp phát cần được trả lại đúng lúc. Trait <Term client:load id="drop">Drop</Term> cho phép kiểu đặt logic dọn dẹp tại lúc Rust kết thúc quyền sở hữu.
+
+## Triển khai Drop để tự động dọn dẹp
+
+Khi giá trị rời phạm vi, Rust gọi destructor và dọn các trường của nó. Ta viết `fn drop(&mut self)` để quan sát, hoặc để sắp xếp công việc kết thúc tài nguyên. Mẫu <Term client:load id="raii">RAII</Term> gắn thời điểm giữ tài nguyên với thời gian sống của giá trị sở hữu.
+
+<RustCodeBlock client:load
+  listing="Listing 15-14"
+  code={`struct CustomSmartPointer { data: String }
+impl Drop for CustomSmartPointer {
+    fn drop(&mut self) {
+        println!("Dọn {}", self.data);
+    }
+}
+fn main() {
+    let _c = CustomSmartPointer { data: "c".into() };
+    let _d = CustomSmartPointer { data: "d".into() };
+    println!("Tạo xong c và d");
+}`}
+/>
+
+## Thứ tự gọi Drop trong phạm vi
+
+Các biến cục bộ của cùng một phạm vi thường bị hủy theo thứ tự ngược với khai báo, nên d đi trước c. Khi dùng một khối con, các biến khối con được dọn khi khối đó kết thúc. Các field của struct có thứ tự hủy riêng theo khai báo, vì vậy không áp dụng máy móc quy tắc biến cục bộ cho field.
+
+<RustCodeBlock client:load
+  listing="Dòng thời gian Listing 15-14"
+  language="text"
+  runnable={false}
+  code={`Tạo xong c và d
+Dọn d
+Dọn c`}
+/>
+
+<Callout type="tip" title="Giới hạn thời gian giữ tài nguyên bằng khối">
+  Dùng một cặp ngoặc khối để cho thấy guard chỉ được giữ trong vài dòng. Sau khối, tài nguyên có thể được phần mã khác lấy mà không cần tự gọi destructor.
 </Callout>
 
-## Mục tiêu bài học
+## Giải phóng sớm bằng std::mem::drop
 
-Tự động giải phóng tài nguyên RAII khi biến rời khỏi phạm vi và giải phóng sớm bằng std::mem::drop.
+Rust cấm gọi trực tiếp `c.drop()` vì biến có thể vẫn được xem là hợp lệ và có nguy cơ bị hủy lại khi ra khỏi phạm vi. Dùng hàm `std::mem::drop(c)` để chuyển giá trị đi và kết thúc quyền của biến.
 
-## Nội dung trọng tâm sẽ nắm vững
+<RustCodeBlock client:load
+  listing="Listing 15-15"
+  status="does_not_compile"
+  code={`struct CustomSmartPointer { data: String }
+impl Drop for CustomSmartPointer {
+    fn drop(&mut self) {
+        println!("Dọn {}", self.data);
+    }
+}
+fn main() {
+    let mut c = CustomSmartPointer { data: "c".into() };
+    c.drop();
+}`}
+/>
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `drop`, `raii`, `cleanup`, `destructor`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<RustCodeBlock client:load
+  listing="Listing 15-16"
+  code={`struct CustomSmartPointer { data: String }
+impl Drop for CustomSmartPointer {
+    fn drop(&mut self) {
+        println!("Dọn {}", self.data);
+    }
+}
+fn main() {
+    let c = CustomSmartPointer { data: "c".into() };
+    let _d = CustomSmartPointer { data: "d".into() };
+    drop(c);
+    println!("Tiếp tục làm việc");
+}`}
+/>
 
-## Tài liệu gốc để đối chiếu ngay
+`drop` của prelude là một hàm nhận đối số theo giá trị. Sau khi gọi với một kiểu không Copy, c hết quyền sử dụng. Nếu truyền một tham chiếu, chỉ giá trị tham chiếu bị tiêu thụ; chủ sở hữu dữ liệu vẫn tồn tại. Vì thế khi cần thả khóa hãy drop guard, không drop `&guard`.
 
-- Trang chính thức của mục này: [Running Code on Cleanup with the Drop Trait — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch15-03-drop.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+<Callout type="warning" title="Cleanup phụ thuộc cách tiến trình dừng">
+  RAII dọn tài nguyên trong luồng thoát phạm vi thông thường hoặc unwind. abort và process::exit có thể bỏ qua destructor cục bộ. Đừng dựa vào Drop để cam kết dữ liệu đã ghi khi bị dừng đột ngột.
+</Callout>
+
+**Thực hành dự đoán thứ tự**. Tạo c trước khối, d trong khối, s sau khối. Dự đoán chuỗi log khi để Rust dọn tự nhiên, rồi chèn `drop(c)` ngay trước khi tạo s và so sánh. Thay `drop(c)` bằng `drop(&c)` để thấy quyền sở hữu vẫn ở biến c; compiler có thể cảnh báo phép drop tham chiếu không dọn dữ liệu.
+
+**Khi dọn dẹp cũng có thể lỗi**. Hàm `Drop::drop` trả `()`, nên nơi gọi không nhận được lỗi như khi gọi `close() -> Result<_, _>`. Với thao tác như flush bộ đệm mà kết quả quan trọng, cung cấp bước hoàn tất tường minh để người dùng xử lý lỗi, rồi dùng Drop cho phần dọn tài nguyên còn lại.
+
+Khi một thao tác đang unwind do panic, việc gây thêm panic trong destructor có thể làm tiến trình kết thúc. Hãy chọn cách báo lỗi phù hợp bên ngoài destructor nếu chương trình cần khôi phục và tiếp tục.
+
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "c rồi d được khai báo cùng scope, thứ tự drop thường là gì?",
+      options: ["d rồi c.","c rồi d.","Luôn ngẫu nhiên."],
+      correctIndex: 0,
+      explanation: "Biến cục bộ bị hủy ngược thứ tự khai báo."
+    },
+    {
+      question: "Làm sao hủy c trước khi ra khỏi scope?",
+      options: ["c.drop()","drop(c)","drop(&c)"],
+      correctIndex: 1,
+      explanation: "drop(c) nhận quyền sở hữu."
+    },
+    {
+      question: "Rust gọi Drop cho biến cục bộ khi process::exit không?",
+      options: ["Luôn gọi.","Chỉ khi release.","Không bảo đảm, hàm exit không unwind stack."],
+      correctIndex: 2,
+      explanation: "Dọn qua RAII gắn với cách thoát phạm vi."
+    }
+  ]}
+/>
+
+Tiếp theo, [chia sẻ quyền sở hữu trong một luồng](/book/ch15-04-rc).

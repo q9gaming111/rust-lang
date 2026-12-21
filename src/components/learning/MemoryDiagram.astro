@@ -1,5 +1,5 @@
 ---
-export type MemoryVariant = 'string-basic' | 'move' | 'clone' | 'slice';
+export type MemoryVariant = 'string-basic' | 'move' | 'clone' | 'slice' | 'struct-partial-move' | 'enum-tagged-union' | 'vec-reallocation' | 'string-utf8-vn' | 'hashmap-ownership' | 'monomorphization' | 'lifetime-dangling' | 'lifetime-overlap' | 'closure-capture' | 'iterator-pipeline' | 'box-cons' | 'deref-coercion' | 'rc-shared' | 'refcell-runtime' | 'reference-cycle-weak' | 'mpsc-channel' | 'arc-mutex' | 'concurrency-vs-parallelism' | 'pin-self-ref' | 'trait-object-vtable' | 'raw-pointer-layout' | 'dst-fat-pointer' | 'threadpool-architecture' | 'graceful-shutdown-flow';
 
 interface Props {
   variant: MemoryVariant;
@@ -14,9 +14,71 @@ const DEFAULT_TITLES: Record<MemoryVariant, string> = {
   move: 'Cơ chế Move (let s2 = s1): s1 bị vô hiệu hóa, chỉ s2 sở hữu vùng nhớ Heap',
   clone: 'Cơ chế Clone (let s2 = s1.clone()): Nhân bản sâu cả dữ liệu trên Heap',
   slice: 'Cấu trúc String Slice (let world = &s[6..11]): Trỏ thẳng vào phần giữa Heap',
+  'struct-partial-move':
+    'Partial Move với Struct Update Syntax (..user1): Copy trường Stack, Move trường Heap',
+  'enum-tagged-union':
+    'Bố cục Tagged Union của Enum (Discriminant + Payload) và tối ưu hóa Niche của Option<&T>',
+  'vec-reallocation':
+    'Cấp phát lại Heap của Vec<T> khi push() đầy capacity — lý do Borrow Checker chặn &v[0]',
+  'string-utf8-vn':
+    'Chuỗi tiếng Việt "Việt" trong UTF-8: 6 Bytes (u8) vs. 4 Ký tự Unicode (char) vs. 4 Grapheme',
+  'hashmap-ownership':
+    'Quyền sở hữu của HashMap<String, i32>: Key String bị Move vào bảng băm, Value i32 được Copy',
+  monomorphization:
+    'Quá trình Monomorphization của Option<T> lúc biên dịch — 0 chi phí runtime',
+  'lifetime-dangling':
+    "Borrow Checker so sánh khoảng vòng đời 'a và 'b để chặn Dangling Reference",
+  'lifetime-overlap':
+    "Vòng đời trả về 'a của longest<'a> luôn bằng phần giao (ngắn hơn) giữa x và y",
+  'closure-capture':
+    'Ba cơ chế bắt giữ môi trường của Closure trên Stack & Heap: &T (Fn), &mut T (FnMut), move (FnOnce)',
+  'iterator-pipeline':
+    'Đường ống Lazy Evaluation của Iterator (.iter → .map → .filter → .collect)',
+  'box-cons':
+    'So sánh bố cục bộ nhớ: Cons(i32, List) đệ quy vô hạn vs. Cons(i32, Box<List>) hữu hạn',
+  'deref-coercion':
+    'Chuỗi Deref Coercion tại thời điểm biên dịch: &MyBox<String> → &String → &str',
+  'rc-shared':
+    'Chia sẻ sở hữu với Rc<T>: b và c cùng trỏ tới danh sách a trên Heap qua strong_count',
+  'refcell-runtime':
+    'Cơ chế theo dõi mượn lúc chạy của RefCell<T> (borrow_flag + Ref / RefMut)',
+  'reference-cycle-weak':
+    'Phá vỡ vòng tham chiếu: Rc ⇄ Rc gây Memory Leak vs. Rc (Cha→Con) + Weak (Con→Cha)',
+  'mpsc-channel':
+    'Mô hình kênh MPSC (Multiple Producer, Single Consumer) kèm chuyển quyền sở hữu (Move)',
+  'arc-mutex':
+    'Kiến trúc Arc<Mutex<i32>>: Nhiều luồng cùng sở hữu, chỉ 1 luồng giữ MutexGuard lúc chạy',
+  'concurrency-vs-parallelism':
+    'Phân biệt Đồng thời (Concurrency), Song song (Parallelism) và Song song bán phần',
+  'pin-self-ref':
+    'Vì sao Future cần Pin: Cấu trúc tự tham chiếu khi Move vs. Ghim an toàn bằng Pin<Box<F>>',
+  'trait-object-vtable':
+    'Cấu trúc Vec<Box<dyn Draw>>: Fat Pointer (data_ptr + vtable_ptr) và bảng điều phối động Vtable',
+  'raw-pointer-layout':
+    'So sánh Safe Rust vs. Raw Pointers (*const T / *mut T) và phân tách lát cắt split_at_mut',
+  'dst-fat-pointer':
+    'So sánh kích thước trên Stack (64-bit): Thin Pointer (8B) vs. Slice & Trait Object Fat Pointer (16B)',
+  'threadpool-architecture':
+    'Kiến trúc ThreadPool đa luồng: Main Thread → Channel Queue → Arc<Mutex<Receiver>> → Worker 0..3',
+  'graceful-shutdown-flow':
+    'Trình tự 4 bước Graceful Shutdown trong Drop::drop(&mut ThreadPool)',
+};
+
+const EYEBROW_LABELS: Partial<Record<MemoryVariant, string>> = {
+  monomorphization: 'Sơ đồ Biên dịch (Compile-time Monomorphization)',
+  'lifetime-dangling': 'Sơ đồ Vòng đời (Borrow Checker Lifetimes)',
+  'lifetime-overlap': 'Sơ đồ Vòng đời (Lifetime Overlap)',
+  'iterator-pipeline': 'Sơ đồ Luồng dữ liệu (Lazy Evaluation)',
+  'deref-coercion': 'Sơ đồ Ép kiểu Lúc biên dịch (Deref Coercion)',
+  'mpsc-channel': 'Sơ đồ Đa luồng & Truyền thông điệp (MPSC)',
+  'concurrency-vs-parallelism': 'Sơ đồ Trục thời gian (Concurrency vs. Parallelism)',
+  'threadpool-architecture': 'Sơ đồ Kiến trúc Đa luồng (ThreadPool)',
+  'graceful-shutdown-flow': 'Sơ đồ Trình tự Dọn dẹp (RAII Drop Flow)',
 };
 
 const heading = title ?? DEFAULT_TITLES[variant];
+const eyebrow = EYEBROW_LABELS[variant] ?? 'Sơ đồ Bộ nhớ (Stack → Heap)';
+
 const helloBytes = ['h', 'e', 'l', 'l', 'o'];
 const helloWorldCells = ['h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'].map(
   (ch, idx) => ({
@@ -25,6 +87,28 @@ const helloWorldCells = ['h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'].
     inSlice: idx >= 6 && idx <= 10,
   })
 );
+
+const vietBytes = [
+  { idx: 0, hex: '0x56', label: "'V'", multi: false, danger: false },
+  { idx: 1, hex: '0x69', label: "'i'", multi: false, danger: false },
+  { idx: 2, hex: '0xE1', label: "'ệ' [1/3]", multi: true, danger: false },
+  { idx: 3, hex: '0xBB', label: "'ệ' [2/3]", multi: true, danger: true },
+  { idx: 4, hex: '0x87', label: "'ệ' [3/3]", multi: true, danger: false },
+  { idx: 5, hex: '0x74', label: "'t'", multi: false, danger: false },
+];
+
+const vietChars = [
+  { idx: 0, ch: "'V'", scalar: 'U+0056', bytes: '1 byte' },
+  { idx: 1, ch: "'i'", scalar: 'U+0069', bytes: '1 byte' },
+  { idx: 2, ch: "'ệ'", scalar: 'U+1EC7', bytes: '3 bytes' },
+  { idx: 3, ch: "'t'", scalar: 'U+0074', bytes: '1 byte' },
+];
+
+const splitSliceCells = [1, 2, 3, 4, 5, 6].map((val, idx) => ({
+  val,
+  idx,
+  isLeft: idx < 3,
+}));
 ---
 
 <figure
@@ -33,12 +117,16 @@ const helloWorldCells = ['h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'].
 >
   <div class="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
     <div class="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-      Sơ đồ Bộ nhớ (Stack → Heap)
+      {eyebrow}
     </div>
     <div class="mt-0.5 text-sm font-bold text-[var(--text-primary)]">{heading}</div>
   </div>
 
   <div class="p-4 sm:p-6">
+    {/* =====================================================================
+        CHƯƠNG 4 (4 VARIANT GỐC — GIỮ TƯƠNG THÍCH NGƯỢC 100%)
+       ===================================================================== */}
+
     {variant === 'string-basic' && (
       <div class="grid grid-cols-1 gap-6 md:grid-cols-[1fr_auto_1fr] md:items-center">
         <!-- Stack -->
@@ -217,6 +305,1459 @@ const helloWorldCells = ['h', 'e', 'l', 'l', 'o', ' ', 'w', 'o', 'r', 'l', 'd'].
               </div>
             ))}
           </div>
+        </div>
+      </div>
+    )}
+
+    {/* =====================================================================
+        CHƯƠNG 5–9 (5 VARIANT MỚI)
+       ===================================================================== */}
+
+    {variant === 'struct-partial-move' && (
+      <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1.2fr_auto_1fr] lg:items-center">
+        <div class="space-y-3">
+          <div class="rounded-xl border border-dashed border-[var(--warning)]/60 bg-[var(--bg-surface)] p-3.5">
+            <div class="mb-2 flex items-center justify-between gap-2 text-xs font-bold">
+              <span class="text-[var(--warning)]">STACK · user1 (Partial Move)</span>
+              <span class="rounded bg-[var(--warning-soft)] px-1.5 py-0.5 text-[10px] text-[var(--warning)]">
+                Không dùng trọn vẹn
+              </span>
+            </div>
+            <div class="overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] font-mono text-xs">
+              <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5">
+                <span class="text-[var(--text-secondary)]">active: bool</span>
+                <span class="font-semibold text-[var(--info)]">true (Copy ✓)</span>
+              </div>
+              <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5">
+                <span class="text-[var(--text-secondary)]">sign_in_count: u64</span>
+                <span class="font-semibold text-[var(--info)]">1 (Copy ✓)</span>
+              </div>
+              <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5">
+                <span class="text-[var(--success)]">email: String</span>
+                <span class="font-semibold text-[var(--success)]">0x7a20 (Vẫn đọc được ✓)</span>
+              </div>
+              <div class="flex items-center justify-between bg-[var(--danger-soft)]/50 px-3 py-1.5">
+                <span class="line-through text-[var(--danger)]">username: String</span>
+                <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--danger)]">
+                  Moved!
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border-2 border-[var(--success)]/60 bg-[var(--bg-surface)] p-3.5">
+            <div class="mb-2 flex items-center justify-between gap-2 text-xs font-bold">
+              <span class="text-[var(--success)]">STACK · user2 = User {'{ email: new, ..user1 }'}</span>
+              <span class="rounded bg-[var(--success-soft)] px-1.5 py-0.5 text-[10px] text-[var(--success)]">
+                Hợp lệ 100%
+              </span>
+            </div>
+            <div class="overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] font-mono text-xs">
+              <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5">
+                <span>active / sign_in_count</span>
+                <span class="text-[var(--info)]">true / 1 (đã Copy)</span>
+              </div>
+              <div class="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-1.5">
+                <span class="font-semibold text-[var(--accent)]">email: String</span>
+                <span>0x8b40 (Heap mới)</span>
+              </div>
+              <div class="flex items-center justify-between px-3 py-1.5">
+                <span class="font-semibold text-[var(--success)]">username: String</span>
+                <span>0x7a10 (nhận từ user1)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center font-mono text-xs font-bold text-[var(--accent)]">
+          <span class="hidden lg:inline">── ptr ──▶</span>
+          <span class="lg:hidden">↓ Con trỏ String trỏ tới Heap ↓</span>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="rounded-xl border border-[var(--success)]/45 bg-[var(--success-soft)]/50 p-3 font-mono text-xs">
+            <div class="flex items-center justify-between text-[11px] font-bold text-[var(--success)]">
+              <span>HEAP · 0x7a20 (user1.email)</span>
+              <span>Sở hữu: user1</span>
+            </div>
+            <div class="mt-1 rounded bg-[var(--bg-page)] px-2.5 py-1.5 border border-[var(--border-subtle)] text-[var(--text-primary)]">
+              "an@example.com"
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/50 p-3 font-mono text-xs">
+            <div class="flex items-center justify-between text-[11px] font-bold text-[var(--accent)]">
+              <span>HEAP · 0x7a10 (username cũ)</span>
+              <span>Chủ mới: user2</span>
+            </div>
+            <div class="mt-1 rounded bg-[var(--bg-page)] px-2.5 py-1.5 border border-[var(--border-subtle)] text-[var(--text-primary)]">
+              "an_rustacean"
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--info)]/40 bg-[var(--info-soft)]/60 p-3 font-mono text-xs">
+            <div class="flex items-center justify-between text-[11px] font-bold text-[var(--info)]">
+              <span>HEAP · 0x8b40 (user2.email)</span>
+              <span>Sở hữu: user2</span>
+            </div>
+            <div class="mt-1 rounded bg-[var(--bg-page)] px-2.5 py-1.5 border border-[var(--border-subtle)] text-[var(--text-primary)]">
+              "moi@example.com"
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'enum-tagged-union' && (
+      <div class="space-y-4">
+        <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <span class="text-[var(--info)]">STACK · Bố cục Tagged Union của enum Message</span>
+            <span class="font-mono text-[11px] text-[var(--text-muted)]">
+              Minh họa khái niệm trên hệ 64 bit
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 font-mono text-xs">
+              <div class="mb-1.5 font-bold text-[var(--text-primary)]">Message::Quit</div>
+              <div class="flex gap-1">
+                <span class="rounded bg-[var(--info-soft)] px-2 py-1 font-bold text-[var(--info)]">Tag=0</span>
+                <span class="flex-1 rounded border border-dashed border-[var(--border-subtle)] px-2 py-1 text-center text-[var(--text-muted)]">
+                  Không có payload
+                </span>
+              </div>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 font-mono text-xs">
+              <div class="mb-1.5 font-bold text-[var(--text-primary)]">Message::Move {'{ x: 10, y: 20 }'}</div>
+              <div class="flex gap-1">
+                <span class="rounded bg-[var(--info-soft)] px-2 py-1 font-bold text-[var(--info)]">Tag=1</span>
+                <span class="rounded bg-[var(--accent-soft)] px-2 py-1 font-semibold text-[var(--accent)]">x:10 | y:20 (8B)</span>
+                <span class="flex-1 rounded border border-dashed border-[var(--border-subtle)] px-1.5 py-1 text-center text-[var(--text-muted)]">
+                  Pad
+                </span>
+              </div>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 font-mono text-xs">
+              <div class="mb-1.5 font-bold text-[var(--text-primary)]">Message::ChangeColor(255, 0, 128)</div>
+              <div class="flex gap-1">
+                <span class="rounded bg-[var(--info-soft)] px-2 py-1 font-bold text-[var(--info)]">Tag=3</span>
+                <span class="rounded bg-[var(--accent-soft)] px-2 py-1 font-semibold text-[var(--accent)]">r, g, b (12B)</span>
+                <span class="flex-1 rounded border border-dashed border-[var(--border-subtle)] px-1.5 py-1 text-center text-[var(--text-muted)]">
+                  Pad
+                </span>
+              </div>
+            </div>
+
+            <div class="rounded-lg border-2 border-[var(--accent-border)] bg-[var(--bg-page)] p-2.5 font-mono text-xs">
+              <div class="mb-1.5 font-bold text-[var(--accent)]">Message::Write(String) — Lớn nhất</div>
+              <div class="flex gap-1">
+                <span class="rounded bg-[var(--info-soft)] px-2 py-1 font-bold text-[var(--info)]">Tag=2</span>
+                <span class="flex-1 rounded bg-[var(--accent-soft)] px-2 py-1 font-semibold text-[var(--accent)]">
+                  ptr | len | cap (24B)
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-xs text-[var(--text-secondary)]">
+          Tag giúp phân biệt các biến thể và payload chứa dữ liệu của biến thể đang dùng.
+          Bố cục thực tế phụ thuộc vào căn chỉnh và cách trình biên dịch biểu diễn enum.
+        </p>
+        <div class="rounded-xl border border-[var(--success)]/45 bg-[var(--success-soft)]/50 p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--success)]">
+            <span>Tối ưu hóa Niche (Null Pointer Optimization)</span>
+            <span class="font-mono text-[11px]">
+              {'size_of::<Option<&T>>() = size_of::<&T>() = 8 byte (T: Sized)'}
+            </span>
+          </div>
+          <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 font-mono text-xs">
+            <div class="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-1.5">
+              <span class="font-semibold text-[var(--success)]">Some(&amp;val)</span>
+              <span>0x7f01 (địa chỉ khác 0)</span>
+            </div>
+            <div class="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-1.5">
+              <span class="font-semibold text-[var(--text-muted)]">None</span>
+              <span>0x0000 (tận dụng giá trị con trỏ null)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'vec-reallocation' && (
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {/* Before push */}
+          <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5">
+            <div class="mb-2 flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--info)]">1. Trước v.push(6) — Đầy capacity</span>
+              <span class="font-mono text-[11px] text-[var(--text-muted)]">len: 5 · cap: 5</span>
+            </div>
+            <div class="space-y-2 font-mono text-xs">
+              <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] px-3 py-1.5">
+                <strong class="text-[var(--info)]">v</strong>: ptr = <strong>0x1000</strong> · len = 5 · cap = 5
+              </div>
+              <div class="rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-3 py-1.5">
+                <strong class="text-[var(--accent)]">first = &amp;v[0]</strong> → trỏ tới <strong>0x1000</strong>
+              </div>
+              <div class="rounded-lg border border-[var(--info)]/35 bg-[var(--info-soft)]/50 p-2">
+                <div class="mb-1 text-[10px] font-bold text-[var(--info)]">HEAP cũ · 0x1000 (cap = 5)</div>
+                <div class="grid grid-cols-5 gap-1 text-center">
+                  {[1, 2, 3, 4, 5].map((n, i) => (
+                    <span
+                      class:list={[
+                        'rounded border py-1 font-bold',
+                        i === 0
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-page)]',
+                      ]}
+                    >
+                      {n}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* After push */}
+          <div class="rounded-xl border border-[var(--danger)]/50 bg-[var(--bg-surface)] p-3.5">
+            <div class="mb-2 flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--danger)]">2. Giả sử v.push(6) dời vùng nhớ</span>
+              <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 text-[10px] text-[var(--danger)]">
+                Bị chặn E0502
+              </span>
+            </div>
+            <div class="space-y-2 font-mono text-xs">
+              <div class="rounded-lg border border-dashed border-[var(--danger)] bg-[var(--danger-soft)]/60 px-3 py-1.5 text-[var(--danger)]">
+                <strong>first</strong> vẫn trỏ 0x1000 (đã giải phóng → Dangling!)
+              </div>
+              <div class="rounded-lg border border-[var(--success)]/50 bg-[var(--success-soft)]/50 p-2">
+                <div class="mb-1 text-[10px] font-bold text-[var(--success)]">
+                  HEAP mới · 0x2000 (len = 6, ví dụ cap = 10)
+                </div>
+                <div class="grid grid-cols-10 gap-1 text-center text-[11px]">
+                  {[1, 2, 3, 4, 5, 6, '_', '_', '_', '_'].map((n) => (
+                    <span class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] py-1 font-bold">
+                      {n}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div class="text-[11px] font-sans text-[var(--text-secondary)]">
+                Borrow Checker cấm mượn khả biến <code>v.push(6)</code> khi tham chiếu bất biến <code>first</code> còn hiệu lực.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'string-utf8-vn' && (
+      <div class="space-y-4">
+        {/* Layer 1: Bytes */}
+        <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/35 p-3.5">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <span class="text-[var(--accent)]">
+              1. Tầng Bytes (u8) trên Heap — <code>"Việt".len() == 6</code>
+            </span>
+            <span class="rounded bg-[var(--danger-soft)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--danger)]">
+              &amp;s[0..3] → panic! cắt ngang chữ 'ệ'
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 sm:grid-cols-6 font-mono text-xs">
+            {vietBytes.map((b) => (
+              <div
+                class:list={[
+                  'flex flex-col items-center rounded-lg border px-1.5 py-2 text-center',
+                  b.danger
+                    ? 'border-2 border-[var(--danger)] bg-[var(--danger-soft)] text-[var(--danger)]'
+                    : b.multi
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-page)] text-[var(--text-primary)]',
+                ]}
+              >
+                <span class="text-[10px] opacity-80">byte [{b.idx}]</span>
+                <span class="mt-0.5 font-bold">{b.hex}</span>
+                <span class="mt-0.5 text-[10px]">{b.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Layer 2 & 3: Scalar values & Grapheme clusters */}
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="rounded-xl border border-[var(--info)]/40 bg-[var(--bg-surface)] p-3.5">
+            <div class="mb-2 flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--info)]">2. Unicode Scalar Values (.chars())</span>
+              <span class="font-mono text-[11px] text-[var(--info)]">4 phần tử</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 font-mono text-xs text-center">
+              {vietChars.map((c) => (
+                <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] py-2 px-1">
+                  <div class="text-sm font-bold text-[var(--text-primary)]">{c.ch}</div>
+                  <div class="text-[10px] text-[var(--info)]">{c.scalar}</div>
+                  <div class="text-[10px] text-[var(--text-muted)]">{c.bytes}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--success)]/40 bg-[var(--bg-surface)] p-3.5">
+            <div class="mb-2 flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--success)]">3. Grapheme Clusters (Chữ cái mắt thấy)</span>
+              <span class="font-mono text-[11px] text-[var(--success)]">4 cụm chữ</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 font-mono text-xs text-center">
+              {['V', 'i', 'ệ', 't'].map((g) => (
+                <div class="rounded-lg border border-[var(--success)]/35 bg-[var(--success-soft)]/50 py-2.5 text-sm font-bold text-[var(--text-primary)]">
+                  "{g}"
+                </div>
+              ))}
+            </div>
+            <p class="mt-2 text-[11px] text-[var(--text-secondary)]">
+              Ở dạng chuẩn hóa NFD, cụm chữ <strong>"ệ"</strong> gồm 3 <code>char</code>: <code>e</code>, dấu nặng và dấu mũ. Có thể dùng crate <code>unicode-segmentation</code> để tách cụm chữ.
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'hashmap-ownership' && (
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-[1fr_auto_1.2fr] md:items-center">
+        <div class="space-y-3">
+          <div class="rounded-xl border border-dashed border-[var(--danger)]/55 bg-[var(--danger-soft)]/50 p-3">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="line-through text-[var(--danger)]">STACK · field_name: String</span>
+              <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 text-[10px] text-[var(--danger)]">
+                Moved!
+              </span>
+            </div>
+            <div class="mt-1 font-mono text-[11px] text-[var(--text-muted)]">
+              "Đội Xanh" đã chuyển quyền sở hữu vào map
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--info)]/50 bg-[var(--bg-surface)] p-3">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--info)]">STACK · score: i32</span>
+              <span class="rounded bg-[var(--info-soft)] px-1.5 py-0.5 text-[10px] text-[var(--info)]">
+                Copy ✓
+              </span>
+            </div>
+            <div class="mt-1 font-mono text-xs text-[var(--text-primary)]">
+              score = <strong>10</strong> (vẫn dùng bình thường sau insert)
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-center font-mono text-xs font-bold text-[var(--accent)]">
+          <span class="hidden md:inline">── insert() ──▶</span>
+          <span class="md:hidden">↓ map.insert(field_name, score) ↓</span>
+        </div>
+
+        <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/45 p-3.5">
+          <div class="mb-2 flex items-center justify-between text-xs font-bold">
+            <span class="text-[var(--accent)]">HEAP · HashMap&lt;String, i32&gt;</span>
+            <span class="font-mono text-[11px] text-[var(--text-muted)]">hash(key) → bucket</span>
+          </div>
+          <div class="overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] font-mono text-xs">
+            <div class="grid grid-cols-[1.2fr_0.8fr] border-b border-[var(--border-subtle)] bg-[var(--bg-surface-2)]/60 px-3 py-1.5 font-semibold text-[var(--text-muted)]">
+              <span>Key (Sở hữu String)</span>
+              <span>Value (Bản sao i32)</span>
+            </div>
+            <div class="grid grid-cols-[1.2fr_0.8fr] border-b border-[var(--border-subtle)] px-3 py-2">
+              <span class="font-bold text-[var(--accent)]">"Đội Xanh"</span>
+              <span class="font-bold text-[var(--success)]">10</span>
+            </div>
+            <div class="grid grid-cols-[1.2fr_0.8fr] px-3 py-2">
+              <span class="font-bold text-[var(--accent)]">"Đội Vàng"</span>
+              <span class="font-bold text-[var(--success)]">50</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* =====================================================================
+        CHƯƠNG 10–13 (5 VARIANT MỚI)
+       ===================================================================== */}
+
+    {variant === 'monomorphization' && (
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-[1fr_auto_1.15fr] md:items-center">
+        <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5">
+          <div class="mb-2 text-xs font-bold text-[var(--info)]">MÃ NGUỒN · Viết 1 lần (Generic)</div>
+          <div class="space-y-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3 font-mono text-xs">
+            <div class="font-bold text-[var(--accent)]">{'enum Option<T> { Some(T), None }'}</div>
+            <div class="border-t border-[var(--border-subtle)] pt-1.5 text-[var(--text-secondary)]">
+              let integer = <strong>Some(5_i32)</strong>;
+            </div>
+            <div class="text-[var(--text-secondary)]">
+              let float = <strong>Some(5.0_f64)</strong>;
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center justify-center gap-1 font-mono text-xs font-bold text-[var(--accent)]">
+          <span class="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[10px]">
+            rustc compile
+          </span>
+          <span class="hidden md:inline">──────▶</span>
+          <span class="md:hidden">↓</span>
+          <span class="text-[10px] text-[var(--success)]">0 chi phí runtime</span>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="rounded-xl border border-[var(--success)]/45 bg-[var(--success-soft)]/45 p-3 font-mono text-xs">
+            <div class="flex items-center justify-between font-bold text-[var(--success)]">
+              <span>enum Option_i32</span>
+              <span class="text-[10px]">Stack: 8 bytes</span>
+            </div>
+            <div class="mt-1 text-[var(--text-primary)]">{'Some(i32) | None'}</div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--compare)]/45 bg-[var(--compare-soft)]/50 p-3 font-mono text-xs">
+            <div class="flex items-center justify-between font-bold text-[var(--compare)]">
+              <span>enum Option_f64</span>
+              <span class="text-[10px]">Stack: 16 bytes</span>
+            </div>
+            <div class="mt-1 text-[var(--text-primary)]">{'Some(f64) | None'}</div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'lifetime-dangling' && (
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 font-mono text-xs space-y-1">
+            <div class="mb-2 font-sans text-xs font-bold text-[var(--text-secondary)]">
+              Mã nguồn có lỗi Dangling Reference
+            </div>
+            <div><span class="text-[var(--info)]">let r;</span> <span class="text-[var(--text-muted)]">// ──┐ bắt đầu 'a</span></div>
+            <div>{'{'} <span class="text-[var(--text-muted)]">//      │</span></div>
+            <div class="pl-4"><span class="text-[var(--accent)]">let x = 5;</span> <span class="text-[var(--text-muted)]">// ─┐ bắt đầu 'b</span></div>
+            <div class="pl-4 font-bold text-[var(--danger)]">r = &amp;x; <span class="font-normal text-[var(--text-muted)]">//    │ E0597!</span></div>
+            <div>{'}'} <span class="text-[var(--danger)]">// ◄── x bị drop! kết thúc 'b</span></div>
+            <div class="text-[var(--danger)]">println!("r: {'{r}'}"); <span class="text-[var(--text-muted)]">// ◄── kết thúc 'a</span></div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 space-y-3">
+            <div class="text-xs font-bold text-[var(--text-primary)]">
+              So sánh khoảng sống trên trục thời gian
+            </div>
+            <div class="space-y-2.5 font-mono text-xs">
+              <div>
+                <div class="mb-1 flex justify-between text-[11px]">
+                  <span class="font-bold text-[var(--info)]">Vòng đời 'a (biến r)</span>
+                  <span class="text-[var(--text-muted)]">Dài hơn</span>
+                </div>
+                <div class="h-3.5 w-full rounded-full bg-[var(--info)]/80"></div>
+              </div>
+
+              <div>
+                <div class="mb-1 flex justify-between text-[11px]">
+                  <span class="font-bold text-[var(--accent)]">Vòng đời 'b (biến x)</span>
+                  <span class="text-[var(--danger)]">Ngắn hơn ('b &lt; 'a)</span>
+                </div>
+                <div class="flex h-3.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface-2)]">
+                  <div class="w-[15%] bg-transparent"></div>
+                  <div class="w-[45%] rounded-l-full bg-[var(--accent)]"></div>
+                  <div class="w-[40%] rounded-r-full bg-[var(--danger-soft)] border border-dashed border-[var(--danger)] flex items-center justify-center text-[9px] font-bold text-[var(--danger)]">
+                    x đã chết!
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)]/50 px-3 py-2 text-xs text-[var(--danger)]">
+              <strong>Kết luận Borrow Checker:</strong> Dữ liệu được mượn (<code>'b</code>) không sống lâu bằng tham chiếu (<code>'a</code>) → Từ chối biên dịch!
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'lifetime-overlap' && (
+      <div class="space-y-4">
+        <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4 space-y-3 font-mono text-xs">
+          <div class="font-sans text-xs font-bold text-[var(--text-primary)]">
+            Hàm <code>{"fn longest<'a>(x: &'a str, y: &'a str) -> &'a str"}</code> — <code>'a</code> = phần giao ngắn hơn
+          </div>
+
+          <div class="space-y-2">
+            <div>
+              <div class="mb-1 flex justify-between text-[11px]">
+                <span class="font-bold text-[var(--info)]">string1 (phạm vi ngoài)</span>
+                <span class="text-[var(--text-muted)]">sống hết hàm main</span>
+              </div>
+              <div class="h-3.5 w-full rounded-full bg-[var(--info)]/75"></div>
+            </div>
+
+            <div>
+              <div class="mb-1 flex justify-between text-[11px]">
+                <span class="font-bold text-[var(--compare)]">string2 (phạm vi khối trong {'{ ... }'})</span>
+                <span class="text-[var(--text-muted)]">kết thúc sớm hơn</span>
+              </div>
+              <div class="flex h-3.5 w-full rounded-full bg-[var(--bg-surface-2)]">
+                <div class="w-[18%]"></div>
+                <div class="w-[47%] rounded-full bg-[var(--compare)]/80"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="mb-1 flex justify-between text-[11px]">
+                <span class="font-bold text-[var(--accent)]">Vòng đời giao 'a = min(string1, string2)</span>
+                <span class="text-[var(--accent)]">Phạm vi hợp lệ của result</span>
+              </div>
+              <div class="flex h-4 w-full rounded-full bg-[var(--bg-surface-2)]">
+                <div class="w-[18%]"></div>
+                <div class="w-[47%] rounded-full bg-[var(--accent)] text-center text-[10px] font-bold text-white leading-4">
+                  'a (Hợp lệ ✓)
+                </div>
+                <div class="w-[35%] rounded-r-full border border-dashed border-[var(--danger)] bg-[var(--danger-soft)] text-center text-[10px] font-bold text-[var(--danger)] leading-4">
+                  Lỗi E0597 ✗
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+          <div class="rounded-xl border border-[var(--success)]/45 bg-[var(--success-soft)]/50 p-3">
+            <div class="font-bold text-[var(--success)]">✓ Kịch bản Hợp lệ</div>
+            <p class="mt-1 text-[var(--text-secondary)]">
+              In <code>result</code> <strong>bên trong</strong> khối <code>{'{ ... }'}</code> khi cả <code>string1</code> và <code>string2</code> đều còn sống.
+            </p>
+          </div>
+          <div class="rounded-xl border border-[var(--danger)]/45 bg-[var(--danger-soft)]/50 p-3">
+            <div class="font-bold text-[var(--danger)]">✗ Kịch bản Lỗi biên dịch</div>
+            <p class="mt-1 text-[var(--text-secondary)]">
+              Dùng <code>result</code> <strong>sau khi</strong> khối trong kết thúc — <code>rustc</code> chặn vì <code>string2</code> đã bị drop dù thực tế <code>string1</code> dài hơn.
+            </p>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'closure-capture' && (
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {/* 1. Fn */}
+        <div class="rounded-xl border border-[var(--info)]/45 bg-[var(--bg-surface)] p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--info)]">1. Mượn bất biến</span>
+              <span class="rounded bg-[var(--info-soft)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--info)]">
+                Fn
+              </span>
+            </div>
+            <div class="mt-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 font-mono text-[11px]">
+              <div>only_borrows = || println!("{'{list:?}'}")</div>
+              <div class="mt-1.5 text-[var(--info)]">Struct chứa: <strong>&amp;list</strong></div>
+            </div>
+          </div>
+          <div class="mt-2.5 rounded-lg bg-[var(--info-soft)]/60 px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)]">
+            Scope ngoài vẫn đọc <code>list</code> song song bình thường.
+          </div>
+        </div>
+
+        {/* 2. FnMut */}
+        <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--bg-surface)] p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--accent)]">2. Mượn khả biến</span>
+              <span class="rounded bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--accent)]">
+                FnMut
+              </span>
+            </div>
+            <div class="mt-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 font-mono text-[11px]">
+              <div>borrows_mut = || list.push(7)</div>
+              <div class="mt-1.5 text-[var(--accent)]">Struct chứa: <strong>&amp;mut list</strong></div>
+            </div>
+          </div>
+          <div class="mt-2.5 rounded-lg bg-[var(--accent-soft)]/60 px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)]">
+            Khóa độc quyền ghi <code>list</code> cho tới lần gọi closure cuối cùng.
+          </div>
+        </div>
+
+        {/* 3. move / FnOnce */}
+        <div class="rounded-xl border border-[var(--danger)]/45 bg-[var(--bg-surface)] p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span class="text-[var(--danger)]">3. Chiếm quyền sở hữu</span>
+              <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--danger)]">
+                move / FnOnce
+              </span>
+            </div>
+            <div class="mt-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2.5 font-mono text-[11px]">
+              <div>thread::spawn(<strong>move</strong> || ...)</div>
+              <div class="mt-1.5 text-[var(--danger)]">
+                Main: <span class="line-through">list</span> (Moved!) → Thread mới sở hữu Heap
+              </div>
+            </div>
+          </div>
+          <div class="mt-2.5 rounded-lg bg-[var(--danger-soft)]/50 px-2.5 py-1.5 text-[11px] text-[var(--text-secondary)]">
+            Chuyển hẳn <code>(ptr, len, cap)</code> sang thread mới — an toàn tuyệt đối.
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'iterator-pipeline' && (
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-2.5 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] lg:items-center font-mono text-xs">
+          <div class="rounded-xl border border-[var(--info)]/45 bg-[var(--bg-surface)] p-3 text-center">
+            <div class="text-[10px] font-bold uppercase text-[var(--info)]">Nguồn</div>
+            <div class="mt-1 font-bold text-[var(--text-primary)]">Vec [1, 2, 3]</div>
+            <div class="mt-0.5 text-[10px] text-[var(--text-muted)]">.iter()</div>
+          </div>
+
+          <div class="text-center font-bold text-[var(--text-muted)]">
+            <span class="hidden lg:inline">→</span>
+            <span class="lg:hidden">↓</span>
+          </div>
+
+          <div class="rounded-xl border border-dashed border-[var(--warning)]/60 bg-[var(--warning-soft)]/35 p-3 text-center">
+            <div class="text-[10px] font-bold uppercase text-[var(--warning)]">Lazy Adapter</div>
+            <div class="mt-1 font-bold text-[var(--text-primary)]">.map(|x| x + 1)</div>
+            <div class="mt-0.5 text-[10px] text-[var(--warning)]">Chưa chạy!</div>
+          </div>
+
+          <div class="text-center font-bold text-[var(--text-muted)]">
+            <span class="hidden lg:inline">→</span>
+            <span class="lg:hidden">↓</span>
+          </div>
+
+          <div class="rounded-xl border border-dashed border-[var(--warning)]/60 bg-[var(--warning-soft)]/35 p-3 text-center">
+            <div class="text-[10px] font-bold uppercase text-[var(--warning)]">Lazy Adapter</div>
+            <div class="mt-1 font-bold text-[var(--text-primary)]">.filter(|x| x &gt; 2)</div>
+            <div class="mt-0.5 text-[10px] text-[var(--warning)]">Chưa chạy!</div>
+          </div>
+
+          <div class="text-center font-bold text-[var(--success)]">
+            <span class="hidden lg:inline">⇒</span>
+            <span class="lg:hidden">⇓</span>
+          </div>
+
+          <div class="rounded-xl border-2 border-[var(--success)]/65 bg-[var(--success-soft)]/50 p-3 text-center">
+            <div class="text-[10px] font-bold uppercase text-[var(--success)]">Consuming Adapter</div>
+            <div class="mt-1 font-bold text-[var(--success)]">.collect()</div>
+            <div class="mt-0.5 text-[11px] font-bold text-[var(--text-primary)]">→ Vec [3, 4]</div>
+          </div>
+        </div>
+
+        <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs text-[var(--text-secondary)]">
+          <strong>Zero-Cost Pipeline:</strong> <code>.map()</code> và <code>.filter()</code> chỉ bọc struct lồng nhau (không cấp phát <code>Vec</code> trung gian). Chỉ khi <code>.collect()</code> gọi vòng lặp <code>.next()</code>, từng phần tử mới đi thẳng một mạch qua cả pipeline!
+        </div>
+      </div>
+    )}
+
+    {/* =====================================================================
+        CHƯƠNG 14–17 (9 VARIANT MỚI)
+       ===================================================================== */}
+
+    {variant === 'box-cons' && (
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {/* Infinite */}
+        <div class="rounded-xl border border-dashed border-[var(--danger)]/60 bg-[var(--danger-soft)]/35 p-3.5">
+          <div class="mb-2 flex items-center justify-between text-xs font-bold">
+            <span class="text-[var(--danger)]">✗ Cons(i32, List) — Đệ quy vô hạn</span>
+            <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--danger)]">
+              E0072
+            </span>
+          </div>
+          <div class="rounded-lg border border-[var(--danger)]/40 bg-[var(--bg-page)] p-2.5 font-mono text-xs">
+            <div class="rounded border border-[var(--danger)]/45 p-2">
+              <span class="font-bold">Cons</span> (i32,
+              <div class="mt-1 ml-3 rounded border border-[var(--danger)]/45 p-2">
+                <span class="font-bold">Cons</span> (i32,
+                <div class="mt-1 ml-3 rounded border border-dashed border-[var(--danger)] p-1.5 text-[var(--danger)]">
+                  Cons (i32, ∞ ...) — Kích thước vô cực!
+                </div>
+                )
+              </div>
+              )
+            </div>
+          </div>
+        </div>
+
+        {/* Box<List> */}
+        <div class="rounded-xl border border-[var(--success)]/55 bg-[var(--bg-surface)] p-3.5">
+          <div class="mb-2 flex items-center justify-between text-xs font-bold">
+            <span class="text-[var(--success)]">✓ Cons(i32, Box&lt;List&gt;) — Hữu hạn</span>
+            <span class="rounded bg-[var(--success-soft)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--success)]">
+              Stack cố định
+            </span>
+          </div>
+          <div class="space-y-2.5 font-mono text-xs">
+            <div class="rounded-lg border border-[var(--info)]/45 bg-[var(--bg-page)] p-2.5">
+              <div class="text-[10px] font-bold text-[var(--info)]">STACK · Nút đầu tiên (16B)</div>
+              <div class="mt-1 flex items-center gap-1.5">
+                <span class="rounded bg-[var(--info-soft)] px-2 py-0.5 font-bold text-[var(--info)]">i32: 1</span>
+                <span class="rounded bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent)]">Box ptr (8B) ──▶</span>
+              </div>
+            </div>
+
+            <div class="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)]/45 p-2.5">
+              <div class="text-[10px] font-bold text-[var(--accent)]">HEAP · Các nút liên kết</div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-bold">
+                  Cons(2, ptr)
+                </span>
+                <span class="text-[var(--accent)] font-bold">→</span>
+                <span class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 font-bold">
+                  Cons(3, ptr)
+                </span>
+                <span class="text-[var(--accent)] font-bold">→</span>
+                <span class="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2 py-1 font-bold text-[var(--text-muted)]">
+                  Nil
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'deref-coercion' && (
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-center font-mono text-xs">
+          <div class="rounded-xl border border-[var(--info)]/50 bg-[var(--bg-surface)] p-3.5 text-center">
+            <div class="text-[10px] font-bold text-[var(--info)]">Đầu vào thực tế</div>
+            <div class="mt-1 text-sm font-bold text-[var(--text-primary)]">&amp;MyBox&lt;String&gt;</div>
+            <div class="mt-1 text-[10px] text-[var(--text-muted)]">hello(&amp;m)</div>
+          </div>
+
+          <div class="flex flex-col items-center justify-center text-[var(--accent)] font-bold">
+            <span class="text-[10px]">MyBox::deref</span>
+            <span class="hidden md:inline">─────▶</span>
+            <span class="md:hidden">↓</span>
+          </div>
+
+          <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/45 p-3.5 text-center">
+            <div class="text-[10px] font-bold text-[var(--accent)]">Bước trung gian</div>
+            <div class="mt-1 text-sm font-bold text-[var(--text-primary)]">&amp;String</div>
+            <div class="mt-1 text-[10px] text-[var(--text-muted)]">String implements Deref</div>
+          </div>
+
+          <div class="flex flex-col items-center justify-center text-[var(--success)] font-bold">
+            <span class="text-[10px]">String::deref</span>
+            <span class="hidden md:inline">─────▶</span>
+            <span class="md:hidden">↓</span>
+          </div>
+
+          <div class="rounded-xl border-2 border-[var(--success)]/60 bg-[var(--success-soft)]/50 p-3.5 text-center">
+            <div class="text-[10px] font-bold text-[var(--success)]">Khớp tham số hàm ✓</div>
+            <div class="mt-1 text-sm font-bold text-[var(--success)]">&amp;str</div>
+            <div class="mt-1 text-[10px] text-[var(--text-muted)]">fn hello(name: &amp;str)</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs">
+          <span class="text-[var(--text-secondary)]">
+            Trình biên dịch tự chèn chuỗi gọi <code>Deref::deref</code> thay cho cú pháp thủ công <code>&amp;(*m)[..]</code>.
+          </span>
+          <span class="rounded-full bg-[var(--success-soft)] px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[var(--success)]">
+            Compile-time · 0 overhead
+          </span>
+        </div>
+      </div>
+    )}
+
+    {variant === 'rc-shared' && (
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-[1fr_auto_1.2fr] md:items-center">
+        <div class="space-y-2.5 font-mono text-xs">
+          <div class="rounded-xl border border-[var(--info)]/50 bg-[var(--bg-surface)] p-2.5">
+            <span class="font-bold text-[var(--info)]">STACK · a</span>
+            <span class="ml-2 text-[var(--text-secondary)]">Rc::new(Cons(5, ...))</span>
+          </div>
+          <div class="rounded-xl border border-[var(--success)]/50 bg-[var(--bg-surface)] p-2.5">
+            <span class="font-bold text-[var(--success)]">STACK · b</span>
+            <span class="ml-2 text-[var(--text-secondary)]">Cons(3, Rc::clone(&amp;a))</span>
+          </div>
+          <div class="rounded-xl border border-[var(--compare)]/50 bg-[var(--bg-surface)] p-2.5">
+            <span class="font-bold text-[var(--compare)]">STACK · c</span>
+            <span class="ml-2 text-[var(--text-secondary)]">Cons(4, Rc::clone(&amp;a))</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-center justify-center font-mono text-xs font-bold text-[var(--accent)]">
+          <span class="hidden md:inline">── 3 con trỏ ──▶</span>
+          <span class="md:hidden">↓ Cùng trỏ 1 nút Heap (không copy!) ↓</span>
+        </div>
+
+        <div class="rounded-xl border-2 border-[var(--accent-border)] bg-[var(--accent-soft)]/45 p-3.5 font-mono text-xs space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-[var(--accent)]">HEAP · RcBox (Dùng chung)</span>
+            <span class="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[11px] font-bold text-white">
+              strong_count = 3
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="rounded border border-[var(--accent)] bg-[var(--bg-page)] px-2.5 py-1.5 font-bold">
+              Cons(5, ptr)
+            </span>
+            <span class="font-bold text-[var(--accent)]">→</span>
+            <span class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5 font-bold">
+              Cons(10, ptr)
+            </span>
+            <span class="font-bold text-[var(--accent)]">→</span>
+            <span class="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-2)] px-2.5 py-1.5 text-[var(--text-muted)]">
+              Nil
+            </span>
+          </div>
+          <div class="font-sans text-[11px] text-[var(--text-secondary)]">
+            Mỗi <code>Rc::clone(&amp;a)</code> chỉ tăng <code>strong_count</code> (1 → 2 → 3). Dữ liệu chỉ bị <code>Drop</code> khi bộ đếm giảm về <strong>0</strong>.
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'refcell-runtime' && (
+      <div class="space-y-4">
+        <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-4">
+          <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <span class="text-[var(--info)]">Cấu trúc nội tại của RefCell&lt;Vec&lt;String&gt;&gt;</span>
+            <span class="font-mono text-[11px] text-[var(--text-muted)]">Kiểm tra quy tắc mượn lúc chạy (Runtime)</span>
+          </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 font-mono text-xs">
+            <div class="rounded-lg border border-[var(--accent-border)] bg-[var(--bg-page)] p-3">
+              <div class="font-bold text-[var(--accent)]">borrow_flag: Cell&lt;isize&gt;</div>
+              <ul class="mt-1.5 space-y-0.5 text-[11px] text-[var(--text-secondary)]">
+                <li><strong>0</strong> : Chưa ai mượn (Rảnh)</li>
+                <li><strong>+N</strong> : Đang có N <code>Ref&lt;T&gt;</code> đọc đồng thời</li>
+                <li><strong>-1</strong> : Đang có 1 <code>RefMut&lt;T&gt;</code> ghi độc quyền</li>
+              </ul>
+            </div>
+            <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)] p-3">
+              <div class="font-bold text-[var(--info)]">value: UnsafeCell&lt;Vec&lt;String&gt;&gt;</div>
+              <div class="mt-2 rounded bg-[var(--bg-surface)] px-2.5 py-1.5 text-[var(--text-primary)]">
+                ["Cảnh báo 75%", "Cảnh báo 90%"]
+              </div>
+              <div class="mt-1.5 font-sans text-[11px] text-[var(--text-muted)]">
+                Cho phép sửa dù bên ngoài giữ <code>&amp;RefCell&lt;T&gt;</code>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
+          <div class="rounded-xl border border-[var(--success)]/45 bg-[var(--success-soft)]/50 p-3">
+            <div class="font-bold text-[var(--success)]">✓ Hợp lệ: 2× .borrow() cùng lúc</div>
+            <div class="mt-1 font-mono text-[11px]">
+              Ref #1 + Ref #2 → <strong>borrow_flag = +2</strong> (an toàn)
+            </div>
+          </div>
+          <div class="rounded-xl border border-[var(--danger)]/50 bg-[var(--danger-soft)]/50 p-3">
+            <div class="font-bold text-[var(--danger)]">✗ Vi phạm: 2× .borrow_mut() cùng lúc</div>
+            <div class="mt-1 font-mono text-[11px] text-[var(--danger)]">
+              borrow_flag đã là -1 → <strong>panic! already borrowed: BorrowMutError</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'reference-cycle-weak' && (
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {/* Left: Leak */}
+        <div class="rounded-xl border border-[var(--danger)]/55 bg-[var(--danger-soft)]/35 p-3.5 space-y-3">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="text-[var(--danger)]">✗ Chu trình Rc ⇄ Rc (Memory Leak)</span>
+            <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 text-[10px] text-[var(--danger)]">
+              Không bao giờ Drop
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 font-mono text-xs">
+            <div class="flex-1 rounded-lg border border-[var(--danger)]/50 bg-[var(--bg-page)] p-2.5 text-center">
+              <div class="font-bold text-[var(--danger)]">Node a</div>
+              <div class="text-[10.5px] text-[var(--text-muted)]">strong: 2 → <strong>1</strong></div>
+            </div>
+            <div class="flex flex-col items-center text-[10px] font-bold text-[var(--danger)]">
+              <span>── Rc ──▶</span>
+              <span>◀── Rc ──</span>
+            </div>
+            <div class="flex-1 rounded-lg border border-[var(--danger)]/50 bg-[var(--bg-page)] p-2.5 text-center">
+              <div class="font-bold text-[var(--danger)]">Node b</div>
+              <div class="text-[10.5px] text-[var(--text-muted)]">strong: 2 → <strong>1</strong></div>
+            </div>
+          </div>
+          <p class="text-[11px] text-[var(--text-secondary)]">
+            Khi biến Stack <code>a</code>, <code>b</code> rời scope, cả hai vùng Heap vẫn giữ nhau ở <code>strong_count = 1</code> mãi mãi!
+          </p>
+        </div>
+
+        {/* Right: Weak breaks cycle */}
+        <div class="rounded-xl border border-[var(--success)]/55 bg-[var(--success-soft)]/35 p-3.5 space-y-3">
+          <div class="flex items-center justify-between text-xs font-bold">
+            <span class="text-[var(--success)]">✓ Cây Cha–Con: Rc + Weak</span>
+            <span class="rounded bg-[var(--success-soft)] px-1.5 py-0.5 text-[10px] text-[var(--success)]">
+              Giải phóng sạch
+            </span>
+          </div>
+          <div class="flex items-center justify-between gap-2 font-mono text-xs">
+            <div class="flex-1 rounded-lg border border-[var(--success)]/50 bg-[var(--bg-page)] p-2.5 text-center">
+              <div class="font-bold text-[var(--success)]">branch (Cha)</div>
+              <div class="text-[10.5px] text-[var(--text-muted)]">strong: 1 → <strong>0</strong></div>
+            </div>
+            <div class="flex flex-col items-center text-[10px] font-bold">
+              <span class="text-[var(--success)]">── Rc (strong) ──▶</span>
+              <span class="text-[var(--info)]">◀╌ Weak (weak) ╌</span>
+            </div>
+            <div class="flex-1 rounded-lg border border-[var(--info)]/50 bg-[var(--bg-page)] p-2.5 text-center">
+              <div class="font-bold text-[var(--info)]">leaf (Con)</div>
+              <div class="text-[10.5px] text-[var(--text-muted)]">parent.upgrade()</div>
+            </div>
+          </div>
+          <p class="text-[11px] text-[var(--text-secondary)]">
+            <code>Weak</code> không tăng <code>strong_count</code>. Khi <code>branch</code> rời scope, bộ nhớ được giải phóng và <code>leaf.parent.upgrade()</code> trả <code>None</code>.
+          </p>
+        </div>
+      </div>
+    )}
+
+    {variant === 'mpsc-channel' && (
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-center font-mono text-xs">
+        {/* Producers */}
+        <div class="space-y-2.5">
+          <div class="rounded-xl border border-[var(--info)]/50 bg-[var(--bg-surface)] p-3">
+            <div class="font-bold text-[var(--info)]">Thread 1 · tx1</div>
+            <div class="mt-1 text-[11px] text-[var(--text-secondary)]">tx1.send("xin chào")</div>
+            <span class="mt-1 inline-block rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+              Move sở hữu!
+            </span>
+          </div>
+          <div class="rounded-xl border border-[var(--compare)]/50 bg-[var(--bg-surface)] p-3">
+            <div class="font-bold text-[var(--compare)]">Thread 2 · tx</div>
+            <div class="mt-1 text-[11px] text-[var(--text-secondary)]">tx.send("từ Rust")</div>
+            <span class="mt-1 inline-block rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+              Move sở hữu!
+            </span>
+          </div>
+        </div>
+
+        <div class="text-center font-bold text-[var(--accent)]">
+          <span class="hidden md:inline">──▶</span>
+          <span class="md:hidden">↓</span>
+        </div>
+
+        {/* Channel Queue */}
+        <div class="rounded-xl border-2 border-[var(--accent-border)] bg-[var(--accent-soft)]/45 p-3.5 text-center">
+          <div class="text-[11px] font-bold text-[var(--accent)]">mpsc::channel Queue</div>
+          <div class="mt-2 space-y-1.5">
+            <div class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] py-1 font-semibold">
+              "xin chào"
+            </div>
+            <div class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] py-1 font-semibold">
+              "từ Rust"
+            </div>
+          </div>
+          <div class="mt-1.5 font-sans text-[10px] text-[var(--text-muted)]">
+            Hàng đợi FIFO an toàn luồng
+          </div>
+        </div>
+
+        <div class="text-center font-bold text-[var(--success)]">
+          <span class="hidden md:inline">──▶</span>
+          <span class="md:hidden">↓</span>
+        </div>
+
+        {/* Consumer */}
+        <div class="rounded-xl border-2 border-[var(--success)]/60 bg-[var(--success-soft)]/45 p-3.5">
+          <div class="font-bold text-[var(--success)]">Main Thread · rx</div>
+          <div class="mt-1.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] p-2 text-[11px]">
+            for received in rx {'{ ... }'}
+          </div>
+          <div class="mt-1.5 font-sans text-[11px] text-[var(--text-secondary)]">
+            Chủ sở hữu duy nhất mới; kênh tự đóng khi mọi <code>tx</code> bị drop.
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'arc-mutex' && (
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-[1fr_auto_1.25fr] md:items-center font-mono text-xs">
+        <div class="space-y-2.5">
+          <div class="rounded-xl border-2 border-[var(--success)]/60 bg-[var(--success-soft)]/40 p-2.5">
+            <div class="flex items-center justify-between font-bold text-[var(--success)]">
+              <span>Thread 1 · Arc clone</span>
+              <span class="rounded bg-[var(--success-soft)] px-1.5 py-0.5 text-[10px]">Giữ MutexGuard</span>
+            </div>
+            <div class="mt-1 text-[11px] text-[var(--text-secondary)]">
+              *num += 1 · Drop → tự Unlock
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--warning)]/50 bg-[var(--bg-surface)] p-2.5">
+            <div class="flex items-center justify-between font-bold text-[var(--warning)]">
+              <span>Thread 2 · Arc clone</span>
+              <span class="rounded bg-[var(--warning-soft)] px-1.5 py-0.5 text-[10px]">Đang chờ lock()</span>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-[var(--info)]/45 bg-[var(--bg-surface)] p-2.5">
+            <div class="flex items-center justify-between font-bold text-[var(--info)]">
+              <span>Main Thread · counter</span>
+              <span class="text-[10px] text-[var(--text-muted)]">join() chờ kết quả</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-center font-bold text-[var(--accent)]">
+          <span class="hidden md:inline">── Arc ptr ──▶</span>
+          <span class="md:hidden">↓ Cùng trỏ 1 khối Heap ↓</span>
+        </div>
+
+        <div class="rounded-xl border-2 border-[var(--accent-border)] bg-[var(--accent-soft)]/45 p-3.5 space-y-2">
+          <div class="flex items-center justify-between font-bold text-[var(--accent)]">
+            <span>{'HEAP · ArcInner<Mutex<i32>>'}</span>
+            <span class="rounded bg-[var(--accent)] px-2 py-0.5 text-[10px] text-white">Send + Sync</span>
+          </div>
+          <div class="overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-page)]">
+            <div class="flex justify-between border-b border-[var(--border-subtle)] px-3 py-1.5">
+              <span class="text-[var(--text-muted)]">atomic_strong_count</span>
+              <strong class="text-[var(--info)]">3 (AtomicUsize)</strong>
+            </div>
+            <div class="flex justify-between border-b border-[var(--border-subtle)] px-3 py-1.5">
+              <span class="text-[var(--text-muted)]">Mutex Lock State</span>
+              <strong class="text-[var(--success)]">LOCKED (Thread 1)</strong>
+            </div>
+            <div class="flex justify-between px-3 py-1.5">
+              <span class="text-[var(--text-muted)]">Data: i32</span>
+              <strong class="text-[var(--accent)]">5 → 6</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'concurrency-vs-parallelism' && (
+      <div class="space-y-4 font-mono text-xs">
+        {/* 1. Concurrent */}
+        <div class="rounded-xl border border-[var(--info)]/45 bg-[var(--bg-surface)] p-3.5">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2 font-sans text-xs font-bold">
+            <span class="text-[var(--info)]">1. Đồng thời (Concurrency — 1 lõi CPU)</span>
+            <span class="text-[11px] font-normal text-[var(--text-muted)]">Xen kẽ tác vụ A &amp; B theo thời gian</span>
+          </div>
+          <div class="grid grid-cols-6 gap-1.5 text-center">
+            {['A1', 'B1', 'A2', 'B2', 'A3', 'B3'].map((step) => (
+              <div
+                class:list={[
+                  'rounded-lg border py-1.5 font-bold',
+                  step.startsWith('A')
+                    ? 'border-[var(--info)]/50 bg-[var(--info-soft)] text-[var(--info)]'
+                    : 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]',
+                ]}
+              >
+                {step}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 2. Parallel */}
+        <div class="rounded-xl border border-[var(--success)]/45 bg-[var(--bg-surface)] p-3.5">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2 font-sans text-xs font-bold">
+            <span class="text-[var(--success)]">2. Song song hoàn toàn (Parallelism — 2 lõi CPU)</span>
+            <span class="text-[11px] font-normal text-[var(--text-muted)]">Chạy đồng thời tại cùng thời điểm</span>
+          </div>
+          <div class="space-y-1.5">
+            <div class="grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-1.5 text-center">
+              <span class="text-left text-[11px] font-bold text-[var(--text-muted)]">Lõi 1</span>
+              {['A1', 'A2', 'A3'].map((s) => (
+                <div class="rounded-lg border border-[var(--info)]/50 bg-[var(--info-soft)] py-1.5 font-bold text-[var(--info)]">
+                  {s}
+                </div>
+              ))}
+            </div>
+            <div class="grid grid-cols-[64px_1fr_1fr_1fr] items-center gap-1.5 text-center">
+              <span class="text-left text-[11px] font-bold text-[var(--text-muted)]">Lõi 2</span>
+              {['B1', 'B2', 'B3'].map((s) => (
+                <div class="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] py-1.5 font-bold text-[var(--accent)]">
+                  {s}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* 3. Partially Parallel */}
+        <div class="rounded-xl border border-[var(--compare)]/45 bg-[var(--bg-surface)] p-3.5">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2 font-sans text-xs font-bold">
+            <span class="text-[var(--compare)]">3. Song song bán phần (Có điểm phụ thuộc B3 → A3)</span>
+            <span class="text-[11px] font-normal text-[var(--text-muted)]">A3 phải đợi kết quả từ B3</span>
+          </div>
+          <div class="space-y-1.5">
+            <div class="grid grid-cols-[64px_1fr_1fr_1fr_1fr] items-center gap-1.5 text-center">
+              <span class="text-left text-[11px] font-bold text-[var(--text-muted)]">Lõi 1</span>
+              <div class="rounded-lg border border-[var(--info)]/50 bg-[var(--info-soft)] py-1.5 font-bold text-[var(--info)]">A1</div>
+              <div class="rounded-lg border border-[var(--info)]/50 bg-[var(--info-soft)] py-1.5 font-bold text-[var(--info)]">A2</div>
+              <div class="rounded-lg border border-dashed border-[var(--warning)] bg-[var(--warning-soft)] py-1.5 text-[10px] font-bold text-[var(--warning)]">
+                chờ B3 ↑
+              </div>
+              <div class="rounded-lg border border-[var(--info)]/50 bg-[var(--info-soft)] py-1.5 font-bold text-[var(--info)]">A3</div>
+            </div>
+            <div class="grid grid-cols-[64px_1fr_1fr_1fr_1fr] items-center gap-1.5 text-center">
+              <span class="text-left text-[11px] font-bold text-[var(--text-muted)]">Lõi 2</span>
+              <div class="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] py-1.5 font-bold text-[var(--accent)]">B1</div>
+              <div class="rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] py-1.5 font-bold text-[var(--accent)]">B2</div>
+              <div class="rounded-lg border-2 border-[var(--accent)] bg-[var(--accent-soft)] py-1.5 font-bold text-[var(--accent)]">B3 ↗</div>
+              <div class="rounded-lg border border-dashed border-[var(--border-subtle)] py-1.5 text-[10px] text-[var(--text-muted)]">xong</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'pin-self-ref' && (
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {/* Panel 1: Danger */}
+        <div class="rounded-xl border border-[var(--danger)]/55 bg-[var(--danger-soft)]/35 p-3.5 space-y-2.5 font-mono text-xs">
+          <div class="flex items-center justify-between font-sans text-xs font-bold">
+            <span class="text-[var(--danger)]">✗ Không Pin: Move làm hỏng con trỏ nội bộ</span>
+            <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 text-[10px] text-[var(--danger)]">
+              Dangling!
+            </span>
+          </div>
+          <div class="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-page)]/70 p-2.5 opacity-75">
+            <div class="text-[10px] text-[var(--text-muted)]">Địa chỉ cũ 0x1000 (đã move đi)</div>
+            <div class="mt-1">[ data: "hi" | self_ptr → 0x1000 ]</div>
+          </div>
+          <div class="text-center text-[var(--danger)] font-bold">↓ Move sang 0x2000 ↓</div>
+          <div class="rounded-lg border-2 border-[var(--danger)] bg-[var(--bg-page)] p-2.5">
+            <div class="text-[10px] font-bold text-[var(--danger)]">Địa chỉ mới 0x2000</div>
+            <div class="mt-1">
+              [ data: "hi" | <span class="font-bold text-[var(--danger)]">self_ptr ──✗→ 0x1000!</span> ]
+            </div>
+          </div>
+        </div>
+
+        {/* Panel 2: Pin<Box<F>> */}
+        <div class="rounded-xl border border-[var(--success)]/55 bg-[var(--success-soft)]/35 p-3.5 space-y-2.5 font-mono text-xs">
+          <div class="flex items-center justify-between font-sans text-xs font-bold">
+            <span class="text-[var(--success)]">{'✓ Dùng Pin<Box<F>>: Đóng đinh trên Heap'}</span>
+            <span class="rounded bg-[var(--success-soft)] px-1.5 py-0.5 text-[10px] text-[var(--success)]">
+              An toàn
+            </span>
+          </div>
+          <div class="rounded-lg border border-[var(--info)]/50 bg-[var(--bg-page)] p-2.5">
+            <div class="text-[10px] font-bold text-[var(--info)]">STACK · Pin&lt;Box&lt;Future&gt;&gt; (di chuyển tự do!)</div>
+            <div class="mt-1">ptr: <strong>0x7f01</strong> → có thể push vào Vec</div>
+          </div>
+          <div class="text-center text-[var(--success)] font-bold">↓ Ghim cố định (Pinned) ↓</div>
+          <div class="rounded-lg border-2 border-[var(--success)] bg-[var(--bg-page)] p-2.5">
+            <div class="text-[10px] font-bold text-[var(--success)]">HEAP · 0x7f01 (KHÔNG BAO GIỜ DI CHUYỂN)</div>
+            <div class="mt-1">
+              [ data: "hi" | <span class="font-bold text-[var(--success)]">self_ptr ──✓→ 0x7f01</span> ]
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* =====================================================================
+        CHƯƠNG 18–21 (5 VARIANT MỚI)
+       ===================================================================== */}
+
+    {variant === 'trait-object-vtable' && (
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1.1fr_auto_1.2fr] lg:items-center font-mono text-xs">
+        {/* Stack/Vec Fat Pointers */}
+        <div class="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-3.5 space-y-2.5">
+          <div class="font-sans text-xs font-bold text-[var(--info)]">
+            {'Vec<Box<dyn Draw>> — Mảng các Fat Pointer (16B/phần tử)'}
+          </div>
+          <div class="rounded-lg border border-[var(--accent-border)] bg-[var(--bg-page)] p-2.5">
+            <div class="text-[10px] font-bold text-[var(--accent)]">components[0]: Box&lt;dyn Draw&gt;</div>
+            <div class="mt-1 grid grid-cols-2 gap-1.5">
+              <span class="rounded bg-[var(--info-soft)] px-2 py-1 text-[var(--info)]">data_ptr → 0x5100</span>
+              <span class="rounded bg-[var(--compare-soft)] px-2 py-1 text-[var(--compare)]">vtable_ptr → VT#1</span>
+            </div>
+          </div>
+          <div class="rounded-lg border border-[var(--success)]/45 bg-[var(--bg-page)] p-2.5">
+            <div class="text-[10px] font-bold text-[var(--success)]">components[1]: Box&lt;dyn Draw&gt;</div>
+            <div class="mt-1 grid grid-cols-2 gap-1.5">
+              <span class="rounded bg-[var(--info-soft)] px-2 py-1 text-[var(--info)]">data_ptr → 0x6200</span>
+              <span class="rounded bg-[var(--compare-soft)] px-2 py-1 text-[var(--compare)]">vtable_ptr → VT#2</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-center font-bold text-[var(--accent)]">
+          <span class="hidden lg:inline">──▶</span>
+          <span class="lg:hidden">↓ Trỏ tới Heap &amp; Vtable tĩnh ↓</span>
+        </div>
+
+        {/* Heap + Static Vtables */}
+        <div class="space-y-2.5">
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="rounded-xl border border-[var(--info)]/45 bg-[var(--info-soft)]/45 p-2.5">
+              <div class="text-[10px] font-bold text-[var(--info)]">HEAP · 0x5100 (Button)</div>
+              <div class="mt-1 text-[11px]">width: 50, height: 10, label: "OK"</div>
+            </div>
+            <div class="rounded-xl border border-[var(--compare)]/45 bg-[var(--compare-soft)]/45 p-2.5">
+              <div class="text-[10px] font-bold text-[var(--compare)]">STATIC · Vtable #1 (Button)</div>
+              <div class="mt-1 text-[11px]">size, align, drop, <strong>fn Button::draw</strong></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div class="rounded-xl border border-[var(--info)]/45 bg-[var(--info-soft)]/45 p-2.5">
+              <div class="text-[10px] font-bold text-[var(--info)]">HEAP · 0x6200 (SelectBox)</div>
+              <div class="mt-1 text-[11px]">width: 75, options: Vec&lt;String&gt;</div>
+            </div>
+            <div class="rounded-xl border border-[var(--compare)]/45 bg-[var(--compare-soft)]/45 p-2.5">
+              <div class="text-[10px] font-bold text-[var(--compare)]">STATIC · Vtable #2 (SelectBox)</div>
+              <div class="mt-1 text-[11px]">size, align, drop, <strong>fn SelectBox::draw</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'raw-pointer-layout' && (
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 font-mono text-xs">
+          {/* Safe Rust */}
+          <div class="rounded-xl border border-dashed border-[var(--danger)]/55 bg-[var(--danger-soft)]/35 p-3.5">
+            <div class="mb-2 flex items-center justify-between font-sans text-xs font-bold">
+              <span class="text-[var(--danger)]">Safe Rust · Borrow Checker chặn</span>
+              <span class="rounded bg-[var(--danger-soft)] px-1.5 py-0.5 text-[10px] text-[var(--danger)]">
+                Lỗi E0502
+              </span>
+            </div>
+            <div class="space-y-1.5">
+              <div class="rounded bg-[var(--bg-page)] px-2.5 py-1.5 border border-[var(--border-subtle)]">
+                &amp;num ──▶ <strong>0x7ff0 [num = 5]</strong> ◀──✗── &amp;mut num
+              </div>
+              <div class="font-sans text-[11px] text-[var(--text-secondary)]">
+                Cấm tồn tại đồng thời tham chiếu bất biến và khả biến tới cùng ô nhớ.
+              </div>
+            </div>
+          </div>
+
+          {/* Raw Pointers */}
+          <div class="rounded-xl border border-[var(--warning)]/60 bg-[var(--warning-soft)]/35 p-3.5">
+            <div class="mb-2 flex items-center justify-between font-sans text-xs font-bold">
+              <span class="text-[var(--warning)]">Raw Pointers · Rust 2024 (&amp;raw)</span>
+              <span class="rounded bg-[var(--warning-soft)] px-1.5 py-0.5 text-[10px] text-[var(--warning)]">
+                deref trong unsafe
+              </span>
+            </div>
+            <div class="space-y-1.5">
+              <div class="rounded bg-[var(--bg-page)] px-2.5 py-1.5 border border-[var(--border-subtle)]">
+                r1: *const i32 ──▶ <strong>0x7ff0 [num = 5]</strong> ◀── r2: *mut i32
+              </div>
+              <div class="font-sans text-[11px] text-[var(--text-secondary)]">
+                Tạo con trỏ hợp lệ ngoài <code>unsafe</code>, nhưng lập trình viên tự chịu trách nhiệm tránh Data Race / Dangling khi <code>*r1</code>, <code>*r2</code>.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* split_at_mut */}
+        <div class="rounded-xl border border-[var(--success)]/45 bg-[var(--bg-surface)] p-3.5">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <span class="text-[var(--success)]">Bọc unsafe an toàn: split_at_mut(&amp;mut v, 3)</span>
+            <span class="font-mono text-[11px] text-[var(--text-muted)]">2 lát cắt khả biến KHÔNG chồng lấn</span>
+          </div>
+          <div class="grid grid-cols-6 gap-1.5 font-mono text-xs text-center">
+            {splitSliceCells.map(({ val, idx, isLeft }) => (
+              <div
+                class:list={[
+                  'rounded-lg border py-1.5',
+                  isLeft
+                    ? 'border-[var(--info)] bg-[var(--info-soft)] text-[var(--info)]'
+                    : 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]',
+                ]}
+              >
+                <div class="text-[10px] opacity-80">[{idx}]</div>
+                <div class="font-bold">{val}</div>
+              </div>
+            ))}
+          </div>
+          <div class="mt-2 grid grid-cols-2 gap-2 text-center font-mono text-[11px]">
+            <div class="rounded bg-[var(--info-soft)] py-1 font-bold text-[var(--info)]">
+              &amp;mut [0..3] (ptr, len: 3)
+            </div>
+            <div class="rounded bg-[var(--accent-soft)] py-1 font-bold text-[var(--accent)]">
+              &amp;mut [3..6] (ptr.add(3), len: 3)
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'dst-fat-pointer' && (
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3 font-mono text-xs">
+        {/* Thin */}
+        <div class="rounded-xl border border-[var(--info)]/50 bg-[var(--bg-surface)] p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between font-sans text-xs font-bold">
+              <span class="text-[var(--info)]">1. Thin Pointer</span>
+              <span class="rounded bg-[var(--info-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--info)]">
+                8 bytes
+              </span>
+            </div>
+            <div class="mt-2 font-bold text-[var(--text-primary)]">&amp;i32 (Sized)</div>
+            <div class="mt-2 rounded-lg border border-[var(--info)]/45 bg-[var(--bg-page)] p-2.5 text-center font-bold text-[var(--info)]">
+              ptr (8B)
+            </div>
+          </div>
+          <p class="mt-2.5 font-sans text-[11px] text-[var(--text-secondary)]">
+            Biết rõ kích thước đích lúc biên dịch nên chỉ cần 1 địa chỉ bộ nhớ.
+          </p>
+        </div>
+
+        {/* Slice Fat */}
+        <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--bg-surface)] p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between font-sans text-xs font-bold">
+              <span class="text-[var(--accent)]">2. Slice Fat Pointer</span>
+              <span class="rounded bg-[var(--accent-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--accent)]">
+                16 bytes
+              </span>
+            </div>
+            <div class="mt-2 font-bold text-[var(--text-primary)]">&amp;str / &amp;[u8] (DST)</div>
+            <div class="mt-2 grid grid-cols-2 gap-1.5 text-center font-bold">
+              <div class="rounded-lg border border-[var(--accent)]/50 bg-[var(--bg-page)] p-2.5 text-[var(--accent)]">
+                ptr (8B)
+              </div>
+              <div class="rounded-lg border border-[var(--accent)]/50 bg-[var(--accent-soft)] p-2.5 text-[var(--accent)]">
+                len (8B)
+              </div>
+            </div>
+          </div>
+          <p class="mt-2.5 font-sans text-[11px] text-[var(--text-secondary)]">
+            Lưu thêm độ dài <code>len</code> để biết vùng đệm DST kéo dài bao nhiêu byte/phần tử.
+          </p>
+        </div>
+
+        {/* Trait Object Fat */}
+        <div class="rounded-xl border border-[var(--compare)]/50 bg-[var(--bg-surface)] p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between font-sans text-xs font-bold">
+              <span class="text-[var(--compare)]">3. Trait Object Fat Pointer</span>
+              <span class="rounded bg-[var(--compare-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--compare)]">
+                16 bytes
+              </span>
+            </div>
+            <div class="mt-2 font-bold text-[var(--text-primary)]">&amp;dyn Draw (DST)</div>
+            <div class="mt-2 grid grid-cols-2 gap-1.5 text-center font-bold">
+              <div class="rounded-lg border border-[var(--compare)]/50 bg-[var(--bg-page)] p-2.5 text-[var(--compare)]">
+                data_ptr (8B)
+              </div>
+              <div class="rounded-lg border border-[var(--compare)]/50 bg-[var(--compare-soft)] p-2.5 text-[var(--compare)]">
+                vtable_ptr (8B)
+              </div>
+            </div>
+          </div>
+          <p class="mt-2.5 font-sans text-[11px] text-[var(--text-secondary)]">
+            Lưu thêm <code>vtable_ptr</code> để tra cứu phương thức và kích thước thực lúc chạy.
+          </p>
+        </div>
+      </div>
+    )}
+
+    {variant === 'threadpool-architecture' && (
+      <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-3 lg:grid-cols-[1fr_auto_1.1fr_auto_1.1fr] lg:items-center font-mono text-xs">
+          {/* Main Thread */}
+          <div class="rounded-xl border border-[var(--info)]/50 bg-[var(--bg-surface)] p-3.5 space-y-1.5">
+            <div class="font-bold text-[var(--info)]">Main Thread</div>
+            <div class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5">
+              TcpListener::bind
+            </div>
+            <div class="text-center text-[10px] text-[var(--text-muted)]">↓ pool.execute(job)</div>
+            <div class="rounded bg-[var(--info-soft)] px-2.5 py-1.5 font-bold text-[var(--info)]">
+              mpsc::Sender&lt;Job&gt;
+            </div>
+          </div>
+
+          <div class="text-center font-bold text-[var(--accent)]">
+            <span class="hidden lg:inline">──▶</span>
+            <span class="lg:hidden">↓</span>
+          </div>
+
+          {/* Channel + Arc<Mutex<Receiver>> */}
+          <div class="rounded-xl border-2 border-[var(--accent-border)] bg-[var(--accent-soft)]/40 p-3.5 space-y-2">
+            <div class="font-bold text-[var(--accent)]">Channel Queue</div>
+            <div class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2.5 py-1.5 text-[11px]">
+              Job = Box&lt;dyn FnOnce() + Send + 'static&gt;
+            </div>
+            <div class="rounded border border-[var(--accent)] bg-[var(--bg-page)] px-2.5 py-1.5 font-bold text-[var(--accent)]">
+              {'Arc<Mutex<mpsc::Receiver<Job>>>'}
+            </div>
+            <div class="font-sans text-[10.5px] text-[var(--text-secondary)]">
+              Chỉ 1 Worker lấy khóa tại 1 thời điểm để nhận Job.
+            </div>
+          </div>
+
+          <div class="text-center font-bold text-[var(--success)]">
+            <span class="hidden lg:inline">──▶</span>
+            <span class="lg:hidden">↓</span>
+          </div>
+
+          {/* Workers */}
+          <div class="rounded-xl border border-[var(--success)]/50 bg-[var(--bg-surface)] p-3.5 space-y-2">
+            <div class="font-bold text-[var(--success)]">Worker Threads (4 luồng)</div>
+            <div class="grid grid-cols-2 gap-1.5 text-center">
+              {['Worker 0', 'Worker 1', 'Worker 2', 'Worker 3'].map((w) => (
+                <div class="rounded-lg border border-[var(--success)]/40 bg-[var(--success-soft)]/45 py-1.5 font-bold text-[var(--success)]">
+                  {w}
+                </div>
+              ))}
+            </div>
+            <div class="rounded border border-[var(--border-subtle)] bg-[var(--bg-page)] px-2 py-1 text-[10.5px] text-[var(--text-primary)]">
+              lock() → recv() → <strong>unlock</strong> → job()
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {variant === 'graceful-shutdown-flow' && (
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 font-mono text-xs">
+        <div class="rounded-xl border border-[var(--info)]/50 bg-[var(--bg-surface)] p-3.5">
+          <div class="inline-flex rounded-full bg-[var(--info-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--info)]">
+            Bước 1
+          </div>
+          <div class="mt-2 font-bold text-[var(--text-primary)]">Drop::drop(&amp;mut pool)</div>
+          <p class="mt-1.5 font-sans text-[11px] text-[var(--text-secondary)]">
+            <code>Main Thread</code> xử lý xong các kết nối, rời phạm vi và tự động kích hoạt <code>Drop</code> trên <code>ThreadPool</code>.
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)]/35 p-3.5">
+          <div class="inline-flex rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
+            Bước 2
+          </div>
+          <div class="mt-2 font-bold text-[var(--accent)]">drop(self.sender.take())</div>
+          <p class="mt-1.5 font-sans text-[11px] text-[var(--text-secondary)]">
+            Hủy <code>Sender</code> duy nhất → kênh <code>mpsc</code> lập tức chuyển trạng thái <strong>Disconnected</strong> (ngừng nhận Job mới).
+          </p>
+        </div>
+
+        <div class="rounded-xl border border-[var(--compare)]/50 bg-[var(--compare-soft)]/35 p-3.5">
+          <div class="inline-flex rounded-full bg-[var(--compare-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--compare)]">
+            Bước 3
+          </div>
+          <div class="mt-2 font-bold text-[var(--compare)]">workers.drain(..) + join()</div>
+          <p class="mt-1.5 font-sans text-[11px] text-[var(--text-secondary)]">
+            Lấy quyền sở hữu từng <code>Worker</code> và gọi <code>worker.thread.join()</code> để chờ các tác vụ đang chạy hoàn tất.
+          </p>
+        </div>
+
+        <div class="rounded-xl border-2 border-[var(--success)]/60 bg-[var(--success-soft)]/45 p-3.5">
+          <div class="inline-flex rounded-full bg-[var(--success-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--success)]">
+            Bước 4
+          </div>
+          <div class="mt-2 font-bold text-[var(--success)]">recv() → Err → break</div>
+          <p class="mt-1.5 font-sans text-[11px] text-[var(--text-secondary)]">
+            Các luồng <code>Worker 0..3</code> nhận <code>Err</code> từ kênh đã đóng, thoát vòng lặp và dừng sạch không treo (0 deadlock).
+          </p>
         </div>
       </div>
     )}

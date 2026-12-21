@@ -5,28 +5,165 @@ chapterNumber: "17.5"
 track: "performance"
 estimatedMinutes: 12
 summary: "Phân tích chi tiết Future::poll, Pin<P>, Unpin và Stream để hiểu cơ chế bên dưới async/await."
-status: "draft"
-terms: ["trait", "async-future"]
+status: "complete"
+terms: ["async-future","pin-unpin","stream","associated-type","trait"]
 officialSlug: "ch17-05-traits-for-async"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
+import Term from '@/components/learning/Term.tsx';
+import MemoryDiagram from '@/components/learning/MemoryDiagram.astro';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 4: Hiệu năng, Concurrency & Async Hiện đại</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch17-05-traits-for-async.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — A Closer Look at the Traits for Async ↗</a>.
+Cú pháp await ẩn thao tác thăm dò và việc ghim của future. Hiểu hai chi tiết đó giúp đọc lỗi khi tự kết hợp future hoặc gửi dữ liệu qua stream, dù phần lớn ứng dụng không cần tự triển khai executor.
+
+## Trait Future và cơ chế thăm dò
+
+`Future::Output` là <Term client:load id="associated-type">kiểu liên kết</Term> của kết quả. `poll(self: Pin<&mut Self>, cx: &mut Context)` trả `Ready(value)` khi hoàn tất hoặc `Pending` nếu cần chờ. Khi trả Pending, future cần bảo đảm waker được thông báo khi có khả năng tiến triển. Executor đưa task trở lại hàng đợi thay vì thăm dò liên tục ngay lập tức.
+
+<RustCodeBlock client:load
+  listing="Quan sát Pending rồi Ready"
+  code={`use std::{future::Future, pin::{Pin, pin}, task::{Context, Poll, Waker}};
+struct TwoPolls { waiting: bool }
+impl Future for TwoPolls {
+    type Output = u32;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<u32> {
+        if self.waiting {
+            self.waiting = false;
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        } else {
+            Poll::Ready(42)
+        }
+    }
+}
+fn main() {
+    let mut future = pin!(TwoPolls { waiting: true });
+    let mut cx = Context::from_waker(Waker::noop());
+    assert_eq!(future.as_mut().poll(&mut cx), Poll::Pending);
+    assert_eq!(future.as_mut().poll(&mut cx), Poll::Ready(42));
+}`}
+/>
+
+Waker noop chỉ phù hợp kiểm tra thủ công với lần poll kế tiếp đã được quyết định bằng tay. Một executor thật cần biết task nào được báo thức. Khi future đã Ready, không tiếp tục poll trừ khi API của kiểu đó ghi rõ hỗ trợ.
+
+## Kiểu Pin và trait Unpin
+
+### Đưa nhiều future vào Vec để gọi join_all
+
+Mỗi khối async có một kiểu cụ thể riêng, dù cùng trả `()`. Để chứa chúng trong Vec, dùng một kiểu chung như con trỏ tới `dyn Future<Output = ()>`. Box thuần bên dưới chưa đáp ứng ràng buộc của join_all.
+
+<RustCodeBlock client:load
+  listing="Listing 17-23"
+  filename="src/main.rs"
+  runnable={false}
+  status="does_not_compile"
+  code={`use std::future::Future;
+fn main() {
+    trpl::block_on(async {
+        let first = async { println!("a"); };
+        let second = async { println!("b"); };
+        let third = async { println!("c"); };
+        let work: Vec<Box<dyn Future<Output = ()>>> =
+            vec![Box::new(first), Box::new(second), Box::new(third)];
+        trpl::join_all(work).await;
+    });
+}`}
+/>
+
+### Vì sao địa chỉ của future có thể cần cố định?
+
+Một future có thể lưu giá trị cục bộ cùng một tham chiếu đến giá trị đó qua điểm await. Sau khi hình thành quan hệ tự tham chiếu, dời cả trạng thái sang vùng khác có thể khiến tham chiếu cũ mất hiệu lực. <Term client:load id="pin-unpin">Pin và Unpin</Term> diễn đạt ràng buộc giữ chỗ trong giao diện của poll.
+
+<MemoryDiagram variant="pin-self-ref" caption="Quan sát quan hệ giữa địa chỉ dữ liệu bên trong future và tham chiếu được giữ qua một lần tạm dừng." />
+
+### Ghim bằng `Pin<Box<T>>` hoặc `pin!`
+
+`Box::pin` sở hữu dữ liệu đã ghim trên heap. `pin!` ghim giá trị cục bộ và trả tham chiếu pin có thời hạn phù hợp phạm vi. Ta có thể di chuyển handle Pin khi kiểu con trỏ cho phép; điều cần giữ bất động là giá trị phía dưới nó.
+
+<RustCodeBlock client:load
+  listing="Listing 17-24"
+  filename="src/main.rs"
+  runnable={false}
+  code={`use std::{future::Future, pin::{Pin, pin}};
+fn main() {
+    trpl::block_on(async {
+        let (tx, mut rx) = trpl::channel();
+        let tx1 = tx.clone();
+        let first = pin!(async move { tx1.send(1).unwrap(); });
+        let second = pin!(async move { tx.send(2).unwrap(); });
+        let receive = pin!(async move {
+            let mut seen = Vec::new();
+            while let Some(value) = rx.recv().await { seen.push(value); }
+            seen.sort_unstable();
+            assert_eq!(seen, vec![1, 2]);
+        });
+        let tasks: Vec<Pin<&mut dyn Future<Output = ()>>> = vec![first, second, receive];
+        trpl::join_all(tasks).await;
+    });
+}`}
+/>
+
+Trong ví dụ, hai sender bị drop khi future gửi hoàn thành, nên future nhận không treo. Các phần tử trong Vec là `Pin<&mut dyn Future<Output = ()>>` cùng loại, dù những giá trị được trỏ đến có các kiểu async khác nhau.
+
+### Marker trait Unpin
+
+Với kiểu Unpin, API an toàn vẫn cho phép bỏ lớp Pin để lấy tham chiếu mutable thông thường. Nhiều kiểu đơn giản như số nguyên thỏa Unpin. Một future do khối async tạo không nên bị giả định là Unpin, dù mã hiện tại chưa có tự tham chiếu thấy được.
+
+<RustCodeBlock client:load
+  listing="So sánh handle ghim và kiểu Unpin"
+  code={`use std::pin::Pin;
+fn main() {
+    let mut counter = 3;
+    let pinned = Pin::new(&mut counter);
+    *Pin::into_inner(pinned) = 4;
+    assert_eq!(counter, 4);
+    let future = Box::pin(async { 5 });
+    let moved_handle = future;
+    drop(moved_handle);
+}`}
+/>
+
+## Trait Stream ở cấp độ lõi
+
+Stream dùng `poll_next` và trả `Poll<Option<Item>>`. `Pending` báo cần chờ, `Ready(Some(x))` phát một mục, `Ready(None)` báo kết thúc. `StreamExt::next` cho phép dùng mỗi lần lấy mục như một future nhỏ.
+
+<Callout type="warning" title="Phân biệt Ready(None) và Pending">
+  Nếu ánh xạ Pending thành None, vòng lặp sẽ dừng quá sớm. Pending cần waker để executor biết lúc nào có thể thử lại; Ready(None) kết thúc việc duyệt.
 </Callout>
 
-## Mục tiêu bài học
+<Callout type="tip" title="Chọn kiểu ghim theo vòng đời">
+  pin! phù hợp khi các future chỉ tồn tại trong khối hiện tại. Box::pin phù hợp khi cần chuyển handle sở hữu ra ngoài mà vẫn giữ địa chỉ vùng nhớ được ghim.
+</Callout>
 
-Phân tích chi tiết Future::poll, Pin&lt;P&gt;, Unpin và Stream để hiểu cơ chế bên dưới async/await.
+<LessonQuiz client:load
+  questions={[
+    {
+      question: "Pending yêu cầu xử lý gì?",
+      options: ["Sắp xếp đánh thức để thăm dò lại khi có tiến triển.","Đổi thành Ready(None).","Đọc Output ngay lập tức."],
+      correctIndex: 0,
+      explanation: "Executor cần tín hiệu từ waker."
+    },
+    {
+      question: "Vì sao Box<dyn Future> trong Listing 17-23 chưa đủ?",
+      options: ["Heap không chứa được future.","Future bên trong không được bảo đảm Unpin.","Vec luôn yêu cầu Copy."],
+      correctIndex: 1,
+      explanation: "Pin cung cấp hợp đồng địa chỉ ổn định cho việc poll."
+    },
+    {
+      question: "Có thể di chuyển Pin<Box<F>> dưới dạng handle không?",
+      options: ["Không, cả biến handle luôn bất động.","Chỉ khi lập trình bằng unsafe.","Có nếu handle di chuyển được, dữ liệu ghim vẫn ở chỗ cũ."],
+      correctIndex: 2,
+      explanation: "Địa chỉ dữ liệu và địa chỉ handle là hai khái niệm khác nhau."
+    },
+    {
+      question: "Stream báo hết dữ liệu bằng gì?",
+      options: ["Poll::Ready(None).","Poll::Pending.","Poll::Ready(Some(0))."],
+      correctIndex: 0,
+      explanation: "None ở trong Ready là tín hiệu kết thúc dãy."
+    }
+  ]}
+/>
 
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 4** (Chương 13 – Chương 17).
-- **Khái niệm & từ khóa chính**: `poll`, `pin`, `unpin`, `future trait`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [A Closer Look at the Traits for Async — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch17-05-traits-for-async.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Tiếp theo, [chọn giữa future, task và thread](/book/ch17-06-futures-tasks-threads).

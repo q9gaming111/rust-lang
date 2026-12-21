@@ -5,34 +5,24 @@ chapterNumber: "5."
 track: "core"
 estimatedMinutes: 4
 summary: "Đóng gói dữ liệu liên quan thành các kiểu tùy chỉnh rõ ràng với Struct và gắn hành vi qua khối impl."
-status: "draft"
-terms: []
+status: "complete"
+terms: ["struct", "method", "associated-function", "ownership", "borrowing", "reference"]
 officialSlug: "ch05-00-structs"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch05-00-structs.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Using Structs to Structure Related Data ↗</a>.
+<Term client:load id="struct">Struct (Cấu trúc dữ liệu)</Term> là kiểu dữ liệu tùy chỉnh cho phép bạn đặt tên và đóng gói nhiều giá trị có liên quan thành một nhóm mang ngữ nghĩa rõ ràng. Nếu bạn từng lập trình hướng đối tượng (OOP), một `struct` khá tương đồng với phần thuộc tính dữ liệu của một đối tượng.
+
+So với kiểu **Tuple** ở [Bài 3.2](/book/ch03-02-data-types) — vốn cũng gom được nhiều kiểu dữ liệu khác nhau nhưng chỉ truy cập qua chỉ số vị trí `.0`, `.1` — thì `struct` định danh từng trường (*field*) bằng tên cụ thể. Nhờ đó mã nguồn trở nên tường minh, khó nhầm lẫn thứ tự và an toàn hơn hẳn lúc biên dịch.
+
+Trong Chương 5, chúng ta sẽ từng bước xây dựng các kiểu dữ liệu miền nghiệp vụ riêng qua ba bài học:
+
+1. **[5.1 Định nghĩa và Khởi tạo Struct](/book/ch05-01-defining-structs)**: Khai báo Struct thường, cú pháp rút gọn (*Field Init Shorthand*), cú pháp cập nhật (`..`), Tuple Struct, Unit-like Struct và cách quy tắc Ownership vận hành trên từng trường.
+2. **[5.2 Ví dụ chương trình dùng Struct](/book/ch05-02-example-structs)**: Tái cấu trúc bài toán tính diện tích hình chữ nhật từ biến rời sang Tuple rồi sang Struct, đồng thời làm quen với `#[derive(Debug)]` và macro `dbg!`.
+3. **[5.3 Cú pháp Phương thức (Methods)](/book/ch05-03-method-syntax)**: Gắn <Term client:load id="method">phương thức (method)</Term> và <Term client:load id="associated-function">hàm liên kết (associated function)</Term> vào kiểu dữ liệu thông qua khối `impl`, hiểu rõ `&self`, `&mut self`, `self` và cơ chế tự động tham chiếu của Rust.
+
+<Callout type="tip" title="Góc nhìn từ ngôn ngữ OOP (Java / TypeScript / C# / Python)">
+  Trong Rust, <code>struct</code> khai báo dữ liệu và khối <code>impl</code> định nghĩa hành vi. Chữ ký của mỗi phương thức cho biết nó mượn dữ liệu để đọc, mượn để sửa hay nhận quyền sở hữu, theo các quy tắc của Chương 4.
 </Callout>
-
-## Mục tiêu bài học
-
-Đóng gói dữ liệu liên quan thành các kiểu tùy chỉnh rõ ràng với Struct và gắn hành vi qua khối impl.
-
-## Nội dung trọng tâm sẽ nắm vững
-
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `struct`, `cau truc`, `du lieu`, `ch05`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
-
-## Các mục con trong chương này
-
-- **[5.1 Định nghĩa và Khởi tạo Struct](/book/ch05-01-defining-structs)**: Khai báo Struct thường, Tuple Struct, Unit-like Struct, cú pháp rút gọn field init và struct update syntax (..).
-- **[5.2 Ví dụ chương trình dùng Struct](/book/ch05-02-example-structs)**: Tái cấu trúc chương trình tính diện tích hình chữ nhật bằng Struct, dùng #[derive(Debug)] và macro dbg!.
-- **[5.3 Cú pháp Phương thức (Methods)](/book/ch05-03-method-syntax)**: Định nghĩa phương thức trong khối impl, tham số &self, hàm liên kết (associated functions) như String::from.
-
-## Tài liệu gốc để đối chiếu ngay
-
-- Trang chính thức của mục này: [Using Structs to Structure Related Data — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch05-00-structs.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).

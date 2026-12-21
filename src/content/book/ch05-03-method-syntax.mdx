@@ -1,32 +1,203 @@
 ---
 title: "Cú pháp Phương thức (Methods)"
-originalTitle: "Methods"
+originalTitle: "Method Syntax"
 chapterNumber: "5.3"
 track: "core"
 estimatedMinutes: 9
-summary: "Định nghĩa phương thức trong khối impl, tham số &self, hàm liên kết (associated functions) như String::from."
-status: "draft"
-terms: []
+summary: "Định nghĩa phương thức trong khối impl, phân biệt &self / &mut self / self, cơ chế tự động tham chiếu, hàm liên kết (associated functions) và nhiều khối impl."
+status: "complete"
+terms: ["struct", "method", "associated-function", "ownership", "borrowing", "reference", "mutable"]
 officialSlug: "ch05-03-method-syntax"
 ---
 
 import Callout from '@/components/learning/Callout.astro';
+import Term from '@/components/learning/Term.tsx';
+import RustCodeBlock from '@/components/learning/RustCodeBlock.tsx';
+import LessonQuiz from '@/components/learning/LessonQuiz.tsx';
 
-<Callout type="concept" title="Khung chương trình chuẩn Rust 2024 · Đang biên soạn chi tiết">
-  Bài học này thuộc <strong>Chặng 2: Tư duy Cốt lõi — Ownership & Kiểu dữ liệu</strong> và đang trong lộ trình biên soạn chi tiết tiếng Việt. Bạn có thể nắm nhanh trọng tâm kiến thức dưới đây và đối chiếu trực tiếp với bản gốc tại <a href="https://doc.rust-lang.org/book/ch05-03-method-syntax.html" target="_blank" rel="noopener noreferrer">The Rust Programming Language — Methods ↗</a>.
+<Term client:load id="method">Phương thức (Method)</Term> rất giống hàm thông thường: đều khai báo bằng `fn`, có tên, tham số và giá trị trả về. Điểm khác biệt nằm ở chỗ phương thức được định nghĩa trong ngữ cảnh của một <Term client:load id="struct">Struct</Term> (hoặc Enum, hay đối tượng Trait), và **tham số đầu tiên luôn là `self`** — đại diện cho chính thực thể đang gọi phương thức.
+
+## Định nghĩa Phương thức (Defining Methods)
+
+Hãy chuyển hàm `area` từ bài trước thành một phương thức gắn trực tiếp trên `Rectangle` bằng khối **`impl`** (*implementation*). Mọi thứ bên trong khối `impl Rectangle` đều được liên kết chặt với kiểu `Rectangle`.
+
+Tham số đầu tiên có ba dạng ứng với ba mức <Term client:load id="ownership">Ownership</Term> và <Term client:load id="borrowing">Borrowing</Term>:
+- **`&self`** (viết tắt của `self: &Self`): mượn bất biến — phổ biến nhất khi chỉ cần đọc dữ liệu.
+- **`&mut self`** (viết tắt của `self: &mut Self`): mượn <Term client:load id="mutable">khả biến</Term> — khi phương thức cần chỉnh sửa trường của thực thể.
+- **`self`** (viết tắt của `self: Self`): chiếm quyền sở hữu — ít dùng hơn, chủ yếu khi phương thức biến đổi thực thể hiện tại thành một giá trị/kiểu mới và bạn muốn ngăn nơi gọi dùng lại thực thể cũ.
+
+<RustCodeBlock client:load listing="Listing 5-13" filename="src/main.rs"
+  caption="Định nghĩa phương thức area(&self) trong khối impl Rectangle và gọi bằng rect1.area()"
+  code={`#[derive(Debug)]
+struct Rectangle {
+    width: u32,
+    height: u32,
+}
+
+impl Rectangle {
+    fn area(&self) -> u32 {
+        self.width * self.height
+    }
+}
+
+fn main() {
+    let rect1 = Rectangle { width: 30, height: 50 };
+    println!("Diện tích hình chữ nhật là {} pixel vuông.", rect1.area());
+}`}
+/>
+
+Bạn hoàn toàn có thể đặt **tên phương thức trùng với tên một trường** của Struct. Rust phân biệt rành mạch nhờ cặp dấu ngoặc tròn `()`: `rect1.width()` là gọi phương thức, còn `rect1.width` là truy cập trường. Kỹ thuật này cực kỳ phổ biến để tạo các hàm *getter* chỉ đọc khi trường được giữ riêng tư (xem thêm ở [Bài 7.2](/book/ch07-02-defining-modules-to-control-scope-and-privacy)):
+
+<RustCodeBlock client:load filename="src/main.rs"
+  caption="Phương thức width(&self) có thể trùng tên với trường width; Rust phân biệt nhờ cặp ngoặc ()"
+  code={`struct Rectangle {
+    width: u32,
+    height: u32,
+}
+
+impl Rectangle {
+    fn width(&self) -> bool {
+        self.width > 0
+    }
+}
+
+fn main() {
+    let rect1 = Rectangle { width: 30, height: 50 };
+    if rect1.width() {
+        println!("Hình chữ nhật có chiều rộng dương: {} (cao {})", rect1.width, rect1.height);
+    }
+}`}
+/>
+
+Các quy tắc Ownership và bất biến vẫn được `rustc` thực thi nghiêm ngặt ở cấp phương thức: bạn không thể gọi phương thức nhận `&mut self` trên biến bất biến, và nếu gọi phương thức nhận `self` (chiếm quyền sở hữu) thì thực thể cũ không còn dùng được nữa:
+
+<RustCodeBlock client:load status="does_not_compile"
+  caption="Không thể gọi phương thức nhận &mut self trên thực thể bất biến rect1 (lỗi E0596)"
+  code={`struct Rectangle { width: u32, height: u32 }
+
+impl Rectangle {
+    fn double_size(&mut self) {
+        self.width *= 2;
+        self.height *= 2;
+    }
+}
+
+fn main() {
+    let rect1 = Rectangle { width: 30, height: 50 };
+    rect1.double_size(); // LỖI! rect1 không phải mut nên không thể mượn &mut self
+}`}
+/>
+
+<Callout type="concept" title="Phân biệt self (chữ thường) và Self (chữ hoa)">
+  Bên trong khối <code>impl Rectangle</code>, <code>self</code> đại diện cho <strong>thực thể (instance)</strong> cụ thể đang gọi phương thức, còn <code>Self</code> là bí danh cho <strong>kiểu dữ liệu (type)</strong> của khối <code>impl</code> (tức chính là <code>Rectangle</code>). Vì thế <code>&amp;self</code> chính xác là cách viết gọn của <code>self: &amp;Self</code>.
 </Callout>
 
-## Mục tiêu bài học
+### Toán tử `->` ở đâu rồi? (Automatic Referencing and Dereferencing)
 
-Định nghĩa phương thức trong khối impl, tham số &self, hàm liên kết (associated functions) như String::from.
+Trong C và C++, bạn phải dùng hai toán tử khác nhau để gọi phương thức: dấu chấm `.` trên đối tượng trực tiếp và mũi tên `->` trên con trỏ (`object->something()` tương đương `(*object).something()`).
 
-## Nội dung trọng tâm sẽ nắm vững
+Rust **không cần toán tử `->`**, nhờ cơ chế **tự động tham chiếu và giải tham chiếu (*automatic referencing and dereferencing*)**. Bởi vì chữ ký phương thức luôn khai báo tường minh bộ nhận là `&self`, `&mut self` hay `self`, nên khi bạn viết `p1.distance(&p2)`, trình biên dịch tự động thêm `&`, `&mut` hoặc `*` vào `p1` sao cho khớp với chữ ký phương thức. Hai dòng gọi sau hoàn toàn tương đương: `p1.distance(&p2)` và `(&p1).distance(&p2)`.
 
-- **Bối cảnh trong lộ trình**: Thuộc **Chặng 2** (Chương 4 – Chương 7).
-- **Khái niệm & từ khóa chính**: `method`, `phuong thuc`, `impl`, `self`, `associated function`.
-- **Thực hành đối chiếu**: Khi đọc tài liệu gốc, hãy thử chạy các ví dụ trong mục này trên máy bằng `cargo run` hoặc trực tiếp trên [Rust Playground (Edition 2024)](https://play.rust-lang.org/?edition=2024).
+<Callout type="compare" title="Không còn phân vân giữa . và -> như trong C/C++">
+  Nhờ <em>automatic referencing and dereferencing</em>, bạn luôn dùng một dấu chấm <code>.</code> thống nhất khi gọi phương thức trên cả giá trị trực tiếp lẫn <Term client:load id="reference">tham chiếu</Term>. Rust vẫn đảm bảo 100% rõ ràng về quyền sở hữu vì chữ ký phương thức đã cố định sẵn phương thức đó chỉ đọc (<code>&amp;self</code>), sửa đổi (<code>&amp;mut self</code>) hay tiêu thụ (<code>self</code>) đối tượng.
+</Callout>
 
-## Tài liệu gốc để đối chiếu ngay
+## Phương thức có nhiều tham số
 
-- Trang chính thức của mục này: [Methods — doc.rust-lang.org/book](https://doc.rust-lang.org/book/ch05-03-method-syntax.html)
-- Cần tra cứu ký hiệu hoặc từ khóa khi đọc bản tiếng Anh? Xem nhanh [Phụ lục A: Từ khóa](/book/appendix-01-keywords) hoặc [Phụ lục B: Toán tử & Ký hiệu](/book/appendix-02-operators).
+Một phương thức có thể nhận thêm bao nhiêu tham số tùy thích ngay sau `&self`. Hãy viết phương thức `can_hold(&self, other: &Rectangle) -> bool` kiểm tra xem hình chữ nhật hiện tại có thể chứa trọn một hình chữ nhật khác bên trong hay không (chỉ cần mượn bất biến `other` để đọc kích thước):
+
+<RustCodeBlock client:load listing="Listing 5-14 và 5-15" filename="src/main.rs"
+  caption="Thêm phương thức can_hold nhận thêm tham số thứ hai là tham chiếu &Rectangle"
+  code={`struct Rectangle { width: u32, height: u32 }
+
+impl Rectangle {
+    fn area(&self) -> u32 { self.width * self.height }
+    fn can_hold(&self, other: &Rectangle) -> bool {
+        self.width > other.width && self.height > other.height
+    }
+}
+
+fn main() {
+    let rect1 = Rectangle { width: 30, height: 50 };
+    let rect2 = Rectangle { width: 10, height: 40 };
+    let rect3 = Rectangle { width: 60, height: 45 };
+    println!("Diện tích rect1: {}", rect1.area());
+    println!("rect1 có chứa được rect2 không? {}", rect1.can_hold(&rect2));
+    println!("rect1 có chứa được rect3 không? {}", rect1.can_hold(&rect3));
+}`}
+/>
+
+## Hàm liên kết (Associated Functions)
+
+Mọi hàm định nghĩa trong khối `impl` đều được gọi chung là <Term client:load id="associated-function">hàm liên kết (associated functions)</Term> vì chúng gắn với kiểu sau từ khóa `impl`. Ta có thể định nghĩa các hàm liên kết **không có `self`** ở tham số đầu tiên — chúng không phải phương thức vì không cần một thực thể có sẵn để thao tác. Dạng hàm này thường dùng làm **hàm khởi tạo (constructor)** trả về thực thể mới của `Self`, tương tự `String::from`, và được gọi bằng cú pháp không gian tên `::` (như `Rectangle::square(3)`).
+
+## Nhiều khối `impl` trên cùng một Struct
+
+Mỗi Struct được phép có **nhiều khối `impl` tách biệt**. Ở Chương 5, việc tách này chưa bắt buộc, nhưng đây là cú pháp hợp lệ và sẽ phát huy sức mạnh rõ rệt khi làm việc với kiểu tổng quát (*Generics*) và *Traits* ở [Bài 10.2](/book/ch10-02-traits):
+
+<RustCodeBlock client:load listing="Listing 5-16" filename="src/main.rs"
+  caption="Hàm liên kết Rectangle::square trả về Self và minh họa nhiều khối impl trên cùng một Struct"
+  code={`#[derive(Debug)]
+struct Rectangle { width: u32, height: u32 }
+
+impl Rectangle {
+    fn square(size: u32) -> Self {
+        Self { width: size, height: size }
+    }
+    fn area(&self) -> u32 { self.width * self.height }
+}
+
+impl Rectangle {
+    fn can_hold(&self, other: &Rectangle) -> bool {
+        self.width > other.width && self.height > other.height
+    }
+}
+
+fn main() {
+    let sq = Rectangle::square(3);
+    let small = Rectangle::square(2);
+    println!("Hình vuông: {sq:?} | diện tích = {}", sq.area());
+    println!("sq có chứa được small không? {}", sq.can_hold(&small));
+}`}
+/>
+
+## Tổng kết Chương 5
+
+Dùng `struct` để đặt tên cho nhóm dữ liệu liên quan và dùng `impl` để gắn hành vi với kiểu đó. Chọn `&self` khi chỉ đọc, `&mut self` khi cần sửa, hoặc `self` khi phương thức cần nhận quyền sở hữu. Các hàm liên kết như `Rectangle::square(3)` có thể tạo giá trị mà chưa cần một thực thể để gọi.
+
+<LessonQuiz client:load title="Kiểm tra nhanh Bài 5.3 (Phương thức & impl)"
+  questions={[
+    {
+      question: "Bên trong `impl Rectangle`, cú pháp `&self` là cách viết rút gọn của gì?",
+      options: [
+        "`self: &Self` (tức `self: &Rectangle`, mượn bất biến thực thể hiện tại)",
+        "`self: Rectangle` (chiếm quyền sở hữu thực thể hiện tại)",
+        "`self: &mut Self` (mượn khả biến thực thể hiện tại)"
+      ],
+      correctIndex: 0,
+      explanation: "Trong khối `impl Rectangle`, `Self` là bí danh của `Rectangle`, nên `&self` viết gọn cho `self: &Self` — mượn bất biến thực thể đang gọi phương thức."
+    },
+    {
+      question: "Hàm `fn square(size: u32) -> Self` nằm trong `impl Rectangle` nhưng không có tham số `self` được gọi là gì và gọi bằng cú pháp nào?",
+      options: [
+        "Phương thức tĩnh, gọi bằng `rect.square(10)`",
+        "Hàm liên kết (associated function) không phải method, gọi bằng `Rectangle::square(10)`",
+        "Hàm tự do (free function), gọi trực tiếp bằng `square(10)`"
+      ],
+      correctIndex: 1,
+      explanation: "Hàm trong `impl` không có `self` là associated function (thường dùng làm constructor) và được gọi qua toán tử `::` gắn với tên kiểu: `Rectangle::square(10)`."
+    },
+    {
+      question: "Khi nào bạn nên chọn tham số `self` (chiếm quyền sở hữu) thay vì `&self` cho một phương thức?",
+      options: [
+        "Luôn ưu tiên `self` vì ngắn gọn hơn `&self`",
+        "Khi phương thức chỉ cần đọc dữ liệu từ các trường của Struct",
+        "Khi phương thức biến đổi thực thể hiện tại thành một giá trị/kiểu mới và bạn muốn ngăn nơi gọi tiếp tục dùng thực thể cũ"
+      ],
+      correctIndex: 2,
+      explanation: "Nhận `self` theo giá trị sẽ move thực thể vào phương thức và làm biến gốc hết hiệu lực ở nơi gọi — rất hữu ích cho mẫu chuyển đổi trạng thái hoặc builder."
+    }
+  ]}
+/>
+
+Ở [Chương 6: Enums và Pattern Matching](/book/ch06-00-enums), bạn sẽ dùng enum để mô hình hóa các trạng thái có thể có của một giá trị và dùng pattern matching để xử lý từng trường hợp.
